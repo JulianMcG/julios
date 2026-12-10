@@ -40,7 +40,7 @@ export default function ForYou({ data }) {
       <Hero data={data} />
       <div className="welcome">
         <Avatar size={44} />
-        <h1>{recent.length ? 'Welcome back' : 'Welcome'}, {user?.username}</h1>
+        <h1>{recent.length ? 'Welcome back' : 'Welcome'}{user?.username && `, ${user.username}`}</h1>
       </div>
       {recent.length < 3 && <Tastes chosen={snap.tastes} onPick={(k) => { actions.toggleTaste(k); retake(); }} />}
       <Row title="Jump back in" games={recent.slice(0, 20)} startOver={snap} />

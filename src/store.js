@@ -1,10 +1,12 @@
 // Small local store for the user, their history and settings.
-// Until Clerk + Neon are connected this lives in localStorage on the device.
+// It lives in localStorage on the device; account.js copies it to the cloud when
+// you're signed in.
 import { useSyncExternalStore } from 'react';
 
 const KEY = 'julios:v1';
 const initial = {
-  user: null,            // { username }
+  user: null,            // { username }; the name is null until a new account picks one
+  sync: null,            // where this device and the cloud last agreed (see account.js)
   history: [],           // slugs, most recent first
   favorites: [],         // slugs
   playtime: {},          // slug -> seconds
@@ -47,6 +49,13 @@ export function setState(update) {
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function getState() { return state; }
+export const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
+
+// Signed out: your things leave this device. How the site looks stays as it is.
+export function forget() {
+  const { theme, navPosition, ambient, bigText, contrast, calm, reports } = state;
+  setState({ ...initial, theme, navPosition, ambient, bigText, contrast, calm, reports });
+}
 
 export function useStore(select = (s) => s) {
   return useSyncExternalStore(

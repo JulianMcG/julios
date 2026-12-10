@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-import { Avatar, AvatarImg, Icon, Squircle } from './ui.jsx';
+import { Avatar, AvatarImg, Icon, LogoMark, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import GradualBlur from './GradualBlur.jsx';
 import { PlayerContext, Thumb } from './GameCard.jsx';
@@ -14,6 +14,7 @@ import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
 import { navigate } from '../router.js';
 import { MAX_NAME, NAME_RULE, nameProblem } from '../names.js';
+import { claimName, cloud, leave, manage, openSignIn, openSignUp, useAccount } from '../account.js';
 
 const TABS = [
   { id: 'you', name: 'You', icon: UserIcon },
@@ -135,13 +136,15 @@ function Sheet({ onClose }) {
     sheet.current.querySelectorAll('.p-tab')[i]?.focus();
   };
   const id = tabs[at].id;
+  const guest = !st.user?.username;      // no account, or a new one without a name yet
   const off = side === 'left' ? '-104%' : '104%';
 
   return (
     <div className="panel-layer">
       <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />
       <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.24, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
-        <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Account and settings" className="panel">
+        <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
+          {guest ? <Welcome user={st.user} onClose={onClose} /> : <>
           <header className="p-head">
             <button type="button" className="p-change p-change-banner" onClick={() => edit('banner')} aria-label="Change your banner">
               <Banner banner={st.banner} className="p-banner" radius={0} />
@@ -155,7 +158,7 @@ function Sheet({ onClose }) {
                 <Avatar size={96} />
                 <span className="p-change-hint" aria-hidden="true"><Icon icon={Camera01Icon} size={24} /></span>
               </button>
-              <h2>{st.user?.username || 'Guest'}</h2>
+              <h2>{st.user?.username}</h2>
               <button type="button" className={`p-edit${editing ? ' done' : ''}`} onClick={() => (editing ? go(tab) : edit('picture'))} aria-label={editing ? 'Done editing' : 'Edit profile'} title={editing ? 'Done' : 'Edit profile'}>
                 <Icon icon={editing ? Tick02Icon : PencilEdit02Icon} size={20} />
               </button>
@@ -179,15 +182,63 @@ function Sheet({ onClose }) {
             {id === 'you' && <You st={st} onClose={onClose} />}
             {id === 'friends' && <Friends toPrivacy={() => go(3)} />}
             {id === 'look' && <Look st={st} />}
-            {id === 'privacy' && <Privacy st={st} />}
+            {id === 'privacy' && <Privacy st={st} onClose={onClose} />}
             {id === 'access' && <Comfort st={st} />}
           </div>
           {/* scrolled things blur away behind the tabs, like under the site's own nav; none until
               you scroll. (after the page, so it can find it) */}
           <GradualBlur position="top" height={editing ? '90px' : '112px'} strength={1} layers={6} curve="ease-out" tint="var(--bg)" zIndex={1} autoHide container={body} style={{ borderRadius: 0 }} />
           </div>
+          </>}
         </Squircle>
       </motion.div>
+    </div>
+  );
+}
+
+// No account: a wall of games drifting by, Julio popping up, and a way in.
+const WALL = [
+  ['slope', 'subway-surfers', 'granny', 'cookie-clicker', 'temple-run', 'run-3'],
+  ['crossy-road', 'geometry-dash', '2048', 'iron-snout', 'paper-io-2', 'happy-wheels'],
+  ['cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz'],
+  ['fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'],
+];
+function Welcome({ user, onClose }) {
+  const data = useGames();
+  const { ready, loaded } = useAccount();
+  // Clerk's own window opens over the site, so this one gets out of its way
+  const go = (open) => { onClose(); open(); };
+  const naming = cloud && !!user;       // signed in, but new here
+  return (
+    <div className="j-join">
+      <div className="j-sky" aria-hidden="true">
+        <div className="j-wall">
+          {[...WALL, ...WALL].map((row, i) => {
+            const games = row.map((x) => data?.bySlug[x]).filter((g) => g?.icon);
+            return (
+              <div key={i} className="j-row" style={{ animationDuration: `${46 + (i % 4) * 7}s`, animationDirection: i % 2 ? 'reverse' : 'normal' }}>
+                {[...games, ...games, ...games].map((g, k) => <img key={k} src={g.icon} alt="" draggable={false} style={{ background: g.color?.[1] }} />)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="p-corner"><button type="button" onClick={onClose} aria-label="Close"><Icon icon={Cancel01Icon} size={20} /></button></div>
+      <div className="j-words">
+        <motion.div className="j-julio" aria-hidden="true" initial={{ y: 70, rotate: -10, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 15, delay: 0.16 }}>
+          <LogoMark height={124} />
+        </motion.div>
+        <h2>{naming ? 'What’s your name?' : 'Make it yours'}</h2>
+        <p>{naming ? 'Pick a username. It’s how you’ll show up on Julio’s.' : `Save your favorites, see your stats and get games picked for you${cloud ? ', on any device' : ''}.`}</p>
+        {cloud && !user && (
+          <div className="j-ways">
+            <Button radius={18} className="strong" disabled={!ready} onClick={() => go(openSignUp)}>Sign up</Button>
+            <Button radius={18} disabled={!ready} onClick={() => go(openSignIn)}>I have an account</Button>
+          </div>
+        )}
+        {(!cloud || (naming && loaded)) && <NameForm button={naming ? 'Let’s play' : 'Sign up'} placeholder="Pick a username" focus={naming} onName={cloud ? claimName : actions.signIn} />}
+        {naming && <button type="button" className="j-out" onClick={leave}>Sign out</button>}
+      </div>
     </div>
   );
 }
@@ -211,12 +262,6 @@ function You({ st, onClose }) {
   const list = picked ? mostPlayed({ playtime: st.days[day] || {} }, data) : top;
   return (
     <>
-      {!st.user && (
-        <section className="p-group">
-          <h3>Sign in</h3>
-          <NameForm button="Continue" placeholder="Pick a username" onName={actions.signIn} />
-        </section>
-      )}
       {games > 0 && (
         <>
           <p className="p-sum">You’ve played <b>{games} {games === 1 ? 'game' : 'games'}</b>{total > 0 && <> for <b>{duration(total).replace('Under', 'under')}</b></>}.</p>
@@ -413,7 +458,8 @@ function Upload({ what, own, w, h, className, children }) {
   );
 }
 
-// a name and a button; says what's wrong with the name if anything is
+// a name and a button; says what's wrong with the name if anything is (onName can
+// find something wrong too: it gives back what)
 function NameForm({ now = '', button, placeholder, focus, onName }) {
   const [name, setName] = useState(now);
   const [oops, setOops] = useState('');
@@ -425,11 +471,10 @@ function NameForm({ now = '', button, placeholder, focus, onName }) {
     e.preventDefault();
     if (busy || same) return;
     setBusy(true);
-    const wrong = await nameProblem(name);
+    const wrong = nameProblem(name) || await onName(name.trim()) || '';
     setBusy(false);
     setOops(wrong);
     if (wrong) field.current?.focus();
-    else onName(name.trim());
   };
   return (
     <form onSubmit={submit} noValidate>
@@ -488,12 +533,13 @@ function BannerPicker({ st }) {
   );
 }
 
-function Privacy({ st }) {
+function Privacy({ st, onClose }) {
   return (
     <>
       {st.user && (
         <Group>
-          <Sure name={st.user.username} note="Signed in" button="Sign out" onSure={() => { actions.signOut(); if (!window.location.pathname.startsWith('/play/')) navigate('/explore'); }} />
+          {cloud && <div className="p-row"><Words name="Email and sign-in" note="Connected accounts, like Google" /><Button onClick={() => { onClose(); manage(); }}>Manage</Button></div>}
+          <Sure name={st.user.username} note="Signed in" button="Sign out" onSure={() => { if (cloud) { leave(); return; } actions.signOut(); if (!window.location.pathname.startsWith('/play/')) navigate('/explore'); }} />
         </Group>
       )}
       <Group title="Your activity">

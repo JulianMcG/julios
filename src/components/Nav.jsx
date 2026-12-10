@@ -7,6 +7,7 @@ import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
 import { useStore } from '../store.js';
 import { navMoved } from '../navMove.js';
 import Panel from './Panel.jsx';
+import { cloud, useAccount } from '../account.js';
 import { useLight } from '../theme.js';
 import { navigate } from '../router.js';
 
@@ -196,20 +197,37 @@ export default function Nav({ active, position }) {
         </div>
         {/* favorites sit beside your profile picture */}
         <div className="nav-right">
-          <ProfileButton />
+          <ProfileButton main />
         </div>
       </motion.header>
     </>
   );
 }
 
-export function ProfileButton({ size = 44 }) {
+// Your picture, or a Sign up button if you don't have an account. Either opens the panel.
+let askedName = false;
+export function ProfileButton({ size = 44, main = false }) {
   const [open, setOpen] = useState(false);
+  const user = useStore((s) => s.user);
+  const { loaded } = useAccount();
+  // a brand new account still needs a name
+  const nameless = cloud && loaded && !!user && !user.username;
+  useEffect(() => {
+    if (!main || !nameless || askedName) return;
+    askedName = true;
+    setOpen(true);
+  }, [main, nameless]);
   return (
     <div className="profile">
-      <button type="button" className="profile-btn" onClick={() => setOpen(true)} aria-label="Account and settings" aria-haspopup="dialog" aria-expanded={open}>
-        <Avatar size={size} />
-      </button>
+      {user ? (
+        <button type="button" className="profile-btn" onClick={() => setOpen(true)} aria-label="Account and settings" aria-haspopup="dialog" aria-expanded={open}>
+          <Avatar size={size} />
+        </button>
+      ) : (
+        <Squircle as="button" radius={22} type="button" className="profile-btn signup-btn" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
+          <span className="lbl">Sign up</span>
+        </Squircle>
+      )}
       {/* tells the player to leave the keyboard alone while the panel is open */}
       {open && <span className="profile-menu" hidden />}
       <Panel open={open} onClose={() => setOpen(false)} />
