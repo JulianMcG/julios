@@ -196,9 +196,13 @@ function Sheet({ onClose }) {
   );
 }
 
-// No account: just games and a way in.
-const WALL = ['slope', 'subway-surfers', 'granny', 'cookie-clicker', 'temple-run', 'run-3', 'crossy-road', 'geometry-dash', '2048', 'iron-snout', 'paper-io-2', 'happy-wheels',
-  'cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz', 'fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'];
+// No account: a wall of games drifting by, and a way in.
+const WALL = [
+  ['slope', 'subway-surfers', 'granny', 'cookie-clicker', 'temple-run', 'run-3'],
+  ['crossy-road', 'geometry-dash', '2048', 'iron-snout', 'paper-io-2', 'happy-wheels'],
+  ['cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz'],
+  ['fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'],
+];
 // Without the cloud there's no way to know a name is free, so only `npm run dev` lets you make one up
 const pretend = import.meta.env.DEV && !cloud;
 function Welcome({ user, onClose }) {
@@ -207,15 +211,19 @@ function Welcome({ user, onClose }) {
   // Clerk's own window opens over the site, so this one gets out of its way
   const go = (open) => { onClose(); open(); };
   const naming = cloud && !!user;       // signed in, but new here
-  // four across; whole rows count up from the bottom, with spares for tall screens
-  const known = data ? WALL.map((x) => data.bySlug[x]).filter((g) => g?.icon) : [];
-  const spare = data ? data.games.filter((g) => g.icon && !g.clear && !known.includes(g)) : [];
-  const games = [...spare.filter((_, i) => i % 13 === 0), ...known];
   return (
     <div className="j-join">
       <div className="j-sky" aria-hidden="true">
         <div className="j-wall">
-          {games.slice(games.length % 4).map((g) => <img key={g.slug} src={g.icon} alt="" draggable={false} style={{ background: g.color?.[1] }} />)}
+          {[...WALL, ...WALL].map((row, i) => {
+            const games = row.map((x) => data?.bySlug[x]).filter((g) => g?.icon);
+            return (
+              <div key={i} className="j-row" style={{ animationDuration: `${46 + (i % 4) * 7}s`, animationDirection: i % 2 ? 'reverse' : 'normal' }}>
+                {/* twice over, so it can loop */}
+                {[...games, ...games].map((g, k) => <span key={k} className="j-game"><Thumb game={g} size={96} radius={12} /></span>)}
+              </div>
+            );
+          })}
         </div>
       </div>
       <div className="p-corner"><button type="button" onClick={onClose} aria-label="Close"><Icon icon={Cancel01Icon} size={20} /></button></div>
