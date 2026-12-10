@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-import { Avatar, AvatarImg, Icon, LogoMark, Squircle } from './ui.jsx';
+import { Avatar, AvatarImg, Icon, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import GradualBlur from './GradualBlur.jsx';
 import { PlayerContext, Thumb } from './GameCard.jsx';
@@ -196,47 +196,44 @@ function Sheet({ onClose }) {
   );
 }
 
-// No account: a wall of games drifting by, Julio popping up, and a way in.
-const WALL = [
-  ['slope', 'subway-surfers', 'granny', 'cookie-clicker', 'temple-run', 'run-3'],
-  ['crossy-road', 'geometry-dash', '2048', 'iron-snout', 'paper-io-2', 'happy-wheels'],
-  ['cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz'],
-  ['fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'],
-];
+// No account: just games and a way in.
+const WALL = ['slope', 'subway-surfers', 'granny', 'cookie-clicker', 'temple-run', 'run-3', 'crossy-road', 'geometry-dash', '2048', 'iron-snout', 'paper-io-2', 'happy-wheels',
+  'cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz', 'fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'];
+// Without the cloud there's no way to know a name is free, so only `npm run dev` lets you make one up
+const pretend = import.meta.env.DEV && !cloud;
 function Welcome({ user, onClose }) {
   const data = useGames();
   const { ready, loaded } = useAccount();
   // Clerk's own window opens over the site, so this one gets out of its way
   const go = (open) => { onClose(); open(); };
   const naming = cloud && !!user;       // signed in, but new here
+  // four across; whole rows count up from the bottom, with spares for tall screens
+  const known = data ? WALL.map((x) => data.bySlug[x]).filter((g) => g?.icon) : [];
+  const spare = data ? data.games.filter((g) => g.icon && !g.clear && !known.includes(g)) : [];
+  const games = [...spare.filter((_, i) => i % 13 === 0), ...known];
   return (
     <div className="j-join">
       <div className="j-sky" aria-hidden="true">
         <div className="j-wall">
-          {[...WALL, ...WALL].map((row, i) => {
-            const games = row.map((x) => data?.bySlug[x]).filter((g) => g?.icon);
-            return (
-              <div key={i} className="j-row" style={{ animationDuration: `${46 + (i % 4) * 7}s`, animationDirection: i % 2 ? 'reverse' : 'normal' }}>
-                {[...games, ...games, ...games].map((g, k) => <img key={k} src={g.icon} alt="" draggable={false} style={{ background: g.color?.[1] }} />)}
-              </div>
-            );
-          })}
+          {games.slice(games.length % 4).map((g) => <img key={g.slug} src={g.icon} alt="" draggable={false} style={{ background: g.color?.[1] }} />)}
         </div>
       </div>
       <div className="p-corner"><button type="button" onClick={onClose} aria-label="Close"><Icon icon={Cancel01Icon} size={20} /></button></div>
       <div className="j-words">
-        <motion.div className="j-julio" aria-hidden="true" initial={{ y: 70, rotate: -10, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 15, delay: 0.16 }}>
-          <LogoMark height={124} />
-        </motion.div>
-        <h2>{naming ? 'What’s your name?' : 'Make it yours'}</h2>
-        <p>{naming ? 'Pick a username. It’s how you’ll show up on Julio’s.' : `Save your favorites, see your stats and get games picked for you${cloud ? ', on any device' : ''}.`}</p>
-        {cloud && !user && (
-          <div className="j-ways">
-            <Button radius={18} className="strong" disabled={!ready} onClick={() => go(openSignUp)}>Sign up</Button>
-            <Button radius={18} disabled={!ready} onClick={() => go(openSignIn)}>I have an account</Button>
-          </div>
+        <h2>{naming ? 'Pick a username' : 'Sign up'}</h2>
+        {naming ? (loaded && <NameForm button="Done" placeholder="Username" focus onName={claimName} />) : (
+          <>
+            <p>Keep your favorites and stats.</p>
+            {cloud && (
+              <div className="p-sign">
+                <Button radius={16} className="strong p-grow" disabled={!ready} onClick={() => go(openSignUp)}>Sign up</Button>
+                <Button radius={16} className="big p-grow" disabled={!ready} onClick={() => go(openSignIn)}>Sign in</Button>
+              </div>
+            )}
+            {pretend && <NameForm button="Sign up" placeholder="Username" onName={actions.signIn} />}
+            {!cloud && !pretend && <p>Sign-ups aren’t open yet.</p>}
+          </>
         )}
-        {(!cloud || (naming && loaded)) && <NameForm button={naming ? 'Let’s play' : 'Sign up'} placeholder="Pick a username" focus={naming} onName={cloud ? claimName : actions.signIn} />}
         {naming && <button type="button" className="j-out" onClick={leave}>Sign out</button>}
       </div>
     </div>

@@ -21,16 +21,18 @@ async function signedIn(req) {
   } catch { return null; }
 }
 
+// (username_key: the name in small letters, and the database itself refuses two the
+// same. It's part of the table, so there's never a moment without it.)
 async function makeTable(q) {
   await q`create table if not exists players (
     user_id text primary key,
     username text,
+    username_key text unique,
     data jsonb not null default '{}',
     version integer not null default 0,
     last_push text,
     updated_at timestamptz not null default now()
   )`;
-  await q`create unique index if not exists players_username on players (lower(username))`;
 }
 
 // `who` and `getSql` can be swapped out, for tests
@@ -49,7 +51,7 @@ export function makeHandlers({ who = signedIn, getSql = db } = {}) {
       const q = getSql();
       try { return await fn(q, id, body); } catch (e) {
         if (e.code !== '42P01') throw e;       // no table yet
-        await makeTable(q);
+        try { await makeTable(q); } catch { /* someone else is making it this very moment */ }
         return await fn(q, id, body);
       }
     } catch (e) {
@@ -83,8 +85,8 @@ export function makeHandlers({ who = signedIn, getSql = db } = {}) {
       if (wrong) return reply({ error: wrong }, 400);
       const name = username.trim();
       try {
-        await q`insert into players (user_id, username) values (${id}, ${name})
-          on conflict (user_id) do update set username = ${name}, updated_at = now()`;
+        await q`insert into players (user_id, username, username_key) values (${id}, ${name}, ${name.toLowerCase()})
+          on conflict (user_id) do update set username = excluded.username, username_key = excluded.username_key, updated_at = now()`;
       } catch (e) {
         if (e.code === '23505') return reply({ error: 'That name is taken.' }, 409);
         throw e;
