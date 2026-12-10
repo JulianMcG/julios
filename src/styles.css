@@ -1,0 +1,605 @@
+/* Colours sampled from the concept */
+:root {
+  --ink: 255 255 255; --page: 16 17 21; --edge: #202228; --strong: #fff;
+  --bg: #101115;
+  --surface: #1a1a20;
+  --surface-2: #313137;
+  --line: #26272d;          /* dividers */
+  --outline: rgba(255, 255, 255, 0.14);   /* outlined pills */
+  --text: #f0f0f1;          /* primary */
+  --text-2: #c4c5cc;        /* secondary: names, links, inactive tabs */
+  --muted: #8d8e96;         /* tertiary: meta, captions */
+  --text-4: #6b6c75;        /* placeholders */
+  --gutter: 37px;
+  --card: 150px;
+  font-family: 'pacaembu', system-ui, sans-serif;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+img { display: block; }
+h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; font-weight: 400; line-height: 1.45; }
+.boot { min-height: 100vh; background: var(--bg); }
+::selection { background: rgb(var(--ink) / 0.22); }
+:focus-visible { outline: 2px solid rgb(var(--ink) / 0.7); outline-offset: 2px; }
+
+/* ---------- Navigation ---------- */
+.nav {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.nav > * { pointer-events: auto; }
+.nav-top { top: 0; left: 0; right: 0; height: 102px; padding: 0 var(--gutter); justify-content: space-between; }
+.nav-top .nav-center { position: absolute; left: 50%; top: 25px; transform: translateX(-50%); }
+/* ---------- Favorites: a circle beside your profile picture, opening into a panel ---------- */
+.nav-right { display: flex; align-items: center; gap: 12px; }
+.nav-left .nav-right { flex-direction: column; }
+.fav { position: relative; flex: none; }
+.fav-circle {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); transition: background 0.15s;
+}
+.fav-circle:hover, .fav-circle.on { background: var(--surface-2); }
+/* up to four tiny icons, like a folder */
+.fav-mini { display: grid; grid-template-columns: repeat(2, 11px); gap: 3px; }
+.fav-mini-icon { width: 11px; height: 11px; border-radius: 3.5px; overflow: hidden; background: #26272d; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.15); }
+.fav-mini-icon img { width: 100%; height: 100%; object-fit: cover; }
+.fav-mini.n1 { grid-template-columns: 20px; }
+.fav-mini.n1 .fav-mini-icon { width: 20px; height: 20px; border-radius: 6px; }
+.fav-mini.n2 { grid-template-columns: repeat(2, 13px); }
+.fav-mini.n2 .fav-mini-icon { width: 13px; height: 13px; border-radius: 4px; }
+.fav-mini.n3 .fav-mini-icon:last-child { grid-column: span 2; justify-self: center; }
+
+/* the panel opens down from the circle, lined up with its right edge; in the
+   sidebar it opens to the right, lined up with its bottom */
+.fav-pop { position: absolute; top: calc(100% + 10px); right: 0; transform-origin: calc(100% - 22px) 0; z-index: 50; }
+.fav-side .fav-pop { top: auto; right: auto; bottom: 0; left: calc(100% + 12px); transform-origin: 0 calc(100% - 22px); }
+.fav-panel {
+  width: 368px; padding: 6px 8px 8px; background: var(--surface);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.fav-head { display: flex; align-items: baseline; gap: 8px; padding: 12px 10px 10px; }
+.fav-title { font-size: 15px; color: var(--text); }
+.fav-count { font-size: 13px; color: var(--muted); }
+.fav-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+  max-height: 340px; overflow-y: auto; scrollbar-width: none;
+}
+.fav-game {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px;
+  min-width: 0; padding: 10px 4px 9px; border-radius: 16px; transition: background 0.12s;
+}
+.fav-game:hover { background: rgb(var(--ink) / 0.06); }
+.fav-game .thumb-wrap { flex: none; }
+/* two lines at most, always the same height so the grid lines up */
+.fav-name {
+  width: 100%; height: 2.5em; font-size: 12px; line-height: 1.25; color: var(--text-2); text-align: center;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+}
+.fav-game:hover .fav-name { color: var(--strong); }
+.fav-game.playing { opacity: 0.5; cursor: default; }
+.fav-game.playing:hover { background: none; }
+.nav-logo { display: flex; align-items: center; padding: 4px 0; }
+.nav-pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  background: var(--surface);
+  height: 52px;
+}
+.nav-item {
+  position: relative;
+  height: 42px;
+  padding: 0 21px;
+  font-size: 16px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.nav-item.icon-only { padding: 0 19px; }
+.nav-label { position: relative; z-index: 1; display: flex; align-items: center; height: 100%; }
+/* Pacaembu keeps much more room above its letters than below, so centred text
+   reads low: lift it so the capitals sit on the button's middle */
+.nav-item:not(.icon-only) .nav-label { top: -0.085em; }
+/* same lift for the words in every other button (icons stay where they are) */
+.lbl { position: relative; top: -0.085em; }
+/* tighter space in two-word nav labels ("For You") */
+.nav-item .nav-label, .player-links .lbl { word-spacing: -2px; }
+.nav-active { position: absolute; inset: 0; }
+.nav-active-fill { width: 100%; height: 100%; background: var(--surface-2); }
+.nav-item .nav-label { transition: color 0.15s; }
+.nav-item:not(.on) .nav-label { color: var(--text-2); }
+.nav-item:not(.on):hover .nav-label { color: var(--strong); }
+
+/* sidebar: character logo, tab pill under it, picture at the bottom */
+:root { --side: 84px; }
+.nav-left, .player-bar.player-side {
+  top: 0; bottom: 0; left: 0; width: var(--side);
+  flex-direction: column; justify-content: flex-start; align-items: center; gap: 18px; padding: 22px 0;
+}
+.nav-left > :last-child, .player-side .player-right { margin-top: auto; }
+.logo { display: flex; align-items: center; gap: 8px; }
+.logo img { display: block; }
+
+.avatar { display: block; position: relative; border-radius: 50%; overflow: hidden; flex: none; user-select: none; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.avatar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); pointer-events: none; }
+
+/* ---------- Menus ---------- */
+.profile, .more { position: relative; }
+.profile-btn { display: block; border-radius: 50%; }
+.menu-wrap { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; transform-origin: top right; }
+.nav-left .menu-wrap, .player-side .menu-wrap { right: auto; left: calc(100% + 10px); top: auto; bottom: 0; transform-origin: bottom left; }
+.menu {
+  min-width: 240px;
+  padding: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 16px 40px rgba(0, 0, 0, 0.45);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.menu-head { display: flex; gap: 10px; align-items: center; padding: 6px; }
+.menu-title { font-size: 15px; display: flex; align-items: center; gap: 7px; }
+.menu-label { padding: 8px 6px 4px; }
+.menu-sep { height: 1px; background: var(--line); margin: 6px 2px; }
+.menu-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 9px; text-align: left; font-size: 14px; font-weight: 400;
+}
+.menu-item:hover { background: var(--surface-2); }
+.menu-item.tiny { font-size: 11px; color: var(--muted); padding: 6px 10px; }
+.signin { display: flex; flex-direction: column; gap: 8px; padding: 6px; }
+.signin p { margin: 0; }
+.field { background: var(--bg); border: 0; padding: 10px 12px; outline: none; font-weight: 400; }
+.btn-primary { background: var(--text); color: var(--bg); padding: 10px; font-size: 14px; }
+.btn-primary:hover { background: var(--strong); }
+.seg { display: flex; gap: 4px; padding: 0 6px 4px; }
+.seg-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; font-size: 13px; background: var(--bg); color: var(--muted); }
+.seg-btn.on { background: var(--surface-2); color: var(--text); }
+
+/* ---------- Pages ---------- */
+.app { min-height: 100vh; }
+.pages { position: relative; overflow-x: clip; }
+.page { width: 100%; }
+.page-inner { --lead: var(--gutter); padding: 108px 0 56px var(--lead); }
+.nav-pos-left .page-inner { --lead: calc(var(--side) + 12px); padding: 30px 0 60px var(--lead); }
+.page-title { font-size: 30px; margin: 8px 0 4px; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
+.back-link:hover { color: var(--text); }
+.empty { font-size: 15px; padding-top: 10px; }
+
+/* Featured: today's five picks, sliding sideways in an endless row */
+.flow { position: relative; margin-left: calc(-1 * var(--lead)); overflow-x: clip; padding-top: 4px; }
+.flow-stage { position: relative; height: 316px; perspective: 1200px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overscroll-behavior-x: contain; margin-bottom: 18px; }
+.flow-card {
+  position: absolute; top: 0; left: 50%; height: 100%; cursor: pointer; will-change: transform, opacity;
+}
+/* greys out the side cards; only its opacity changes, which costs nothing */
+.flow-dim {
+  position: absolute; inset: 0; border-radius: 14px; pointer-events: none;
+  background: rgba(22, 23, 27, 0.7);
+}
+.flow-card.on { cursor: default; }
+/* side cards are just a glimpse of what's next: picture only, no tiny text */
+.flow-copy { opacity: var(--words, 1); }
+.flow-shade { opacity: calc(0.5 + 0.5 * var(--words, 1)); }
+.flow-card:not(.on) .flow-copy { pointer-events: none; }
+/* (a click while it's moving shouldn't start a game) */
+.flow.moving .flow-stage { cursor: grabbing; }
+.flow.moving .flow-card { pointer-events: none; }
+.flow-panel { position: absolute; inset: 0; overflow: hidden; }
+.flow-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+/* the shade under the text takes the game's own colour, deepened, instead of
+   flat black, so each card has its own mood */
+.flow-shade {
+  position: absolute; inset: 0;
+  --deep: color-mix(in srgb, var(--tint, #101115) 28%, #08090b);
+  background:
+    linear-gradient(180deg, transparent 34%, color-mix(in srgb, var(--deep) 70%, transparent) 64%, var(--deep) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--deep) 55%, transparent) 0%, transparent 60%);
+}
+.flow-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 28px; display: flex; flex-direction: column; align-items: flex-start; }
+.flow-kicker { font-size: 13px; color: rgba(255, 255, 255, 0.62); margin-bottom: 8px; letter-spacing: 0.01em; }
+.flow-title { font-size: 32px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 8px; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+.flow-desc {
+  font-size: 14px; line-height: 1.45; color: rgba(255, 255, 255, 0.72); margin: 0 0 18px; max-width: 40ch;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.flow-dots { display: flex; justify-content: center; gap: 4px; margin-top: 14px; height: 6px; }
+.btn-play {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 40px; padding: 0 20px 0 16px; background: var(--text); color: var(--bg); font-size: 15px;
+  transition: background 0.15s, transform 0.15s;
+}
+.btn-play:active { transform: scale(0.97); }
+.btn-play:hover { background: #fff; }
+.dot { position: relative; overflow: hidden; width: 6px; height: 6px; border-radius: 3px; background: rgb(var(--ink) / 0.18); transition: width 0.35s cubic-bezier(.2,.8,.2,1); }
+.dot:hover { background: rgb(var(--ink) / 0.32); }
+.dot.on { width: 30px; }
+.dot-fill { position: absolute; inset: 0; border-radius: 3px; background: #fff; animation: dot-fill 7s linear both; }
+@keyframes dot-fill { from { transform: translateX(calc(6px - 100%)); } to { transform: none; } } /* from a circle */
+
+/* Rows */
+.row { margin-top: 26px; }
+.row-head { display: flex; align-items: center; justify-content: space-between; padding-right: var(--gutter); margin-bottom: 15px; }
+.row-head h2 { font-size: 20px; display: flex; align-items: center; }
+.row-head h2 { isolation: isolate; }
+/* a tilted icon tucked behind the end of the title, whose letters are edged in
+   the page's colour so they stand clear of it */
+.title-text { -webkit-text-stroke: 6px var(--bg); paint-order: stroke fill; stroke-linejoin: round; }
+.title-text { padding-right: 24px; }
+.title-end { position: relative; }
+.title-thumb { position: absolute; z-index: -1; left: -11px; top: calc(50% - 23px); width: 28px; height: 28px; transform: rotate(10deg); }
+.see-all {
+  height: 28px; padding: 0 10px 0 14px; font-size: 13px; color: var(--text-2);
+  background: transparent; border: 1px solid var(--outline); border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 3px;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.see-all:hover { background: rgb(var(--ink) / 0.06); border-color: rgb(var(--ink) / 0.24); color: var(--strong); }
+.see-all svg { opacity: 0.7; }
+.row-scroll {
+  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity;
+  padding: 12px var(--gutter) 18px 0; margin-top: -12px; margin-bottom: -10px; scrollbar-width: none;
+  /* reach the screen's left edge (under the sidebar and its blur) while the
+     first card still rests where the page content starts */
+  margin-left: calc(-1 * var(--lead)); padding-left: var(--lead); scroll-padding-left: var(--lead);
+}
+.row-scroll::-webkit-scrollbar { display: none; }
+.row-empty { font-size: 14px; margin: 0; }
+.grid { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(var(--card), 1fr)); gap: 18px 14px; padding-right: var(--gutter); margin-top: 16px; }
+
+.card {
+  flex: none; width: var(--card); text-align: left; scroll-snap-align: start;
+  /* a button centres its contents: pin icon and name to the top so a two-line
+     name grows downwards and never pushes the icon out of line */
+  display: flex; flex-direction: column; justify-content: flex-start; align-self: flex-start;
+}
+.grid .card { width: auto; }
+.thumb-wrap {
+  --rx: 0deg; --ry: 0deg; --s: 1;
+  position: relative; display: block; width: 100%;
+  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s));
+  transition: transform 0.55s cubic-bezier(.2,.8,.2,1), filter 0.4s ease;
+}
+.thumb { width: 100%; aspect-ratio: 1; background: var(--surface); overflow: hidden; transition: filter 0.25s; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; }
+.thumb-ph { display: grid; place-items: center; height: 100%; font-size: 28px; color: var(--muted); }
+.card-name {
+  font-size: 14px; line-height: 1.3; color: var(--text-2); margin: 8px 2px 0; transition: color 0.15s;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+/* hover: lift toward you, follow the pointer, cast a soft shadow, catch the light */
+.card:hover .thumb-wrap {
+  --s: 1.07;
+  transition: transform 0.16s ease-out, filter 0.3s ease;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.45));
+}
+.thumb-glare {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 120% 75% at var(--gx, 50%) var(--gy, 4%), rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.06) 35%, rgba(255, 255, 255, 0.02) 60%, rgba(255, 255, 255, 0) 85%);
+  /* only on the top half of the icon */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.6) 25%, transparent 55%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.6) 25%, transparent 55%);
+  transition: opacity 0.35s ease;
+}
+.card:hover .thumb-glare { opacity: 1; }
+.card:hover .card-name { color: var(--strong); }
+.card:active .thumb-wrap { --s: 1.02; transition-duration: 0.1s; }
+
+/* For You */
+.taste-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-right: var(--gutter); }
+.taste { height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14.5px; color: var(--text); background: rgb(var(--ink) / 0.07); transition: background 0.15s, color 0.15s; }
+.taste:hover { background: rgb(var(--ink) / 0.12); }
+.taste.on { background: var(--text); color: var(--bg); }
+
+.welcome { display: flex; align-items: center; gap: 18px; margin: 5px 0 22px; }
+/* Pacaembu sits low in its line: lift it so its capitals centre on the picture */
+.welcome h1 { font-size: 28px; position: relative; top: -0.1em; }
+/* the page title sits on the icon header, like a poster; the page starts below
+   where the header has faded, so the cards never sit on top of the busy wall */
+.hero-head { margin: 8px 0 44px; }
+.hero-title { font-size: 36px; line-height: 1.1; letter-spacing: -0.025em; margin: 0; }
+.has-hero .welcome { margin: 8px 0 52px; }
+.has-hero .welcome h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.03em; }
+.nav-pos-left .hero-head, .nav-pos-left .has-hero .welcome { margin-top: 24px; }
+@media (max-width: 760px) {
+  .hero-head { margin: 8px 0 28px; }
+  .hero-title { font-size: 30px; }
+  .has-hero .welcome { margin: 8px 0 32px; }
+  .has-hero .welcome { gap: 14px; }
+  .has-hero .welcome h1 { font-size: 25px; padding-right: var(--gutter); }
+}
+
+/* Search: Plus Jakarta Sans, a touch lighter than Pacaembu (and without its nudges) */
+.search-wrap, .spotlight { font-family: 'Plus Jakarta Sans', 'pacaembu', system-ui, sans-serif; font-weight: 500; letter-spacing: -0.01em; }
+.search-wrap .lbl, .spotlight .lbl { top: 0; }
+
+.search-wrap { width: min(603px, calc(100% - var(--gutter))); margin: 8px auto 0; transform: translateX(calc(var(--gutter) / -2)); }
+/* same field as the in-game search: a bit taller, larger text, faint white edge */
+.search-box { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 22px; background: var(--surface); color: rgb(var(--ink) / 0.4); }
+.search-box input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; font-size: 19px; font-weight: 500; color: var(--text); caret-color: var(--strong); padding: 0; }
+.search-box input::placeholder { color: rgb(var(--ink) / 0.32); }
+.clear { color: var(--muted); display: flex; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 2px 0; }
+.chip {
+  height: 30px; padding: 0 14px; font-size: 13px; color: var(--text-2);
+  border: 1px solid var(--outline); border-radius: 999px;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.chip:hover { background: rgb(var(--ink) / 0.06); border-color: rgb(var(--ink) / 0.24); color: var(--strong); }
+.search-wrap + .row { margin-top: 48px; }
+
+/* ---------- Player ---------- */
+.player { position: fixed; inset: 0; z-index: 40; }
+.player-closing { pointer-events: none; }
+.ambient { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+/* 16x9 live picture, scaled up and softened: lightweight, and quiet enough to stay out of the way */
+.ambient-live {
+  position: absolute; transform: scale(1.18, 1.4); transform-origin: 50% 50%;
+  filter: blur(80px) saturate(1.5);
+}
+/* for games on other websites: a sheet over the window, with a hole for the game,
+   that blurs the game's live picture out into the margins (see Ambient.jsx).
+   Above the game (it can only blur what's behind it); the bar comes later in
+   the page at the same level, so it stays on top. */
+.ambient-sheet { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.player-bar {
+  position: absolute; top: 0; left: 0; right: 0; height: 66px; z-index: 3;
+  display: flex; align-items: center; gap: 40px; padding: 0 var(--gutter);
+}
+.player-bar.floating { background: linear-gradient(rgba(10, 11, 14, 0.85), rgba(10, 11, 14, 0)); }
+.player-links { display: flex; align-items: center; gap: 22px; font-size: 16px; color: var(--text-2); }
+.player-links button:hover { color: var(--strong); }
+/* centre the search icon on the bar like the words beside it (as an inline icon it
+   sat on the text baseline, a couple of pixels high) */
+.player-links button { display: flex; align-items: center; }
+.player-links button svg { display: block; }
+/* the game controls use the nav's pill colours, or see-through glass (5% white)
+   when the game's ambient light is on behind them */
+.ctl-pill { background: var(--surface); transition: background 0.6s ease; }
+/* (keeps the sidebar's width animation; the glass look fades in, and on closing
+   fades back to the page colours in step with the closing motion) */
+.player-bar .side-tabs { transition: width 0.3s cubic-bezier(0.32, 0.72, 0, 1), background 0.6s ease; }
+.player-bar .fav-circle { transition: background 0.6s ease, box-shadow 0.6s ease; }
+/* with the game's ambient light on, the nav and favorites match the controls:
+   5% white fill and stroke; without it everything keeps the site's own colours
+   (no blur behind them: the light is already soft, so it would cost for nothing) */
+.player-bar.glow .ctl-pill, .player-bar.glow .side-tabs, .player-bar.glow .fav-circle { background: rgb(var(--ink) / 0.05); }
+.player-bar.glow .fav-circle { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.05); }
+.player-bar.glow .fav-circle:hover, .player-bar.glow .fav-circle.on { background: rgb(var(--ink) / 0.1); }
+.ctl-wrap { position: relative; }
+.player-right { margin-left: auto; display: flex; align-items: center; gap: 22px; }
+.ctl-pill { display: flex; align-items: center; gap: 0; height: 44px; padding: 5px; }
+/* concentric with the pill, like the tab bar: the same 5px all round, so radius 22 - 5 */
+.ctl-pill button { flex: none; width: 38px; height: 34px; display: grid; place-items: center; border-radius: 17px; color: var(--text); transition: background 0.15s; }
+.ctl-pill button:hover:not(:disabled), .ctl-pill button.on { background: rgb(var(--ink) / 0.1); }
+.ctl-pill button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.frame { position: absolute; z-index: 2; }
+.frame-inner { position: absolute; inset: 0; background: #000; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; outline: none; }
+.frame iframe:focus, .frame iframe:focus-visible { outline: none; }
+.frame-cover { position: absolute; inset: 0; background: #0b0c0f; overflow: hidden; pointer-events: none; transition: opacity 0.4s ease; }
+/* once faded, gone completely: nothing may sit over the game */
+.frame-cover.gone { opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0s 0.4s; }
+.frame-cover.back { opacity: 1; visibility: visible; transition: opacity 0.18s ease; }
+.cover-icon { position: absolute; transform-origin: 0 0; will-change: transform; }
+.cover-blur { position: absolute; inset: -15%; width: 130%; height: 130%; object-fit: cover; filter: blur(70px) saturate(1.2); opacity: 0.14; }
+.cover-icon-inner { width: 100%; height: 100%; }
+.cover-icon-inner img { width: 100%; height: 100%; display: block; }
+/* Arc-style loading line: a breathing pulse while waiting, then a thin line
+   that grows from the left, races to the end and fades with the cover */
+.arc-load {
+  position: absolute; left: 50%; bottom: 30px; width: 160px; height: 3px;
+  transform: translateX(-50%); pointer-events: none;
+  /* the whole thing fades in and out; nothing pops */
+  opacity: 0; transition: opacity 0.4s ease;
+}
+.arc-load.shown { opacity: 1; }
+.arc-pulse, .arc-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: #fff; }
+.arc-pulse {
+  left: 50%; width: 44px; margin-left: -22px; background: none;
+  transition: opacity 0.45s ease;            /* fades as a whole... */
+}
+.arc-pulse::after {                           /* ...while the inside breathes */
+  content: ''; position: absolute; inset: 0; border-radius: 2px; background: #fff;
+  animation: arc-breathe 1.3s ease-in-out infinite;
+}
+@keyframes arc-breathe {
+  0%, 100% { opacity: 0.25; transform: scaleX(0.55); }
+  50%      { opacity: 0.95; transform: scaleX(1); }
+}
+.arc-fill {
+  left: 0; width: 100%; transform-origin: 0 50%; transform: scaleX(0);
+  opacity: 0; transition: opacity 0.45s ease;
+}
+/* a faint track appears once it's a real bar */
+.arc-load::before {
+  content: ''; position: absolute; inset: 0; border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14); opacity: 0; transition: opacity 0.45s ease;
+}
+.arc-load.load::before, .arc-load.done::before { opacity: 1; }
+.arc-load.load .arc-pulse, .arc-load.done .arc-pulse { opacity: 0; }
+.arc-load.load .arc-fill, .arc-load.done .arc-fill { opacity: 1; }
+.arc-load.done .arc-fill { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.25s ease; }
+.menu-catch { position: absolute; inset: 0; }
+.paused { position: absolute; inset: 0; background: rgba(8, 9, 12, 0.55); backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 15px; }
+.paused-btn { width: 72px; height: 72px; display: grid; place-items: center; background: rgb(var(--ink) / 0.14); }
+
+
+.notfound { display: grid; place-items: center; align-content: center; gap: 12px; background: var(--bg); }
+
+@media (max-width: 760px) {
+  :root { --gutter: 16px; --card: 120px; }
+  .nav-top { height: 140px; align-items: flex-start; padding-top: 22px; }
+  .nav-top .nav-center { top: 78px; }
+  .page-inner { padding-top: 150px; }
+  .player-links { display: none; }
+  .flow-stage { height: 330px; margin-bottom: 16px; }
+  .flow-copy { padding: 18px 20px; }
+  .flow-title { font-size: 24px; }
+  .flow-desc { -webkit-line-clamp: 3; }
+  .nav-pos-left .page-inner { padding-top: 30px; }
+}
+
+
+/* ---------- Nav → player bar hand-off ---------- */
+.player-open .nav { visibility: hidden; }
+/* the game covers the page: don't paint it */
+.player-settled .app, .player-settled .app * { visibility: hidden !important; }
+.ghost-pill { position: absolute; z-index: 3; pointer-events: none; background: var(--surface); border-radius: 26px; box-shadow: inset 0 0 0 1px var(--edge); transform-origin: 0 0; will-change: transform, opacity; }
+.ghost-active { position: absolute; background: var(--surface-2); border-radius: 21px; }
+.player-bar .nav-logo, .player-bar .profile-btn, .player-links button { will-change: transform; }
+
+/* icons with see-through parts: a blurred, faded copy of the icon fills behind them */
+.thumb, .cover-icon-inner { position: relative; }
+img.icon-backing.icon-backing {
+  position: absolute; inset: -25%; width: 150% !important; height: 150% !important;
+  object-fit: cover; filter: blur(16px) saturate(1.3); opacity: 0.45; pointer-events: none;
+}
+img.icon-img { position: relative; }
+
+/* ---------- Spotlight search (over the game) ---------- */
+/* only the game dims behind the search; the bar stays as it is */
+.frame-inner { transition: filter 0.22s ease; }
+.spot-open .frame-inner { filter: brightness(0.42); }
+.spotlight-scrim {
+  position: absolute; inset: 0; z-index: 60;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding-top: max(72px, 16vh);
+}
+.spotlight-wrap { position: relative; width: min(680px, calc(100vw - 32px)); }
+/* the shadow is its own layer: a filter on the wrapper would stop the panel from
+   blurring what's behind it */
+.spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3); pointer-events: none; }
+/* Command-bar style: frosted panel, plain field, tight rows, action bar with keys */
+.spotlight {
+  display: flex; flex-direction: column;
+  position: relative;
+  background: rgba(26, 26, 32, 0.7); backdrop-filter: blur(36px) saturate(1.5); -webkit-backdrop-filter: blur(36px) saturate(1.5);
+}
+.spotlight-body { display: flex; flex-direction: column; }
+.spotlight-field { display: flex; align-items: center; height: 62px; padding: 0 24px; flex: none; }
+.spotlight-field input {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none;
+  font: inherit; font-size: 19px; letter-spacing: inherit; color: var(--text); caret-color: var(--strong);
+  padding: 0;
+}
+.spotlight-field input::placeholder { color: rgb(var(--ink) / 0.32); }
+.spotlight-drop { overflow: hidden; }
+.spotlight-list {
+  display: flex; flex-direction: column; padding: 8px;
+  border-top: 1px solid rgb(var(--ink) / 0.07); max-height: 400px; overflow-y: auto; scrollbar-width: none;
+}
+.spotlight-section { padding: 10px 12px 6px; font-size: 12px; color: rgb(var(--ink) / 0.4); }
+.spotlight-item {
+  display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 8px; border-radius: 10px; flex: none;
+  text-align: left; color: var(--text); font-size: 14.5px;
+}
+.spotlight-item.on { background: rgb(var(--ink) / 0.08); }
+.spotlight-item .thumb-wrap { flex: none; }
+.spotlight-name { flex: none; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spotlight-sub { flex: 1; min-width: 0; font-size: 13.5px; color: rgb(var(--ink) / 0.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spotlight-bar {
+  display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: none;
+  height: 44px; padding: 0 10px 0 16px;
+  border-top: 1px solid rgb(var(--ink) / 0.07); background: rgb(var(--ink) / 0.02);
+}
+.spotlight-actions { display: flex; align-items: center; gap: 4px; }
+.spotlight-act {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 10px; border-radius: 7px;
+  font-size: 13px; color: rgb(var(--ink) / 0.55); transition: background 0.12s, color 0.12s;
+}
+.spotlight-act .lbl { margin-right: 4px; }
+.spotlight-act.primary { color: var(--strong); }
+.spotlight-act:hover { background: rgb(var(--ink) / 0.08); color: var(--strong); }
+.spotlight-act kbd {
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; display: grid; place-items: center;
+  font: inherit; font-size: 11px; color: rgb(var(--ink) / 0.7); background: rgb(var(--ink) / 0.08);
+}
+.spotlight-div { width: 1px; height: 16px; background: rgb(var(--ink) / 0.1); margin: 0 4px; }
+
+/* ---------- Sidebar tabs (icons; names appear under them on a lingering hover) ---------- */
+.side-tabs { flex-direction: column; height: auto; width: 52px; transition: width 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.side-tab { width: 42px; height: 49px; padding: 0; display: flex; justify-content: center; transition: width 0.3s cubic-bezier(0.32, 0.72, 0, 1), height 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.side-tab-label { flex-direction: column; justify-content: center; }
+.side-tab-name {
+  font-size: 11px; line-height: 14px; white-space: nowrap; word-spacing: -1px;
+  max-height: 0; opacity: 0; overflow: hidden;
+  transition: max-height 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, margin-top 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.side-tabs.wide { width: 76px; }
+.side-tabs.wide .side-tab { width: 66px; height: 58px; }
+/* the player is closing: fold shut at once so the icons glide from their real spots */
+.side-tabs.snap .side-tab, .side-tabs.snap .side-tab-name { transition: none !important; }
+.side-tabs.snap { transition: background 0.44s cubic-bezier(0.32, 0.72, 0, 1), backdrop-filter 0.44s cubic-bezier(0.32, 0.72, 0, 1) !important; }
+.side-tabs.wide .side-tab-name { max-height: 14px; opacity: 1; margin-top: 4px; transition-delay: 0s, 0.08s, 0s; }
+
+/* the player's sidebar */
+.player-bar.player-side { right: auto; height: auto; }
+.player-side .player-right { flex-direction: column; gap: 18px; margin: auto 0 0; }
+.player-side .ctl-pill { flex-direction: column; height: auto; width: 44px; }
+.player-side .ctl-pill button { width: 34px; height: 38px; }
+.player-side .more .menu-wrap { left: calc(100% + 10px); right: auto; top: auto; bottom: 0; transform-origin: bottom left; }
+.player-bar.player-side.floating { background: linear-gradient(to right, rgba(10, 11, 14, 0.85), rgba(10, 11, 14, 0)); }
+
+/* ---------- Header: a tilted wall of game icons (home + Explore) ---------- */
+.has-hero { position: relative; }
+.has-hero > :not(.hero) { position: relative; z-index: 1; }
+/* pinned to the top of the screen: the page scrolls over it while it blurs and fades */
+.hero {
+  position: fixed; z-index: 0; top: 0; left: 0; right: 0; height: 470px;
+  overflow: hidden; pointer-events: none; contain: strict;
+  /* below 60% the fade is solid page colour; cut it off there so the header's
+     edge can never show as a faint line */
+  clip-path: inset(0 0 38% 0);
+}
+/* the walls fade in once they're painted */
+.hero-canvas { position: absolute; left: 0; top: 0; width: 100%; display: block; opacity: 0; transition: opacity 0.8s ease; }
+.hero-ready .hero-canvas { opacity: 1; }
+/* darken behind the nav, then melt into the page */
+.hero-fade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgb(var(--page) / 0.72) 0%, rgb(var(--page) / 0.4) 16%, rgb(var(--page) / 0.66) 38%, var(--bg) 60%);
+}
+@media (max-width: 760px) { .hero { height: 420px; } }
+
+/* /header: the header effect alone */
+.lab { min-height: 260vh; }
+.lab-inner { --lead: 0px; padding: 0; min-height: 260vh; }
+
+/* ---------- Light mode ---------- */
+[data-theme='light'] {
+  --ink: 20 21 26; --page: 245 245 247; --edge: #e3e3e8; --strong: #000;
+  --bg: #f5f5f7; --surface: #ffffff; --surface-2: #e6e6eb; --line: #e3e3e8; --outline: rgba(20, 21, 26, 0.16);
+  --text: #17181c; --text-2: #44454d; --muted: #6b6c75; --text-4: #8d8e96;
+  color-scheme: light;
+}
+/* games, and the cards with pictures behind the words, stay dark */
+[data-theme='light'] .player, [data-theme='light'] .flow-panel {
+  --ink: 255 255 255; --page: 16 17 21; --edge: #202228; --strong: #fff;
+  --bg: #101115; --surface: #1a1a20; --surface-2: #313137; --line: #26272d; --outline: rgba(255, 255, 255, 0.14);
+  --text: #f0f0f1; --text-2: #c4c5cc; --muted: #8d8e96; --text-4: #6b6c75;
+  color: var(--text); color-scheme: dark;
+}
+[data-theme='light'] .flow-dim { background: rgba(245, 245, 247, 0.55); }
+[data-theme='light'] .dot-fill { background: var(--text); }
+[data-theme='light'] .card:hover .thumb-wrap { filter: drop-shadow(0 12px 18px rgba(20, 21, 26, 0.22)); }
+[data-theme='light'] .panel-dim { background: rgba(20, 21, 26, 0.32); }
+/* a game opening from the light page: its logo and nav pill start out the page's colours */
+.player-bar .nav-logo { position: relative; }
+.logo-page { position: absolute; left: 0; top: 4px; opacity: 0; pointer-events: none; }
+.ghost-pill.light { background: #fff; box-shadow: inset 0 0 0 1px #e3e3e8; }
+.ghost-pill.light .ghost-active { background: #e6e6eb; }
+[data-nav-moving] .player-bar > svg { opacity: 0; }

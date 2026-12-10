@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Row, Thumb } from '../components/GameCard.jsx';
+import { Avatar } from '../components/ui.jsx';
+import { STARTERS, forYou } from '../recommend.js';
+import { actions, getState, useStore } from '../store.js';
+import { useRoute } from '../router.js';
+import Hero from '../components/Hero.jsx';
+
+// The page is worked out from a snapshot of what they've played, retaken a
+// moment after a game closes: otherwise it would reshuffle behind the game, and
+// the card the game shrinks back into would be gone.
+function useSnapshot() {
+  const [snap, setSnap] = useState(getState);
+  const retake = useCallback(() => setSnap(getState()), []);
+  const playing = useRoute().page === 'play';
+  const was = useRef(playing);
+  useEffect(() => {
+    const left = was.current && !playing;
+    was.current = playing;
+    if (!left) return undefined;
+    const t = setTimeout(retake, 800);
+    return () => clearTimeout(t);
+  }, [playing, retake]);
+  return [snap, retake];
+}
+
+export default function ForYou({ data }) {
+  const user = useStore((s) => s.user);
+  const [snap, retake] = useSnapshot();
+  const { fresh, picks, rows } = useMemo(() => forYou(data, snap), [data, snap]);
+  const get = (slugs) => slugs.map((s) => data.bySlug[s]).filter(Boolean);
+  const recent = get(snap.history);
+  const favorites = get(snap.favorites);
+
+  const shown = picks.map((r) => r.game.slug).join(' ');
+  useEffect(() => { if (!fresh && shown) actions.suggested(shown.split(' ')); }, [fresh, shown]);
+
+  return (
+    <div className="page-inner has-hero">
+      <Hero data={data} />
+      <div className="welcome">
+        <Avatar size={44} />
+        <h1>{recent.length ? 'Welcome back' : 'Welcome'}, {user?.username}</h1>
+      </div>
+      {recent.length < 3 && <Tastes chosen={snap.tastes} onPick={(k) => { actions.toggleTaste(k); retake(); }} />}
+      <Row title="Jump back in" games={recent.slice(0, 20)} startOver={snap} />
+      <Row title={fresh ? 'Good places to start' : 'Picked for you'} games={picks.map((r) => r.game)} />
+      {favorites.length > 0 && <Row title="Favorites" games={favorites} />}
+      {rows.map((r) => (r.type === 'because'
+        ? <Row key={`b-${r.game.slug}`} title={`Because you played ${r.game.name}`} adornment={<span className="title-thumb"><Thumb game={r.game} size={28} radius={5} /></span>} games={r.games} />
+        : <Row key={r.title} title={r.title} games={r.games} />))}
+    </div>
+  );
+}
+
+// Someone new: tap what you like, and the picks below follow.
+function Tastes({ chosen, onPick }) {
+  return (
+    <section className="row tastes">
+      <header className="row-head"><h2>What do you like to play?</h2></header>
+      <div className="taste-chips">
+        {STARTERS.map(([k, name]) => (
+          <button key={k} type="button" aria-pressed={chosen.includes(k)} className={`taste${chosen.includes(k) ? ' on' : ''}`} onClick={() => onPick(k)}>
+            <span className="lbl">{name}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

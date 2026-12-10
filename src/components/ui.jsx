@@ -1,0 +1,76 @@
+// Shared building blocks: squircle shapes, icons, avatar.
+import { forwardRef, useRef } from 'react';
+import { useSmoothCorners } from '@lisse/react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { useGames } from '../data.js';
+import { useStore } from '../store.js';
+
+// Every rounded corner in the app goes through Lisse (iOS-style squircles).
+// The hook clips the element itself (no wrapper box). Automatic outlines are off;
+// pass `border` to draw a hairline that follows the squircle.
+export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border, borderOpacity = 1, as: Tag = 'div', ...rest }, outer) {
+  const ref = useRef(null);
+  useSmoothCorners(ref, { radius, smoothing }, {
+    autoEffects: false,
+    effects: border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined,
+  });
+  const setRef = (el) => {
+    ref.current = el;
+    if (typeof outer === 'function') outer(el);
+    else if (outer) outer.current = el;
+  };
+  return <Tag ref={setRef} {...rest} />;
+});
+
+export function Icon({ icon, size = 20, stroke = 1.8, ...rest }) {
+  return <HugeiconsIcon icon={icon} size={size} strokeWidth={stroke} color="currentColor" {...rest} />;
+}
+
+// Decode the logo once at startup and keep that decoded copy alive, so a fresh
+// logo (like the one in the player bar) is never blank for its first frames.
+const LOGO_SRC = '/logo.png';
+if (typeof window !== 'undefined') {
+  const keep = new Image();
+  keep.src = LOGO_SRC;
+  keep.decode?.().catch(() => {});
+  window.__julioLogo = keep;
+}
+
+// Just the trash-can character from the logo, for the sidebar: the same image
+// file, shown through a window around the character (x 671–859, y 28–402).
+const MARK = { x: 671, y: 28, w: 188, h: 374, iw: 1600, ih: 428 };
+export function LogoMark({ height = 52 }) {
+  const s = height / MARK.h;
+  return (
+    <span className="logo-mark" style={{ display: 'block', position: 'relative', overflow: 'hidden', width: MARK.w * s, height }}>
+      <img src={LOGO_SRC} alt="Julio's" decoding="sync" draggable={false}
+        style={{ position: 'absolute', left: -MARK.x * s, top: -MARK.y * s, width: MARK.iw * s, height: MARK.ih * s, maxWidth: 'none' }} />
+    </span>
+  );
+}
+
+export function Logo({ height = 40, light = false, ...rest }) {
+  // decoding="sync": draw it in the same frame it appears, never a blank frame first
+  // A set width (not 'auto'): a fresh logo whose picture isn't ready yet would
+  // measure 0 wide, and the bar's opening animation would start it too far right.
+  const width = (height * MARK.iw) / MARK.ih;
+  return <img src={light ? '/logo-dark.png' : LOGO_SRC} alt="Julio's" decoding="sync" style={{ height, width, maxWidth: 'none', display: 'block' }} draggable={false} {...rest} />;
+}
+
+// Your profile picture, with the same faint edge as the game thumbnails.
+export function Avatar({ size = 44 }) {
+  const avatar = useStore((x) => x.avatar);
+  const own = useStore((x) => x.ownAvatar);
+  return <AvatarImg avatar={avatar} own={own} size={size} />;
+}
+export function AvatarImg({ avatar, own, size }) {
+  const data = useGames();
+  const game = avatar?.game ? data?.bySlug[avatar.game] : null;
+  // (nothing for the moment before the games are known, rather than the wrong picture)
+  const src = avatar?.own && own ? own : avatar?.game ? (data ? game?.icon || '/avatars/default.webp' : null) : '/avatars/default.webp';
+  return (
+    <span className="avatar" style={{ width: size, height: size, ...(game?.color ? { background: game.color[1] } : null) }}>
+      {src && <img src={src} alt="" decoding="sync" draggable={false} />}
+    </span>
+  );
+}

@@ -1,0 +1,56 @@
+<html>
+  <head><script src="/bridge.js"></script>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        width: 100%;
+        height: 100%;
+      }
+
+      #container {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      canvas {
+        display: block;
+      }
+    </style>
+
+    <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+    <script>
+      window.RufflePlayer = window.RufflePlayer || {};
+      window.RufflePlayer.config = {
+        autoplay: "on",
+        polyfills: true,
+        letterbox: "on",
+        backgroundColor: null,
+        scale: "showAll",
+        allowFullscreen: true,
+        forceScale: true,
+        forceAlign: true,
+        splashScreen: true,
+        wmode: "Window",
+        unmuteOverlay: "hidden",
+        quality: "high"
+      };
+
+      window.addEventListener("load", () => {
+        const ruffle = window.RufflePlayer.newest();
+        const player = ruffle.createPlayer();
+        const container = document.getElementById("container");
+        container.appendChild(player);
+        player.style.width = "100%";
+        player.style.height = "100%";
+        player.load("https://cdn.jsdelivr.net/gh/oldflashgames/games@ee4cf6b714632167644f41c687e5f7222e78cfe3/13-days-in-hell.swf");
+      });
+    </script>
+  </head>
+  <body>
+    <div id="container"></div>
+  </body>
+</html>

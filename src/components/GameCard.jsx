@@ -1,0 +1,117 @@
+import { createContext, memo, useContext, useLayoutEffect, useRef } from 'react';
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Icon, Squircle } from './ui.jsx';
+import { navigate } from '../router.js';
+import { label } from '../data.js';
+
+// openGame(slug, fromRect) – provided by App, starts the iOS-style open animation.
+export const PlayerContext = createContext({ openGame: () => {} });
+
+// A game's icon. Icons with see-through parts sit on a blurred, faded copy of
+// themselves instead of a flat background.
+export function IconImg({ game, lazy }) {
+  return (
+    <>
+      {game.clear && <img src={game.icon} alt="" aria-hidden="true" className="icon-backing" loading={lazy ? 'lazy' : undefined} draggable={false} />}
+      <img src={game.icon} alt="" className="icon-img" loading={lazy ? 'lazy' : undefined} draggable={false} />
+    </>
+  );
+}
+
+export function Thumb({ game, size, radius = 12 }) {
+  return (
+    // the wrapper holds the icon and its 10% stroke together, so they lift as one
+    <span className="thumb-wrap" style={size ? { width: size, height: size } : null}>
+      <Squircle radius={radius} className="thumb" border="#ffffff" borderOpacity={0.1} style={size ? { width: size, height: size } : null} data-thumb={game.slug}>
+        {game.icon ? <IconImg game={game} lazy /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
+        <span className="thumb-glare" aria-hidden="true" />
+      </Squircle>
+    </span>
+  );
+}
+
+// Cards don't re-render when a game opens (the player hides the open card with
+// one CSS rule), so opening a game never makes the whole page redraw.
+export const GameCard = memo(function GameCard({ game }) {
+  const { openGame } = useContext(PlayerContext);
+  const ref = useRef(null);
+  const open = () => {
+    const el = ref.current?.querySelector('[data-thumb]');
+    openGame(game.slug, el?.getBoundingClientRect());
+  };
+  // Apple TV-style hover: the icon tilts toward the pointer and a sheen follows it.
+  // Measured against the card itself (which never moves), so the tilt can't feed back.
+  const tilt = (e) => {
+    if (e.pointerType === 'touch') return;
+    const card = ref.current, wrap = card?.firstElementChild;
+    if (!wrap) return;
+    const b = card.getBoundingClientRect(), size = wrap.offsetWidth || 1;
+    const x = Math.min(Math.max((e.clientX - b.left) / size, 0), 1);
+    const y = Math.min(Math.max((e.clientY - b.top) / size, 0), 1);
+    // a gentle tilt (±5°)
+    wrap.style.setProperty('--ry', `${(x - 0.5) * 10}deg`);
+    wrap.style.setProperty('--rx', `${(0.5 - y) * 10}deg`);
+    // the light is a reflection of something above the screen: it stays on the
+    // top half and only drifts a little the other way as the card turns
+    wrap.style.setProperty('--gx', `${50 + (0.5 - x) * 36}%`);
+    wrap.style.setProperty('--gy', `${4 + (0.5 - y) * 14}%`);
+  };
+  const untilt = () => {
+    const wrap = ref.current?.firstElementChild;
+    if (!wrap) return;
+    wrap.style.setProperty('--rx', '0deg');
+    wrap.style.setProperty('--ry', '0deg');
+  };
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="card"
+      onClick={open}
+      onPointerMove={tilt}
+      onPointerLeave={untilt}
+      data-card={game.slug}
+    >
+      <Thumb game={game} />
+      <span className="card-name">{game.name}</span>
+    </button>
+  );
+});
+
+// `startOver`: when this changes, the row goes back to its first game. (When one
+// is added at the front the browser keeps hold of the card that was first, which
+// leaves the new one scrolled out of sight.)
+export function Row({ title, adornment, games, seeAll, empty, startOver }) {
+  const scroller = useRef(null);
+  useLayoutEffect(() => {
+    if (startOver === undefined) return undefined;
+    const reset = () => { if (scroller.current) scroller.current.scrollLeft = 0; };
+    reset();
+    // and again once the browser has settled the row
+    const r = requestAnimationFrame(reset);
+    return () => cancelAnimationFrame(r);
+  }, [startOver]);
+  if (!games?.length && !empty) return null;
+  return (
+    <section className="row">
+      <header className="row-head">
+        {/* (the adornment hangs off the last letter, wherever the title wraps) */}
+        <h2>{adornment ? <span className="title-text">{title}<span className="title-end">{'\u2060'}{adornment}</span></span> : title}</h2>
+        {seeAll && (
+          <button type="button" className="see-all" onClick={() => navigate(seeAll)}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></button>
+        )}
+      </header>
+      {games?.length ? (
+        <div className="row-scroll" ref={scroller}>
+          {games.map((g) => <GameCard key={g.slug} game={g} />)}
+        </div>
+      ) : <p className="muted row-empty">{empty}</p>}
+    </section>
+  );
+}
+
+export function Grid({ games }) {
+  return <div className="grid">{games.map((g) => <GameCard key={g.slug} game={g} />)}</div>;
+}
+
+export const categoryTitle = label;

@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/((?!games/|icons/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)", "destination": "/index.html" }]
+}

@@ -1,0 +1,243 @@
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
+import { getState } from '../store.js';
+import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
+import { Icon, Squircle } from '../components/ui.jsx';
+import { dailyPicks, inCategory, label } from '../data.js';
+import { navigate } from '../router.js';
+import Hero from '../components/Hero.jsx';
+
+// Today's five picks: one big card in the middle, its neighbours turned away at
+// the sides, on an endless loop. Click a neighbour or wait and the row glides
+// along. Scroll or drag it sideways and the cards straighten into a flat strip,
+// all of them in full, then curl back once it comes to rest.
+const FLOW_SPRING = { type: 'spring', stiffness: 170, damping: 26, mass: 0.9 };
+const OPEN = { type: 'spring', stiffness: 190, damping: 27 };     // straightening out
+const CURL = { type: 'spring', stiffness: 120, damping: 21 };     // and curling back
+const FLOW_GAP = 16;
+// half the on-screen width of a turned side card, as a share of a card's width
+const SIDE_HALF = 0.33;   // (after the side squish below)
+// side cards are squished sideways a little, on top of shrinking
+const SIDE_SQUISH = 0.86;
+// when straightened, the row steps back a little so more of it fits
+const FLAT_SCALE = 0.82;
+
+const mod = (a, n) => ((a % n) + n) % n;
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+function flowWidth(vw) {
+  // a little narrower than wide-screen: the game art is square, so a wide card
+  // stretches and blurs it
+  return vw <= 760 ? vw * 0.84 : Math.min(560, vw * 0.5);
+}
+
+function Featured({ data }) {
+  const { openGame } = useContext(PlayerContext);
+  const picks = useMemo(() => dailyPicks(data, 5), [data]);
+  const [i, setI] = useState(0);             // the card in the middle (a place in `cards`)
+  const [hold, setHold] = useState(false);
+  const [moving, setMoving] = useState(false);   // being scrolled or dragged
+  const [vw, setVw] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setVw(window.innerWidth);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+
+  const W = flowWidth(vw);
+  const flatStep = (W + FLOW_GAP * 1.4) * FLAT_SCALE;
+  // enough cards that, laid flat, a card only ever wraps round out of sight
+  const loops = picks.length > 1 ? Math.max(1, Math.ceil((vw + W) / (flatStep * picks.length))) : 1;
+  const cards = useMemo(() => Array.from({ length: loops }, () => picks).flat(), [picks, loops]);
+  const n = cards.length;
+
+  const at = useMotionValue(0);        // where the row is: 0 is the first card, 1 the next, and on forever
+  const flat = useMotionValue(0);      // 0 curled, 1 straightened
+  const goal = useRef(0);              // where it is heading
+  const gliding = useRef(false);       // (a glide has already said which card is next)
+  const idle = useRef(null);
+  const stage = useRef(null);
+  const dragged = useRef(false);
+  const start = useRef(null);          // where a drag began
+
+  useMotionValueEvent(at, 'change', (v) => { if (!gliding.current) setI(mod(Math.round(v), n)); });
+  useEffect(() => () => clearTimeout(idle.current), []);
+
+  const glide = (to, spring = FLOW_SPRING) => {
+    goal.current = to;
+    gliding.current = true;
+    setI(mod(to, n));
+    animate(at, to, spring);
+  };
+  const open = () => {
+    clearTimeout(idle.current);
+    gliding.current = false;
+    setMoving(true);
+    if (!getState().calm) animate(flat, 1, OPEN);
+  };
+  const settle = (to = Math.round(goal.current), spring) => {
+    clearTimeout(idle.current);
+    glide(to, spring);
+    setMoving(false);
+    animate(flat, 0, CURL);
+  };
+
+  // sideways scrolling (React's own onWheel can't stop the browser going back a page)
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || n < 2) return undefined;
+    const onWheel = (e) => {
+      // a mouse wheel with Shift held counts as sideways too
+      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+      if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+      e.preventDefault();
+      // the first nudge picks it up from wherever it is
+      if (gliding.current) { at.stop(); goal.current = at.get(); }
+      open();
+      const px = e.deltaMode === 1 ? dx * 16 : dx;
+      goal.current += px / flatStep;
+      animate(at, goal.current, { type: 'spring', stiffness: 900, damping: 60 });   // (just enough to smooth out the steps)
+      idle.current = setTimeout(() => settle(), 170);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [n, flatStep]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!n) return null;
+  return (
+    <section className={`flow${moving ? ' moving' : ''}`} aria-roledescription="carousel" aria-label="Featured today"
+      onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)}>
+      <motion.div
+        ref={stage}
+        className="flow-stage"
+        onPointerDownCapture={() => { dragged.current = false; }}
+        onClickCapture={(e) => { if (dragged.current) { e.stopPropagation(); e.preventDefault(); dragged.current = false; } }}
+        onPanStart={(e, info) => {
+          if (n < 2 || Math.abs(info.offset.y) > Math.abs(info.offset.x)) { start.current = null; return; }
+          dragged.current = true;
+          at.stop();
+          start.current = at.get() + info.offset.x / flatStep;
+          open();
+        }}
+        onPan={(e, info) => {
+          if (start.current == null) return;
+          goal.current = start.current - info.offset.x / flatStep;
+          at.set(goal.current);
+        }}
+        onPanEnd={(e, info) => {
+          if (start.current == null) return;
+          start.current = null;
+          // let go with a flick and it carries on that way, at that speed
+          const speed = -info.velocity.x / flatStep;
+          const to = Math.round(goal.current + Math.max(-1.5, Math.min(1.5, speed * 0.28)));
+          settle(to, { ...FLOW_SPRING, stiffness: 110, velocity: speed });
+        }}
+      >
+        {cards.map((g, k) => (
+          <FlowCard key={`${g.slug}-${Math.floor(k / picks.length)}`} game={g} k={k} n={n} at={at} flat={flat} W={W} flatStep={flatStep}
+            centre={k === i} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
+            onPlay={(el) => openGame(g.slug, el?.getBoundingClientRect())} />
+        ))}
+      </motion.div>
+      <div className="flow-dots">
+        {picks.map((p, k) => {
+          const here = i % picks.length;
+          return (
+            <button key={p.slug} type="button" aria-label={`Show ${p.name}`} className={`dot${k === here ? ' on' : ''}`}
+              onClick={() => { let d = mod(k - here, picks.length); if (d > picks.length / 2) d -= picks.length; glide(Math.round(goal.current) + d); }}>
+              {/* fills up over 7 s, then the row moves on; waits while the pointer is on the row */}
+              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// One card, placed by how far it is from the middle of the row (…, -1 left, 1
+// right, …) and by how straightened out the row is.
+function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay }) {
+  const place = (v) => mod(k - v + n / 2, n) - n / 2;
+  const use = (fn) => useTransform([at, flat], ([v, f]) => fn(place(v), f));   // eslint-disable-line react-hooks/rules-of-hooks
+  const side = (p) => Math.min(1, Math.abs(p));
+  const x = use((p, f) => p * mix(W * 0.5 + FLOW_GAP * 1.5 + W * SIDE_HALF, flatStep, f));
+  const rotateY = use((p, f) => Math.sign(p) * side(p) * -28 * (1 - f));
+  const scale = use((p, f) => mix(mix(1, 0.74, side(p)), FLAT_SCALE, f));
+  const scaleX = use((p, f) => mix(mix(1, SIDE_SQUISH, side(p)), 1, f));
+  const opacity = use((p, f) => Math.max(clamp01(2 - Math.abs(p)), clamp01(f * 1.5)));
+  const zIndex = use((p) => (Math.abs(p) < 0.5 ? 2 : 1));
+  // side cards are greyed out, and only a picture, until the row is straightened
+  const dim = use((p, f) => side(p) * (1 - clamp01(f)));
+  const words = useTransform(dim, (d) => clamp01(1 - d * 1.6));
+  const visibility = useTransform(opacity, (o) => (o < 0.01 ? 'hidden' : 'visible'));
+  return (
+    <motion.div className={`flow-card${centre ? ' on' : ''}`} aria-hidden={!centre}
+      style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
+      onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
+      <FlowPanel game={game} live={centre} onPlay={onPlay} />
+      <motion.div className="flow-dim" style={{ opacity: dim }} />
+    </motion.div>
+  );
+}
+
+// The game's icon fills the card; its name, description and Play sit on a dark
+// fade along the bottom.
+function FlowPanel({ game: g, onPlay, live }) {
+  const panel = useRef(null);
+  const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
+  return (
+    <Squircle ref={panel} radius={14} className="flow-panel" border="#ffffff" borderOpacity={0.1}
+      style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, '--tint': c0 }}>
+      <img src={g.icon} alt="" className="flow-bg" draggable={false} />
+      <div className="flow-shade" />
+      <div className="flow-copy">
+        <div className="flow-kicker lbl">Featured today</div>
+        <h2 className="flow-title">{g.name}</h2>
+        <p className="flow-desc">{g.description}</p>
+        <Squircle as="button" radius={10} className="btn-play" tabIndex={live ? 0 : -1}
+          onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
+          <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
+        </Squircle>
+      </div>
+    </Squircle>
+  );
+}
+
+export default function Explore({ data, category }) {
+  if (category) {
+    const games = category === 'all' ? data.games : inCategory(data, category);
+    return (
+      <div className="page-inner">
+        <button type="button" className="back-link" onClick={() => navigate('/explore')}>
+          <Icon icon={ArrowLeft01Icon} size={18} /> <span className="lbl">Explore</span>
+        </button>
+        <h1 className="page-title">{category === 'all' ? 'All Games' : label(category)}</h1>
+        <p className="muted">{games.length} games</p>
+        <Grid games={games} />
+      </div>
+    );
+  }
+
+  const cats = data.categories
+    .filter((c) => c !== 'trending')
+    .map((c) => [c, inCategory(data, c)])
+    .filter(([, g]) => g.length >= 4)
+    .sort((a, b) => b[1].length - a[1].length);
+
+  return (
+    <div className="page-inner has-hero">
+      <Hero data={data} />
+      <header className="hero-head">
+        <h1 className="hero-title">Explore</h1>
+      </header>
+      <Featured data={data} />
+      {cats.map(([c, games]) => (
+        <Row key={c} title={label(c)} games={games.slice(0, 24)} seeAll={`/explore/${c}`} />
+      ))}
+      <Row title="All Games" games={data.games.slice(0, 24)} seeAll="/explore/all" />
+    </div>
+  );
+}

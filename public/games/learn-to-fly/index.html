@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head><script src="/bridge.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    #container {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    ruffle-player, canvas {
+      width: 100vw !important;
+      height: 100vh !important;
+      display: block;
+    }
+  </style>
+  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+  <script>
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      "autoplay": "on",
+      "polyfills": true,
+      "letterbox": "on",
+      "backgroundColor": null,
+      "scale": "showAll",
+      "allowFullscreen": true,
+      "forceScale": true,
+      "forceAlign": true,
+      "splashScreen": true,
+      "wmode": "Window",
+      "unmuteOverlay": "hidden",
+      "quality": "high"
+    };
+    window.addEventListener("load", () => {
+      const ruffle = window.RufflePlayer.newest();
+      const player = ruffle.createPlayer();
+      const container = document.getElementById("container");
+      container.appendChild(player);
+      player.load("https://cdn.jsdelivr.net/gh/benito-camarillo/Whitespider@58638549cf66e46471d33ed01827017dd067acb5/games/flash/learn-to-fly.swf");
+      player.style.width = "100vw";
+      player.style.height = "100vh";
+    });
+  </script>
+</head>
+<body>
+  <div id="container"></div>
+</body>
+</html>

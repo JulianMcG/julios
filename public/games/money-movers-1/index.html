@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="/bridge.js"></script>
+  <meta charset="UTF-8">
+  <title>Money Movers 1 - Fullscreen</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+    #container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #000;
+    }
+    ruffle-player {
+      width: 100vw !important;
+      height: 100vh !important;
+      display: block;
+      background: #000;
+    }
+  </style>
+  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+</head>
+<body>
+  <div id="container"></div>
+  <script>
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      "autoplay": "on",
+      "polyfills": true,
+      "letterbox": "on",
+      "backgroundColor": "#000",
+      "scale": "showAll",
+      "allowFullscreen": true,
+      "forceScale": true,
+      "forceAlign": true,
+      "splashScreen": true,
+      "wmode": "Window",
+      "unmuteOverlay": "hidden",
+      "quality": "high"
+    };
+    window.addEventListener("load", () => {
+      const ruffle = window.RufflePlayer.newest();
+      const player = ruffle.createPlayer();
+      player.style.width = "100vw";
+      player.style.height = "100vh";
+      document.getElementById("container").appendChild(player);
+      player.load("https://cdn.jsdelivr.net/gh/stepdfoel/datalist@23ea24eb0a46906d2fec2223c0cefc5ff38ff224/tests/movers.js");
+    });
+  </script>
+</body>
+</html>
