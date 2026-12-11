@@ -2,6 +2,44 @@
 // games that run on this site. Games shown from another website can't be reached.
 (function () {
   if (window.__julios) return;
+
+  // ---- no notifications, no other websites in your browser -----------------
+  // (the player's sandbox already stops new windows and tabs; this is for frames
+  // and windows the game makes or reaches)
+  function denied() { return Promise.reject(new DOMException('Not allowed on Julio\u2019s', 'NotAllowedError')); }
+  function lock(w) {
+    try {
+      if (!w || w.__juliosLocked) return;
+      w.__juliosLocked = true;
+      var Quiet = function () { var t = new w.EventTarget(); t.close = function () {}; return t; };
+      Quiet.permission = 'denied';
+      Quiet.requestPermission = function (cb) { if (typeof cb === 'function') cb('denied'); return Promise.resolve('denied'); };
+      Object.defineProperty(w, 'Notification', { value: Quiet, writable: false, configurable: false });
+      if (w.ServiceWorkerContainer) w.ServiceWorkerContainer.prototype.register = denied;
+      if (w.PushManager) { w.PushManager.prototype.subscribe = denied; w.PushManager.prototype.permissionState = function () { return Promise.resolve('denied'); }; }
+      w.open = function () { return null; };
+      var F = w.HTMLIFrameElement && w.HTMLIFrameElement.prototype;
+      if (F) {
+        var win = Object.getOwnPropertyDescriptor(F, 'contentWindow'), doc = Object.getOwnPropertyDescriptor(F, 'contentDocument');
+        Object.defineProperty(F, 'contentWindow', { configurable: true, get: function () { var x = win.get.call(this); lock(x); return x; } });
+        Object.defineProperty(F, 'contentDocument', { configurable: true, get: function () { var x = doc.get.call(this); if (x) lock(x.defaultView); return x; } });
+      }
+      // links to other websites go nowhere
+      w.document.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest && e.target.closest('a[href], area[href]');
+        if (!a || /^(javascript|blob|data):/i.test(a.href)) return;
+        try { if (new URL(a.href, w.location.href).origin === location.origin) return; } catch (x) { /* blocked below */ }
+        e.preventDefault();
+      }, true);
+    } catch (e) { /* another website's frame: its own browser rules keep it quiet */ }
+  }
+  lock(window);
+  // frames the game adds, as soon as they're in
+  new MutationObserver(function (all) {
+    all.forEach(function (m) { m.addedNodes.forEach(function (n) {
+      if (n.tagName === 'IFRAME') { lock(n.contentWindow); n.addEventListener('load', function () { lock(n.contentWindow); }); }
+    }); });
+  }).observe(document, { childList: true, subtree: true });
   var paused = false;
   var muted = false;
   var queued = [];

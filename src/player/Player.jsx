@@ -19,6 +19,7 @@ import {
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell } from '../components/Friends.jsx';
+import { SANDBOX, keepSandboxed } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
 
 const BAR = 66;      // height of the player bar
@@ -390,6 +391,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     b.setMuted(muted);
     if (paused) b.pause();
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const again = useRef(null);
+  useEffect(() => keepSandboxed(iframe.current, () => again.current()), []);
   const restart = () => {
     setMenu(false);
     setPaused(false);
@@ -398,6 +401,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     // (replace: so the back button doesn't have to go through it)
     try { iframe.current.contentWindow.location.replace(src); } catch { iframe.current.src = src; }
   };
+  again.current = restart;
   const toggleFullscreen = useCallback(() => {
     if (!immersive) {
       document.documentElement.requestFullscreen?.().catch(() => {});
@@ -535,6 +539,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             src={src || 'about:blank'}
             title={game.name}
             allow="fullscreen; autoplay; gamepad; clipboard-write"
+            sandbox={SANDBOX}
             allowFullScreen
             onLoad={() => { if (src) setLoaded(true); }}
             onMouseEnter={focusGame}

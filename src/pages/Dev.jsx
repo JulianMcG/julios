@@ -17,6 +17,7 @@ import { isLink, keepDrafts, linksIn, loadDrafts, nameFromCode, nameFromFile, on
 import NotFound from './NotFound.jsx';
 import { gamePage, slugOf } from '../embed.js';
 import { navigate } from '../router.js';
+import { SANDBOX, keepSandboxed } from '../guard.js';
 import { useLight } from '../theme.js';
 
 const call = (body) => ask('dev', 'POST', body).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
@@ -572,7 +573,7 @@ function Stage({ d, game, again, over, onAdd, onFiles }) {
     <div className="dv-stage" ref={room}>
       {d?.remove ? <p>{d.name} comes off Julio’s when you publish.</p> : d ? k > 0 && (
         <div className="dv-frame">
-          {shown ? <iframe key={`${shown.src || shown.srcDoc}${again}`} {...shown} title="Preview" allow="autoplay; fullscreen; gamepad" style={{ width: w, height: h, transform: `scale(${k})` }} /> : <p>Your game plays here</p>}
+          {shown ? <iframe key={`${shown.src || shown.srcDoc}${again}`} {...shown} title="Preview" allow="autoplay; fullscreen; gamepad" sandbox={SANDBOX} ref={(el) => keepSandboxed(el, () => setShown((x) => x && { ...x }))} style={{ width: w, height: h, transform: `scale(${k})` }} /> : <p>Your game plays here</p>}
         </div>
       ) : (
         <div className="dv-start">
