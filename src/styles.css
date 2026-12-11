@@ -187,7 +187,9 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .flow-card {
   position: absolute; top: 0; left: 50%; height: 100%; cursor: pointer; will-change: transform, opacity;
 }
-/* greys out the side cards; only its opacity changes, which costs nothing */
+/* greys out the side cards. These three only change opacity as the row moves: each
+   is its own layer, so that's free, instead of redrawing the whole card every frame */
+.flow-dim, .flow-copy, .flow-shade { will-change: opacity; }
 .flow-dim {
   position: absolute; inset: 0; pointer-events: none;
   background: rgba(22, 23, 27, 0.7);
@@ -208,16 +210,62 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   position: absolute; inset: 0;
   --deep: color-mix(in srgb, var(--tint, #101115) 28%, #08090b);
   background:
+    linear-gradient(180deg, color-mix(in srgb, var(--deep) 45%, transparent) 0%, transparent 22%),
     linear-gradient(180deg, transparent 34%, color-mix(in srgb, var(--deep) 70%, transparent) 64%, var(--deep) 100%),
     linear-gradient(90deg, color-mix(in srgb, var(--deep) 55%, transparent) 0%, transparent 60%);
 }
-.flow-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 28px; display: flex; flex-direction: column; align-items: flex-start; }
-.flow-kicker { font-size: 13px; color: rgba(255, 255, 255, 0.62); margin-bottom: 8px; letter-spacing: 0.01em; }
-.flow-title { font-size: 32px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 8px; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
-.flow-desc {
-  font-size: 14px; line-height: 1.45; color: rgba(255, 255, 255, 0.72); margin: 0 0 18px; max-width: 40ch;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+.flow-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 24px 22px 28px; display: flex; align-items: flex-end; gap: 20px; }
+.flow-words { flex: 1; min-width: 0; }
+.flow-copy .btn-play { flex: none; }
+/* up in the top left corner, on a little shade of its own */
+.flow-kicker { position: absolute; top: 22px; left: 28px; font-size: 13px; color: rgba(255, 255, 255, 0.78); letter-spacing: 0.01em; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); opacity: var(--words, 1); will-change: opacity; }
+.flow-title { font-size: 32px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 6px; overflow-wrap: anywhere; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+.flow-desc { position: relative; max-width: 46ch; font-size: 14px; line-height: 1.45; color: rgba(255, 255, 255, 0.72); }
+.flow-desc p, .flow-all p { margin: 0; }
+.flow-desc-box { max-height: calc(2 * var(--line, 1.45em)); overflow: hidden; }
+/* cut off: the last line fades out where More sits */
+.flow-desc.long .flow-desc-box {
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--line)) no-repeat,
+    linear-gradient(to right, #000 calc(100% - 62px), transparent calc(100% - 44px)) bottom / 100% var(--line) no-repeat;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--line)) no-repeat,
+    linear-gradient(to right, #000 calc(100% - 62px), transparent calc(100% - 44px)) bottom / 100% var(--line) no-repeat;
 }
+.flow-more { position: absolute; right: 0; bottom: 0; height: var(--line); font-size: inherit; color: rgba(255, 255, 255, 0.5); transition: color 0.15s; }
+.flow-more:hover { color: rgba(255, 255, 255, 0.85); }
+
+/* turned to its words (More) */
+.flow-panel { --pad-t: 22px; --pad-l: 28px; --accent: color-mix(in srgb, var(--tint, #101115) 42%, #0b0c0f); --top-room: calc(var(--pad-t) + 74px); --low-room: 80px; }
+/* (going back, it stays over the colour until it has grown back out) */
+.flow-bg { inset: auto; top: 0; left: 0; transition: top 0.55s, left 0.55s, width 0.55s, height 0.55s, border-radius 0.55s, object-position 0.55s, z-index 0s 0.55s; transition-timing-function: cubic-bezier(.32,.72,0,1); }
+.flow-icon { position: absolute; top: var(--pad-t); left: var(--pad-l); width: 56px; height: 56px; opacity: 0; pointer-events: none; }
+.flow-deep { position: absolute; inset: 0; pointer-events: none; opacity: 0; will-change: opacity; transition: opacity 0.45s cubic-bezier(.32,.72,0,1); background: var(--accent); }
+.flow-kicker, .flow-shade { transition: opacity 0.25s; }
+.flow-all { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: var(--top-room) 24px var(--low-room) var(--pad-l); font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.82); }
+.flow-all::-webkit-scrollbar { display: none; }
+.flow-panel.more .flow-bg { transition-delay: 0s; outline: 1px solid rgba(255, 255, 255, 0.1); outline-offset: -1px; top: var(--pad-t); left: var(--pad-l); width: 56px; height: 56px; border-radius: 6px; object-position: 50% 50%; }
+.flow-panel.more .flow-deep { opacity: 1; }
+.flow-panel.more .flow-kicker, .flow-panel.more .flow-shade { opacity: 0; }
+/* (once it's arrived, the icon is drawn the proper way, over the shrunken picture) */
+.flow-panel.more .flow-icon { opacity: 1; transition: opacity 0.12s 0.5s; }
+.flow-panel.more .flow-copy { top: 0; padding-top: var(--pad-t); }
+.flow-panel.more .flow-words { align-self: stretch; display: flex; flex-direction: column; }
+.flow-panel.more .flow-title { min-height: 56px; display: flex; align-items: center; padding-left: 70px; margin: 0; }
+/* (the picture and icon go over the new colour; the words over them) */
+.flow-panel.more .flow-bg, .flow-panel.more .flow-icon { z-index: 3; }
+.flow-panel.more .flow-copy { z-index: 2; }
+/* Play keeps its corner; the words have the whole card above it */
+.flow-panel.more .btn-play { position: absolute; right: 24px; bottom: 22px; z-index: 2; }
+.flow-panel.more .flow-title { position: relative; z-index: 2; padding-right: 48px; }
+.flow-over { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.flow-fade { position: absolute; z-index: 1; left: 0; right: 0; pointer-events: none; }
+/* (solid down to just under the name, then an eased fade, so words vanish before they reach it) */
+.flow-fade.top { top: 0; height: var(--top-room); background: linear-gradient(color-mix(in srgb, var(--accent) 90%, transparent) calc(100% - 28px), color-mix(in srgb, var(--accent) 85%, transparent) calc(100% - 20px), color-mix(in srgb, var(--accent) 45%, transparent) calc(100% - 10px), transparent); }
+.flow-fade.low { bottom: 0; height: 56px; background: linear-gradient(transparent, color-mix(in srgb, var(--accent) 45%, transparent) 45%, color-mix(in srgb, var(--accent) 75%, transparent)); }
+.flow-x {
+  position: absolute; z-index: 3; top: calc(var(--pad-t) + 11px); right: 24px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, 0.12); transition: background 0.15s;
+}
+.flow-x:hover { background: rgba(255, 255, 255, 0.2); }
 .flow-dots { display: flex; justify-content: center; gap: 4px; margin-top: 14px; height: 6px; }
 .btn-play {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -267,7 +315,11 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   /* a button centres its contents: pin icon and name to the top so a two-line
      name grows downwards and never pushes the icon out of line */
   display: flex; flex-direction: column; justify-content: flex-start; align-self: flex-start;
+  /* (comes back down only once its shadow has faded) */
+  position: relative; transition: z-index 0s 0.4s;
 }
+/* the lifted one sits over both its neighbours, shadow and all */
+.card:hover { z-index: 1; transition-delay: 0s; }
 .grid .card { width: auto; }
 .thumb-wrap {
   --rx: 0deg; --ry: 0deg; --s: 1;
@@ -459,9 +511,12 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   .page-inner { padding-top: 150px; }
   .player-links { display: none; }
   .flow-stage { height: 330px; margin-bottom: 16px; }
-  .flow-copy { padding: 18px 20px; }
+  .flow-copy { padding: 16px 16px 16px 20px; gap: 14px; }
+  .flow-copy .btn-play { height: 36px; padding: 0 16px 0 13px; font-size: 14px; }
+  .flow-kicker { top: 16px; left: 20px; }
+  .flow-panel { --pad-t: 16px; --pad-l: 20px; }
   .flow-title { font-size: 24px; }
-  .flow-desc { -webkit-line-clamp: 3; }
+  .flow-desc { font-size: 13px; }
   .paused-copy { padding: 22px 20px; }
   .nav-pos-left .page-inner { padding-top: 30px; }
 }

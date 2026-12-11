@@ -1,8 +1,8 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState } from '../store.js';
-import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
-import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
+import { PlayIcon, ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
@@ -17,6 +17,9 @@ const FLOW_SPRING = { type: 'spring', stiffness: 170, damping: 26, mass: 0.9 };
 const OPEN = { type: 'spring', stiffness: 190, damping: 27 };     // straightening out
 const CURL = { type: 'spring', stiffness: 120, damping: 21 };     // and curling back
 const FLOW_GAP = 16;
+// a card turning to its words: everything on the one curve, so it moves as one
+const TURN = { duration: 0.55, ease: [0.32, 0.72, 0, 1] };
+const OUT = { duration: 0.14, ease: 'easeOut' };
 // half the on-screen width of a turned side card, as a share of a card's width
 const SIDE_HALF = 0.33;   // (after the side squish below)
 // side cards are squished sideways a little, on top of shrinking
@@ -40,6 +43,19 @@ function Featured({ data }) {
   const [i, setI] = useState(0);             // the card in the middle (a place in `cards`)
   const [hold, setHold] = useState(false);
   const [moving, setMoving] = useState(false);   // being scrolled or dragged
+  const [reading, setReading] = useState(false);  // a card's turned to its words
+  const [away, setAway] = useState(false);       // nobody can see it: scrolled off, or a game's over it
+  const box = useRef(null);
+  useEffect(() => {
+    let seen = true;
+    const look = () => setAway(!seen || document.hidden || document.documentElement.classList.contains('player-open'));
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; look(); });
+    io.observe(box.current);
+    const mo = new MutationObserver(look);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', look);
+    return () => { io.disconnect(); mo.disconnect(); document.removeEventListener('visibilitychange', look); };
+  }, []);
   const [vw, setVw] = useState(() => window.innerWidth);
   useEffect(() => {
     const on = () => setVw(window.innerWidth);
@@ -108,7 +124,7 @@ function Featured({ data }) {
 
   if (!n) return null;
   return (
-    <section className={`flow${moving ? ' moving' : ''}`} aria-roledescription="carousel" aria-label="Featured today"
+    <section ref={box} className={`flow${moving ? ' moving' : ''}`} aria-roledescription="carousel" aria-label="Featured today"
       onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)}>
       <motion.div
         ref={stage}
@@ -138,7 +154,7 @@ function Featured({ data }) {
       >
         {cards.map((g, k) => (
           <FlowCard key={`${g.slug}-${Math.floor(k / picks.length)}`} game={g} k={k} n={n} at={at} flat={flat} W={W} flatStep={flatStep}
-            centre={k === i} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
+            centre={k === i} onTurn={setReading} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
             onPlay={(el) => openGame(g.slug, el?.getBoundingClientRect())} />
         ))}
       </motion.div>
@@ -148,8 +164,9 @@ function Featured({ data }) {
           return (
             <button key={p.slug} type="button" aria-label={`Show ${p.name}`} className={`dot${k === here ? ' on' : ''}`}
               onClick={() => { let d = mod(k - here, picks.length); if (d > picks.length / 2) d -= picks.length; glide(Math.round(goal.current) + d); }}>
-              {/* fills up over 7 s, then the row moves on; waits while the pointer is on the row */}
-              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
+              {/* fills up over 7 s, then the row moves on; waits while the pointer is on the row, and while
+                  it can't be seen (so it isn't turning cards behind a game) */}
+              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving || away || reading ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
             </button>
           );
         })}
@@ -160,7 +177,7 @@ function Featured({ data }) {
 
 // One card, placed by how far it is from the middle of the row (…, -1 left, 1
 // right, …) and by how straightened out the row is.
-function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay }) {
+function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, onTurn }) {
   const place = (v) => mod(k - v + n / 2, n) - n / 2;
   const use = (fn) => useTransform([at, flat], ([v, f]) => fn(place(v), f));   // eslint-disable-line react-hooks/rules-of-hooks
   const side = (p) => Math.min(1, Math.abs(p));
@@ -178,32 +195,95 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
     <motion.div className={`flow-card${centre ? ' on' : ''}`} aria-hidden={!centre}
       style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
       onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
-      <FlowPanel game={game} live={centre} onPlay={onPlay} />
+      <FlowPanel game={game} live={centre} onPlay={onPlay} onTurn={onTurn} />
       <Squircle as={motion.div} radius={14} className="flow-dim" style={{ opacity: dim }} />
     </motion.div>
   );
 }
 
-// The game's icon fills the card; its name, description and Play sit on a dark
-// fade along the bottom.
-function FlowPanel({ game: g, onPlay, live }) {
+// The game's picture fills the card. Along the bottom, on a fade of its own colour:
+// its name and a line about it, with Play across from them. More turns the card
+// over to its words: the picture shrinks into an icon in the corner, the name
+// goes up beside it, and the whole description fills the card in its own colour.
+function FlowPanel({ game: g, onPlay, live, onTurn }) {
   const panel = useRef(null);
+  const [more, setMore] = useState(false);      // the whole description, opened up
+  useEffect(() => { if (!live) setMore(false); }, [live]);
+  useEffect(() => { if (live) onTurn(more); }, [live, more]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the row holds still while it's being read)
+  // (the words start under the name, however many lines it takes)
+  const title = useRef(null);
+  useLayoutEffect(() => {
+    const h = title.current, el = panel.current;
+    if (!more || !h || !el) return undefined;
+    const fit = () => el.style.setProperty('--top-room', `${h.offsetTop + h.offsetHeight + 30}px`);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(h);
+    return () => { ro.disconnect(); el.style.removeProperty('--top-room'); };
+  }, [more]);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
   return (
-    <Squircle ref={panel} radius={14} className="flow-panel" border="#ffffff" borderOpacity={0.1}
+    <Squircle ref={panel} radius={14} className={`flow-panel${more ? ' more' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, '--tint': c0 }}>
-      <img src={g.icon} alt="" className="flow-bg" draggable={false} />
+      <img src={g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
+      <span className="flow-icon" aria-hidden="true"><Thumb game={g} size={56} /></span>
       <div className="flow-shade" />
+      <div className="flow-deep" />
+      <div className="flow-kicker lbl">Featured today</div>
       <div className="flow-copy">
-        <div className="flow-kicker lbl">Featured today</div>
-        <h2 className="flow-title">{g.name}</h2>
-        <p className="flow-desc">{g.description}</p>
-        <Squircle as="button" radius={10} className="btn-play" tabIndex={live ? 0 : -1}
+        <div className="flow-words">
+          <motion.h2 ref={title} className="flow-title" layout="position" layoutDependency={more} transition={TURN}>{g.name}</motion.h2>
+          {/* the two lines step aside first, then the whole of it rises into place (and back) */}
+          {g.description && (
+            <AnimatePresence initial={false}>
+              {more
+                ? <motion.div key="all" className="flow-all" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0, transition: { ...TURN, delay: 0.16 } }} exit={{ opacity: 0, transition: OUT }}><p>{g.description}</p></motion.div>
+                : <motion.div key="some" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.3 } }} exit={{ opacity: 0, transition: OUT }}><Desc text={g.description} live={live} onMore={() => setMore(true)} /></motion.div>}
+            </AnimatePresence>
+          )}
+        </div>
+        <Squircle as={motion.button} layout="position" layoutDependency={more} transition={TURN} radius={10} className="btn-play" tabIndex={live ? 0 : -1}
           onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
           <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
         </Squircle>
+        <AnimatePresence>
+          {more && (
+            <motion.div key="over" className="flow-over" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.2 } }} exit={{ opacity: 0, transition: OUT }}>
+              {/* the words scroll the whole card, fading away under the name and Play */}
+              <div className="flow-fade top" /><div className="flow-fade low" />
+            </motion.div>
+          )}
+          {/* (over the name, which runs underneath it) */}
+          {more && (
+            <motion.button key="x" type="button" className="flow-x" aria-label="Close" title="Close" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1, transition: { ...TURN, delay: 0.2 } }} exit={{ opacity: 0, transition: OUT }}
+              onClick={(e) => { e.stopPropagation(); setMore(false); }}><Icon icon={Cancel01Icon} size={17} /></motion.button>
+          )}
+        </AnimatePresence>
       </div>
     </Squircle>
+  );
+}
+
+// Two lines of it; if there's more, the last line fades out into a More button.
+function Desc({ text, live, onMore }) {
+  const words = useRef(null);
+  const [[line, full], setSize] = useState([0, 0]);
+  useLayoutEffect(() => {
+    const el = words.current;
+    const look = () => setSize([parseFloat(getComputedStyle(el).lineHeight), el.scrollHeight]);
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    document.fonts?.ready.then(look);
+    return () => ro.disconnect();
+  }, [text]);
+  const long = line > 0 && full > line * 2 + 2;
+  return (
+    <div className={`flow-desc${long ? ' long' : ''}`} style={{ '--line': `${line}px` }}>
+      <div className="flow-desc-box"><p ref={words}>{text}</p></div>
+      {long && <button type="button" className="flow-more" tabIndex={live ? 0 : -1} onClick={(e) => { e.stopPropagation(); onMore(); }}><span className="lbl">More</span></button>}
+    </div>
   );
 }
 
