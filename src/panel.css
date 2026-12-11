@@ -55,7 +55,6 @@
 .p-top .p-words span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-sum { margin: 24px 4px 0; font-size: 21px; line-height: 1.3; letter-spacing: -0.02em; color: var(--muted); text-wrap: balance; }
 .p-sum b { font-weight: 400; color: var(--text); }
-.p-week { margin-top: 16px; }
 /* bare rows: pictures line up with the headings, and the highlight reaches a little past them */
 .p-games { margin: 0 -4px; }
 .p-top { width: 100%; display: flex; align-items: center; gap: 14px; padding: 6px 8px; text-align: left; transition: background 0.15s; }
@@ -111,25 +110,30 @@
 @media (max-height: 640px) { .p-banner { height: 112px; } }
 
 /* ---------- Your week (components/Week.jsx) ---------- */
-.w-box { padding: 15px 16px 12px; background: var(--surface); }
-.w-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; font-size: 14.5px; line-height: 20px; color: var(--text-2); }
-.w-head b { font-weight: 400; color: var(--text); }
-.w-chart { --axis: 34px; position: relative; height: calc(var(--h) + 26px); }
-.w-chart > .w-line { margin-bottom: 26px; }
-.w-line { position: absolute; left: 0; right: var(--axis); border-top: 1px solid rgb(var(--ink) / 0.08); pointer-events: none; }
-.w-line i { position: absolute; left: calc(100% + 8px); top: -8px; font-style: normal; font-size: 12px; line-height: 14px; color: var(--muted); }
-.w-line.mean { border-top: 2px dashed #34c759; margin-top: -1px; }
-.w-line.mean i { color: var(--text-2); }
-.w-days { position: absolute; inset: 0 var(--axis) 0 0; display: grid; grid-template-columns: repeat(7, 1fr); }
-.w-day { display: flex; flex-direction: column; align-items: center; transition: opacity 0.18s; }
+.w-week { margin: 22px 0 30px; }
+.w-say { padding: 0 4px; }
+.w-say p { margin: 0; font-size: 34px; line-height: 40px; letter-spacing: -0.03em; }
+.w-say span { display: block; margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-say b { font-weight: 400; color: var(--text); }
+.w-days { display: grid; grid-template-columns: repeat(7, 1fr); height: 184px; margin-top: 6px; }
+.w-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; transition: opacity 0.2s; }
 .w-day:disabled { cursor: default; }
-.w-day.off { opacity: 0.35; }
-.w-slot { position: relative; width: min(100% - 10px, 34px); height: var(--h); overflow: hidden; }
-.w-rise { position: absolute; left: 0; right: 0; bottom: 0; }
-.w-bar { display: flex; flex-direction: column; gap: 2px; height: 100%; }
-.w-part { flex: 0 0 0; min-height: 0; background: rgb(var(--ink) / 0.22) center / cover; }
-.w-letter { margin-top: 8px; font-size: 12.5px; line-height: 16px; color: var(--muted); }
-.w-day.today .w-letter { color: var(--text); }
+.w-days.some .w-day:not(.at) { opacity: 0.35; }
+.w-tower { display: flex; flex-direction: column; align-items: center; transform-origin: bottom; }
+.w-time { white-space: nowrap; margin-bottom: 6px; font-size: 12.5px; line-height: 16px; color: var(--muted); transition: color 0.2s; }
+.w-day.at .w-time { color: var(--text); }
+/* a block for each game, with its icon if there's room */
+.w-build { display: flex; flex-direction: column; gap: 3px; width: 40px; }
+.w-part { position: relative; flex: 0 1 0; min-height: 0; overflow: hidden; background: var(--c, #555); }
+.w-cap { position: absolute; top: 0; left: 0; width: 40px; height: min(40px, 100%); overflow: hidden; }
+.w-cap.fade { -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+.w-cap img { width: 100%; height: 100%; object-fit: cover; }
+.w-none { width: 40px; height: 4px; border-radius: 2px; background: rgb(var(--ink) / 0.1); }
+.w-letter { margin-top: 10px; font-size: 13px; line-height: 16px; color: var(--muted); }
+.w-day.today .w-letter, .w-day.at .w-letter { color: var(--text); }
+.w-day.later .w-letter, .w-day.later .w-none { opacity: 0.5; }
+.panel .w-day:focus-visible { border-radius: 12px; }
+.p-both { display: flex; justify-content: space-between; gap: 12px; }
 
 /* ---------- Comfort settings ---------- */
 .big-text :is(.card-name, .row-head h2, .nav-item:not(.side-tab) .nav-label, .see-all .lbl, .chip .lbl, .taste .lbl, .menu-item .lbl, .side-tab-name, .p-words, .p-group h3, .p-note, .p-pick .lbl, .p-soon p, .flow-desc, .flow-kicker, .spotlight-sub) { zoom: 1.14; }

@@ -9,10 +9,12 @@ import { VERIFIED } from '../names.js';
 
 // Every rounded corner in the app goes through Lisse (iOS-style squircles).
 // The hook clips the element itself (no wrapper box). Automatic outlines are off;
-// pass `border` to draw a hairline that follows the squircle.
+// pass `border` to draw a hairline that follows the squircle. `radius` can also be
+// one for each corner: { topLeft, topRight, bottomRight, bottomLeft }.
 export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border, borderOpacity = 1, as: Tag = 'div', ...rest }, outer) {
   const ref = useRef(null);
-  useSmoothCorners(ref, { radius, smoothing }, {
+  const corners = typeof radius === 'number' ? { radius, smoothing } : Object.fromEntries(Object.entries(radius).map(([k, n]) => [k, { radius: n, smoothing }]));
+  useSmoothCorners(ref, corners, {
     autoEffects: false,
     effects: border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined,
   });

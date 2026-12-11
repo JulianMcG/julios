@@ -1,21 +1,29 @@
-// Your week, like Screen Time: a bar for each day, built from pictures of what you played.
+// Your week: a tower for each day, as tall as you played, built from the games you
+// played: the one you played most on top. Point at one (or tap it) to hear about that day.
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { useGames } from '../data.js';
 import { dayKey, useStore } from '../store.js';
+import { IconImg } from './GameCard.jsx';
 import { Squircle } from './ui.jsx';
 
-const H = 132;                                                     // the tallest a bar can be
-const STEPS = [5, 10, 15, 30, 60, 120, 180, 240, 360, 720];  // minutes between the lines
-const short = (m) => (m >= 60 ? `${m / 60}h` : `${m}m`);
+const TALL = 132;      // the busiest day's tower
+const CORNERS = { topLeft: 10, topRight: 10, bottomRight: 0, bottomLeft: 0 };
 const sum = (o) => Object.values(o).reduce((n, x) => n + x, 0);
+const short = (secs) => {
+  const m = Math.round(secs / 60), h = Math.floor(m / 60);
+  return secs < 60 ? '<1m' : !h ? `${m}m` : h > 9 || !(m % 60) ? `${h}h` : `${h}h ${m % 60}m`;
+};
+// the livelier of a game's two colours
+const strength = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(...c) - Math.min(...c) + Math.max(...c) / 3; };
+const bright = (colors = []) => [...colors].sort((a, b) => strength(b) - strength(a))[0];
 
-// this week, Sunday first
-export function thisWeek() {
+// the days of this week, Sunday first (or of a week before: `ago`)
+export function thisWeek(ago = 0) {
   const now = new Date();
   return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i);
-    return { key: dayKey(d), letter: 'SMTWTFS'[i], name: d.toLocaleDateString('en-US', { weekday: 'long' }), today: i === now.getDay(), later: i > now.getDay() };
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i - ago * 7);
+    return { key: dayKey(d), letter: 'SMTWTFS'[i], name: d.toLocaleDateString('en-US', { weekday: 'long' }), today: !ago && i === now.getDay(), later: !ago && i > now.getDay() };
   });
 }
 
@@ -27,58 +35,61 @@ export default function Week({ day, onDay, duration }) {
   const [over, setOver] = useState(null);
   const still = calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const days = thisWeek().map((d) => {
-    const played = Object.fromEntries(Object.entries(saved[d.key] || {}).filter(([slug]) => data?.bySlug[slug]));
-    return { ...d, played, secs: sum(played) };
-  });
+  const read = (d) => {
+    const played = Object.entries(saved[d.key] || {}).filter(([slug]) => data?.bySlug[slug]);
+    return { ...d, played, secs: played.reduce((n, x) => n + x[1], 0) };
+  };
+  const favorite = (played) => data?.bySlug[[...played].sort((a, b) => b[1] - a[1])[0]?.[0]];
+  const days = thisWeek().map(read);
   const all = {};
-  days.forEach((d) => Object.entries(d.played).forEach(([k, n]) => { all[k] = (all[k] || 0) + n; }));
-  const total = sum(all);
-  const best = Object.keys(all).sort((a, b) => all[b] - all[a]).slice(0, 4);   // these get their picture; the rest share a gray
+  days.forEach((d) => d.played.forEach(([k, n]) => { all[k] = (all[k] || 0) + n; }));
+  const total = sum(all), most = Math.max(...days.map((d) => d.secs));
+  // last week, up to the same day
   const so = days.filter((d) => !d.later).length;
-  const mean = total / so;
-  const most = Math.max(...days.map((d) => d.secs)) / 60;
-  const step = most === 0 ? 30 : STEPS.find((x) => x * 2 >= most) || 720;
-  const y = (secs) => (secs / 60 / (step * 2)) * H;
+  const before = thisWeek(1).map(read).slice(0, so).reduce((n, d) => n + d.secs, 0);
 
   const at = days.find((d) => d.key === (over || day));
-  const showMean = days.filter((d) => d.secs).length > 1 && y(mean) > 14;
+  const game = favorite(at ? at.played : Object.entries(all));
+  const gap = Math.abs(total - before);
+  const about = at || !before
+    ? <>{at ? (at.today ? 'Today' : at.name) : 'This week'}{game && <>, mostly <b>{game.name}</b></>}</>
+    : gap < 60 ? 'This week, about the same as last week'
+      : <>This week, {total > before ? 'up' : 'down'} <b>{duration(gap)}</b> from last</>;
 
   return (
-    <Squircle radius={20} className="w-box">
-      <div className="w-head" aria-live="polite">
-        <span>{at ? (at.today ? 'Today' : at.name) : 'This week'}</span><b>{duration(at ? at.secs : total)}</b>
+    <div className="w-week">
+      <div className="w-say" aria-live="polite">
+        <p>{duration(at ? at.secs : total)}</p>
+        <span>{about}</span>
       </div>
-      <div className="w-chart" style={{ '--h': `${H}px` }} onPointerLeave={() => setOver(null)}>
-        {[0, step, step * 2].map((m) => (
-          <span key={m} className="w-line" style={{ bottom: y(m * 60) }}>{m > 0 && !(showMean && Math.abs(y(mean) - y(m * 60)) < 15) && <i>{short(m)}</i>}</span>
-        ))}
-        <div className="w-days">
-          {days.map((d, i) => {
-            const parts = best.filter((k) => d.played[k]).map((k) => ({ k, secs: d.played[k] })).sort((a, b) => a.secs - b.secs);
-            const rest = d.secs - parts.reduce((n, p) => n + p.secs, 0);
-            const on = day === d.key;
-            return (
-              <button key={d.key} type="button" disabled={!d.secs} aria-pressed={on} aria-label={`${d.name}: ${duration(d.secs)}`}
-                className={`w-day${d.today ? ' today' : ''}${day && !on ? ' off' : ''}`} onClick={() => onDay(on ? null : d.key)}
-                onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(d.secs ? d.key : null)}>
-                <span className="w-slot">
-                  {d.secs > 0 && (
-                    <motion.span className="w-rise" style={{ height: Math.max(6, y(d.secs)) }} initial={still ? false : { y: '100%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 28, delay: 0.12 + i * 0.035 }}>
-                      <Squircle as="span" radius={9} className="w-bar">
-                        {rest > 0 && <span className="w-part" style={{ flexGrow: rest }} />}
-                        {parts.map((p) => { const g = data.bySlug[p.k]; return <span key={p.k} className="w-part" style={{ flexGrow: p.secs, backgroundColor: g.color?.[1], backgroundImage: g.icon ? `url("${g.icon}")` : undefined }} />; })}
-                      </Squircle>
-                    </motion.span>
-                  )}
-                </span>
-                <span className="w-letter">{d.letter}</span>
-              </button>
-            );
-          })}
-        </div>
-        {showMean && <span className="w-line mean" style={{ bottom: y(mean) }}><i>avg</i></span>}
+      <div className={`w-days${at ? ' some' : ''}`} onPointerLeave={() => setOver(null)}>
+        {days.map((d, i) => {
+          const tall = Math.max(16, (d.secs / most) * TALL);
+          const games = [...d.played].sort((a, b) => b[1] - a[1]);
+          // games too short to see share a gray block at the bottom
+          const seen = games.filter(([, n], at) => !at || (n / d.secs) * tall >= 7);
+          const rest = d.secs - seen.reduce((n, x) => n + x[1], 0);
+          return (
+            <button key={d.key} type="button" disabled={!d.secs} aria-pressed={day === d.key} aria-label={`${d.name}: ${duration(d.secs)}`}
+              className={`w-day${d.today ? ' today' : ''}${d.later ? ' later' : ''}${at?.key === d.key ? ' at' : ''}`} onClick={() => onDay(day === d.key ? null : d.key)}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(d.secs ? d.key : null)}>
+              {d.secs > 0 ? (
+                <motion.span className="w-tower" initial={still ? false : { scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 19, delay: 0.1 + i * 0.045, opacity: { duration: 0.1, delay: 0.1 + i * 0.045 } }}>
+                  <span className="w-time">{short(d.secs)}</span>
+                  <Squircle as="span" radius={CORNERS} className="w-build" border="#ffffff" borderOpacity={0.1} style={{ height: tall }}>
+                    {seen.map(([slug, n]) => {
+                      const g = data.bySlug[slug];
+                      return <span key={slug} className="w-part" title={g.name} style={{ flexGrow: n, '--c': bright(g.color) }}>{g.icon && (n / d.secs) * tall >= 14 && <span className={`w-cap${(n / d.secs) * tall > 46 ? ' fade' : ''}`}><IconImg game={g} /></span>}</span>;
+                    })}
+                    {rest > 0 && <span className="w-part" style={{ flexGrow: rest, '--c': '#8a8b93' }} />}
+                  </Squircle>
+                </motion.span>
+              ) : <span className="w-none" />}
+              <span className="w-letter">{d.letter}</span>
+            </button>
+          );
+        })}
       </div>
-    </Squircle>
+    </div>
   );
 }

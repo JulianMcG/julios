@@ -397,14 +397,9 @@ function You({ st, onClose }) {
   const list = picked ? mostPlayed({ playtime: st.days[day] || {} }, data) : top;
   return (
     <>
-      {games > 0 && (
-        <>
-          <p className="p-sum">You’ve played <b>{games} {games === 1 ? 'game' : 'games'}</b>{total > 0 && <> for <b>{duration(total).replace('Under', 'under')}</b></>}.</p>
-          <div className="p-week"><Week day={day} onDay={setDay} duration={duration} /></div>
-        </>
-      )}
+      {total > 0 && <Week day={day} onDay={setDay} duration={duration} />}
       <section className="p-group">
-        <h3>{picked ? (picked.today ? 'Played today' : `Played on ${picked.name}`) : 'Most played'}</h3>
+        <h3 className="p-both"><span>{picked ? (picked.today ? 'Played today' : `Played on ${picked.name}`) : 'Most played'}</span>{!picked && total > 0 && <span>{games} {games === 1 ? 'game' : 'games'}, {duration(total).replace('Under', 'under')}</span>}</h3>
         {list.length > 0 ? (
           <div className="p-games">
             {list.slice(0, 5).map(({ game, secs }) => (
