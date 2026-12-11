@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, memo, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Icon, Squircle } from './ui.jsx';
 import { navigate } from '../router.js';
@@ -8,12 +8,21 @@ import { label } from '../data.js';
 export const PlayerContext = createContext({ openGame: () => {} });
 
 // A game's icon. Icons with see-through parts sit on a blurred, faded copy of
-// themselves instead of a flat background.
+// themselves instead of a flat background. One that hasn't loaded yet shows its
+// colours first (a still picture: there can be hundreds waiting off screen).
+const seen = new Set();     // icons that have already loaded this visit
 export function IconImg({ game, lazy }) {
+  const img = useRef(null);
+  const [look, setLook] = useState(() => (seen.has(game.icon) ? '' : 'arriving'));
+  const here = () => { seen.add(game.icon); setLook((l) => (l === 'arriving' ? 'arrived' : l)); };
+  // one the browser already had doesn't need an entrance
+  useLayoutEffect(() => { if (img.current.complete && img.current.naturalWidth) { seen.add(game.icon); setLook(''); } }, [game.icon]);
+  const [a, b] = game.color || [];
   return (
     <>
+      {look && <span className={`icon-wait ${look}`} aria-hidden="true" style={a ? { background: `linear-gradient(135deg, ${b || a}, ${a})` } : null} />}
       {game.clear && <img src={game.icon} alt="" aria-hidden="true" className="icon-backing" loading={lazy ? 'lazy' : undefined} draggable={false} />}
-      <img src={game.icon} alt="" className="icon-img" loading={lazy ? 'lazy' : undefined} draggable={false} />
+      <img src={game.icon} alt="" ref={img} className={`icon-img ${look}`} onLoad={here} onError={() => setLook('')} loading={lazy ? 'lazy' : undefined} draggable={false} />
     </>
   );
 }

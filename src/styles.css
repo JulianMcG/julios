@@ -437,8 +437,15 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .arc-load.load .arc-fill, .arc-load.done .arc-fill { opacity: 1; }
 .arc-load.done .arc-fill { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.25s ease; }
 .menu-catch { position: absolute; inset: 0; }
-.paused { position: absolute; inset: 0; background: rgba(8, 9, 12, 0.55); backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 15px; }
-.paused-btn { width: 72px; height: 72px; display: grid; place-items: center; background: rgb(var(--ink) / 0.14); }
+/* (only while it's still, so it costs nothing in play; a touch bigger so its edges don't fade) */
+.frame iframe { transition: filter 0.2s ease, transform 0.2s ease; }
+.held iframe { filter: blur(12px); transform: scale(1.04); }
+/* paused: the game blurs and dims in place, named like a featured card; a click anywhere carries on */
+.paused { position: absolute; inset: 0; width: 100%; text-align: left; background: rgba(8, 9, 11, 0.5); }
+.paused-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 36px; display: flex; flex-direction: column; align-items: flex-start; }
+.paused .flow-shade { opacity: 1; }
+.paused .flow-title { font-size: clamp(32px, 4.4vw, 52px); margin-bottom: 20px; text-wrap: balance; }
+.paused:hover .btn-play { background: #fff; }
 
 
 .notfound { display: grid; place-items: center; align-content: center; gap: 12px; background: var(--bg); }
@@ -453,6 +460,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   .flow-copy { padding: 18px 20px; }
   .flow-title { font-size: 24px; }
   .flow-desc { -webkit-line-clamp: 3; }
+  .paused-copy { padding: 22px 20px; }
   .nav-pos-left .page-inner { padding-top: 30px; }
 }
 
@@ -472,6 +480,14 @@ img.icon-backing.icon-backing {
   object-fit: cover; filter: blur(16px) saturate(1.3); opacity: 0.45; pointer-events: none;
 }
 img.icon-img { position: relative; }
+/* until an icon arrives, its place is filled with its colours; then it fades up out of them */
+.icon-wait { position: absolute; inset: 0; transition: opacity 0.35s ease 0.1s; }
+.icon-img.arriving { opacity: 0; transform: scale(1.08); }
+.icon-img.arrived { animation: icon-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.icon-wait.arrived { opacity: 0; }
+@keyframes icon-in { from { opacity: 0; transform: scale(1.08); } }
+.calm .icon-img { animation: none !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) { .icon-img.arrived { animation: none; } .icon-img.arriving { transform: none; } }
 
 /* ---------- Spotlight search (over the game) ---------- */
 /* only the game dims behind the search; the bar stays as it is */
@@ -480,20 +496,21 @@ img.icon-img { position: relative; }
 .spotlight-scrim {
   position: absolute; inset: 0; z-index: 60;
   display: flex; justify-content: center; align-items: flex-start;
-  padding-top: max(72px, 16vh);
+  padding-top: max(96px, 22vh);
 }
 .spotlight-wrap { position: relative; width: min(680px, calc(100vw - 32px)); }
-/* the shadow is its own layer: a filter on the wrapper would stop the panel from
-   blurring what's behind it */
+/* the shadow is its own layer: a filter on the wrapper would redraw
+   the panel every frame it moves */
 .spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3); pointer-events: none; }
-/* Command-bar style: frosted panel, plain field, tight rows, action bar with keys */
+/* Command-bar style: solid panel, plain field, tight rows, action bar with keys */
 .spotlight {
   display: flex; flex-direction: column;
   position: relative;
-  background: rgba(26, 26, 32, 0.7); backdrop-filter: blur(36px) saturate(1.5); -webkit-backdrop-filter: blur(36px) saturate(1.5);
+  background: var(--surface);
 }
 .spotlight-body { display: flex; flex-direction: column; }
-.spotlight-field { display: flex; align-items: center; height: 62px; padding: 0 24px; flex: none; }
+.spotlight-field { display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 24px 0 20px; flex: none; }
+.spotlight-field svg { flex: none; color: var(--muted); }
 .spotlight-field input {
   flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none;
   font: inherit; font-size: 19px; letter-spacing: inherit; color: var(--text); caret-color: var(--strong);
@@ -503,7 +520,7 @@ img.icon-img { position: relative; }
 .spotlight-drop { overflow: hidden; }
 .spotlight-list {
   display: flex; flex-direction: column; padding: 8px;
-  border-top: 1px solid rgb(var(--ink) / 0.07); max-height: 400px; overflow-y: auto; scrollbar-width: none;
+  border-top: 1px solid rgb(var(--ink) / 0.07); max-height: min(400px, calc(78vh - 130px)); overflow-y: auto; scrollbar-width: none;
 }
 .spotlight-section { padding: 10px 12px 6px; font-size: 12px; color: rgb(var(--ink) / 0.4); }
 .spotlight-item {

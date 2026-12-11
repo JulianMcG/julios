@@ -5,7 +5,8 @@ import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
-import { navigate } from '../router.js';
+import { navigate, useRoute } from '../router.js';
+import { useTrending } from '../trending.js';
 import Hero from '../components/Hero.jsx';
 
 // Today's five picks: one big card in the middle, its neighbours turned away at
@@ -207,6 +208,7 @@ function FlowPanel({ game: g, onPlay, live }) {
 }
 
 export default function Explore({ data, category }) {
+  const trending = useTrending(data, useRoute().page === 'play');
   if (category) {
     const games = category === 'all' ? data.games : inCategory(data, category);
     return (
@@ -234,6 +236,7 @@ export default function Explore({ data, category }) {
         <h1 className="hero-title">Explore</h1>
       </header>
       <Featured data={data} />
+      <Row title="Trending" games={trending} />
       {cats.map(([c, games]) => (
         <Row key={c} title={label(c)} games={games.slice(0, 24)} seeAll={`/explore/${c}`} />
       ))}

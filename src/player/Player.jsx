@@ -525,7 +525,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         {/* plain round corners, not a Squircle: that cuts the game out with a shape
             and lays an outline over it, extra work on every frame the game draws,
             which makes clicks and drags feel late */}
-        <div className="frame-inner" style={{ borderRadius: immersive ? 0 : FRAME_RADIUS }}>
+        <div className={`frame-inner${paused ? ' held' : ''}`} style={{ borderRadius: immersive ? 0 : FRAME_RADIUS }}>
           <iframe
             ref={iframe}
             src={src || 'about:blank'}
@@ -555,18 +555,24 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
           <AnimatePresence>
             {paused && (
               <motion.button
-                type="button" className="paused" onClick={togglePause}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                type="button" className="paused" onClick={togglePause} aria-label={`Resume ${game.name}`}
+                style={{ '--tint': game.color?.[0] }}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.18 }}
               >
-                <Squircle radius={22} className="paused-btn"><Icon icon={PlayIcon} size={30} /></Squircle>
-                <span>Paused</span>
+                {/* laid out like the featured cards on Explore */}
+                <span className="flow-shade" />
+                <motion.span className="paused-copy" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 480, damping: 34 }}>
+                  <span className="flow-kicker lbl">Paused</span>
+                  <span className="flow-title">{game.name}</span>
+                  <Squircle as="span" radius={10} className="btn-play"><Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Resume</span></Squircle>
+                </motion.span>
               </motion.button>
             )}
           </AnimatePresence>
         </div>
 
         <AnimatePresence>
-          {card && phase === 'open' && (
+          {card && !paused && phase === 'open' && (
             <motion.div
               className="k-bar-wrap"
               initial={{ opacity: 0, y: 16 }}

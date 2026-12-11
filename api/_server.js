@@ -65,7 +65,42 @@ export function makeHandlers({ who = signedIn, getSql = db } = {}) {
     return row || { username: null, data: {}, version: 0, lastPush: null };
   };
 
+  // The games most people played today or yesterday (everyone's clock differs, so
+  // there's no one 'today'), then by time. Quiet days fill up from the past week.
+  // One account can only count for so much: 20 games a day, 4 hours each. Only
+  // games and totals come out, never who played them.
+  const top = async (q) => q`
+    with plays as (
+      select p.user_id, d.key as day, g.key as slug,
+        case when jsonb_typeof(g.value) = 'number' then least((g.value)::numeric, 14400) else 0 end as secs
+      from players p
+      cross join lateral jsonb_each(case when jsonb_typeof(p.data->'days') = 'object' then p.data->'days' else '{}' end) d
+      cross join lateral jsonb_each(case when jsonb_typeof(d.value) = 'object' then d.value else '{}' end) g
+      where p.updated_at > now() - interval '8 days'
+        and d.key between to_char((now() at time zone 'utc') - interval '6 days', 'YYYY-MM-DD') and to_char((now() at time zone 'utc') + interval '1 day', 'YYYY-MM-DD')
+    ), counted as (
+      select *, day >= to_char((now() at time zone 'utc') - interval '1 day', 'YYYY-MM-DD') as fresh
+      from (select *, row_number() over (partition by user_id, day order by secs desc) as nth from plays where secs >= 30) x
+      where nth <= 20
+    )
+    select slug from counted group by slug
+    order by count(distinct user_id) filter (where fresh) desc, coalesce(sum(secs) filter (where fresh), 0) desc,
+      count(distinct user_id) desc, sum(secs) desc, slug
+    limit 40`;
+
   return {
+    trending: async () => {
+      try {
+        let rows = [];
+        try { rows = await top(getSql()); } catch (e) { if (e.code !== '42P01') throw e; }     // (nobody has signed up yet)
+        // everyone shares one answer, worked out again at most once a minute
+        return Response.json({ games: rows.map((r) => r.slug) }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=60' } });
+      } catch (e) {
+        console.error(e);
+        return reply({ error: 'Something went wrong.' }, 500);
+      }
+    },
+
     load: guard(async (q, id) => reply(await read(q, id))),
 
     // Saves only what changed, and only on top of the version it was changed from;

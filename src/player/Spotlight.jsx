@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Thumb } from '../components/GameCard.jsx';
-import { Squircle } from '../components/ui.jsx';
+import { Search01Icon } from '@hugeicons/core-free-icons';
+import { Icon, Squircle } from '../components/ui.jsx';
 import { label, search, useGames } from '../data.js';
 
 const MAX = 8;
@@ -37,8 +38,9 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
   const onKey = (e) => {
     // keep these keys to the search (Escape would otherwise close the game too)
     e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, results.length - 1)); }
+    if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
+    if (e.target !== input.current) return;      // (Enter on a button presses that button)
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, results.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
     else if (e.key === 'Enter') {
       e.preventDefault();
@@ -50,32 +52,22 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
   return (
     <motion.div
       className="spotlight-scrim"
-      // (no fade here or on the panel: a fading parent switches the panel's
-      // background blur off until the fade ends; the panel scales in instead,
-      // and only its contents fade)
-      initial={false}
-      exit={{ opacity: 1 }}
-      transition={{ duration: 0.14 }}
+      exit={{}}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onKeyDown={onKey}
     >
       <motion.div
         className="spotlight-wrap"
-        initial={{ scale: 0.96, y: -6 }}
-        animate={{ scale: 1, y: 0 }}
-        exit={{ scale: 0.96, y: -4, transition: { duration: 0.12 } }}
-        transition={{ type: 'spring', stiffness: 600, damping: 42 }}
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1, ease: 'easeIn' } }}
+        transition={{ type: 'spring', stiffness: 700, damping: 38, opacity: { duration: 0.08 } }}
       >
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.1} role="dialog" aria-label="Search games">
-          <motion.div
-            className="spotlight-body"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12 }}
-          >
+        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.07} role="dialog" aria-label="Search games">
+          <div className="spotlight-body">
             <div className="spotlight-field">
+              <Icon icon={Search01Icon} size={22} />
               <input
                 ref={input}
                 value={q}
@@ -139,7 +131,7 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                 </button>
               </span>
             </div>
-          </motion.div>
+          </div>
         </Squircle>
       </motion.div>
     </motion.div>
