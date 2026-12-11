@@ -240,7 +240,7 @@ export function FriendPage({ p, asking, sent, fly, onBack, onClose }) {
             <div className="p-games">
               {played.slice(0, 5).map(({ game: g, secs }) => (
                 <Squircle as="button" radius={12} key={g.slug} type="button" className="p-top" onClick={(e) => play(g.slug, e.currentTarget)}>
-                  <Thumb game={g} size={48} radius={9} />
+                  <Thumb game={g} size={48} />
                   <span className="p-words"><span>{g.name}</span></span>
                   <span className="p-time">{duration(secs)}</span>
                 </Squircle>

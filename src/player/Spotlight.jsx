@@ -99,7 +99,7 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                         onPointerMove={() => setSel(i)}
                         onClick={() => onPick(g.slug)}
                       >
-                        <Thumb game={g} size={30} radius={7} />
+                        <Thumb game={g} size={30} />
                         <span className="spotlight-name lbl">{g.name}</span>
                         <span className="spotlight-sub lbl">{g.categories.filter((c) => c !== 'trending').slice(0, 2).map(label).join(', ')}</span>
                       </Squircle>

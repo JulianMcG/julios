@@ -3,10 +3,12 @@
 import { neon } from '@neondatabase/serverless';
 import { createHash, createPublicKey, randomBytes, randomUUID, scrypt, timingSafeEqual, verify } from 'node:crypto';
 import { promisify } from 'node:util';
-import { nameProblem, passwordProblem } from '../src/names.js';
+import { DEVS, nameProblem, passwordProblem } from '../src/names.js';
 import { SAVED } from '../src/merge.js';
+import { Oops, publishGames, toGitHub } from './_publish.js';
 
 const MAX_BODY = 2_000_000;       // room for the two uploaded pictures
+const MAX_GAME = 4_000_000;       // or a game (Vercel takes a little more than this)
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 let sql;
@@ -158,20 +160,22 @@ async function makeTable(q) {
     at timestamptz not null default now()
   )`;
   await q`create index if not exists notices_user on notices (user_id)`;
+  // developers who've been let in (anyone could have signed up with the name first)
+  await q`create table if not exists devs (user_id text primary key references players (user_id) on delete cascade)`;
   await q`create table if not exists attempts (key text primary key, n integer not null, since timestamptz not null)`;
 }
 
 // `who` and `getSql` can be swapped out, for tests
-export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk, unclerk = leaveClerk } = {}) {
+export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk, unclerk = leaveClerk, publish = toGitHub } = {}) {
   // `open`: for people who aren't signed in too
-  const guard = (fn, open = false) => async (req) => {
+  const guard = (fn, open = false, max = MAX_BODY) => async (req) => {
     try {
       if (getSql === db && !process.env.DATABASE_URL) return reply({ error: 'Sign-ups aren’t open right now.', off: true }, 503);
       let body = null;
       if (req.method !== 'GET') {
         if (!fromHere(req)) return reply({ error: 'Not from here.' }, 403);
         const text = await req.text();
-        if (text.length > MAX_BODY) return reply({ error: 'Too big.' }, 413);
+        if (text.length > max) return reply({ error: 'Too big.' }, 413);
         try { body = JSON.parse(text); } catch { /* below */ }
         if (!body || typeof body !== 'object') return reply({ error: 'Bad request.' }, 400);
       }
@@ -547,6 +551,34 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
     }, true),
 
     account: guard(async (q, me, body, req) => (Object.hasOwn(doing, body.do) ? doing[body.do](q, req, me, body) : reply({ error: 'Bad request.' }, 400)), true),
+
+    // The developer panel.
+    dev: guard(async (q, me, body) => {
+      const [row] = await q`select username, username_key as key, exists (select 1 from devs where devs.user_id = players.user_id) as let_in from players where user_id = ${me}`;
+      const boss = row?.key === DEVS[0];
+      if (!DEVS.includes(row?.key)) return reply({ error: 'This is only for Julio’s developers.', nope: true }, 403);
+      if (body.do === 'hello') {
+        const connected = publish !== toGitHub || !!process.env.JULIOS_GITHUB_KEY;
+        if (!boss) return reply({ ready: row.let_in, connected });
+        const waiting = await q`select username from players where username_key = any(${DEVS.slice(1)}) and user_id not in (select user_id from devs)`;
+        return reply({ ready: true, connected, waiting: waiting.map((x) => x.username) });
+      }
+      if (body.do === 'let' && boss) {
+        const name = String(body.name).toLowerCase();
+        if (DEVS.includes(name)) await q`insert into devs (user_id) select user_id from players where username_key = ${name} on conflict do nothing`;
+        return reply({});
+      }
+      if (!boss && !row.let_in) return reply({ error: 'You haven’t been let in yet.' }, 403);
+      try {
+        if (body.do !== 'publish') return reply({ error: 'Bad request.' }, 400);
+        const job = publishGames(row.username, body.changes);
+        await publish(job.plan);
+        return reply(job.done());
+      } catch (e) {
+        if (e instanceof Oops) return reply({ error: e.message }, 400);
+        throw e;
+      }
+    }, false, MAX_GAME),
 
     // Saves only what changed, and only on top of the version it was changed from;
     // otherwise another device got in first: 409, with what's there now.

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
@@ -16,7 +16,7 @@ import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
 import { useFriends } from '../friends.js';
 import { navigate } from '../router.js';
-import { MAX_NAME, MIN_PASSWORD, NAME_RULE, nameProblem, passwordProblem } from '../names.js';
+import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, nameProblem, passwordProblem } from '../names.js';
 import { changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 
 const TABS = [
@@ -163,6 +163,7 @@ function Sheet({ onClose, start = null }) {
               <span className="p-change-hint" aria-hidden="true"><Icon icon={Camera01Icon} size={19} /><span className="lbl">Change banner</span></span>
             </button>
             <div className="p-corner">
+              {DEVS.includes(st.user?.username?.toLowerCase()) && <button type="button" onClick={() => { onClose(); navigate('/dev'); }} aria-label="Developer panel" title="Developer panel"><Icon icon={SourceCodeIcon} size={20} /></button>}
               <button type="button" onClick={onClose} aria-label="Close"><Icon icon={Cancel01Icon} size={20} /></button>
             </div>
             <div className="p-me">
@@ -239,7 +240,7 @@ function Welcome({ claim, naming, onClose }) {
             return (
               <div key={i} className="j-row" style={{ animationDuration: `${46 + (i % 4) * 7}s`, animationDirection: i % 2 ? 'reverse' : 'normal' }}>
                 {/* twice over, so it can loop */}
-                {[...games, ...games].map((g, k) => <span key={k} className="j-game"><Thumb game={g} size={96} radius={12} /></span>)}
+                {[...games, ...games].map((g, k) => <span key={k} className="j-game"><Thumb game={g} size={96} /></span>)}
               </div>
             );
           })}
@@ -404,7 +405,7 @@ function You({ st, onClose }) {
           <div className="p-games">
             {list.slice(0, 5).map(({ game, secs }) => (
               <Squircle as="button" radius={12} key={game.slug} type="button" className="p-top" onClick={(e) => play(game.slug, e.currentTarget)}>
-                <Thumb game={game} size={48} radius={9} />
+                <Thumb game={game} size={48} />
                 <span className="p-words"><span>{game.name}</span></span>
                 <span className="p-time">{duration(secs)}</span>
               </Squircle>
@@ -539,7 +540,7 @@ export function Banner({ banner, className = '', radius = 24, own: theirs, games
 }
 
 // your own picture, cut to shape and kept small enough to save
-async function shrink(file, W, H) {
+export async function shrink(file, W, H) {
   const url = URL.createObjectURL(file);
   try {
     const im = new Image();

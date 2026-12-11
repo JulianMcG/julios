@@ -4,6 +4,8 @@
 //   /explore/<cat>    "See all" for a row
 //   /search?q=        Search
 //   /play/<slug>      Game player (opened over the current page)
+//   /dev              The developer panel, for developers
+//   anything else     A 404
 //   /header           The header effect on its own, for working on it
 import { useSyncExternalStore } from 'react';
 
@@ -11,13 +13,18 @@ const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
 window.addEventListener('popstate', emit);
 
+// (an address with a stray % in it can't be decoded)
+const decode = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
+
 export function parse(loc = window.location) {
-  const parts = loc.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = loc.pathname.split('/').filter(Boolean).map(decode);
+  if (!parts.length || loc.pathname === '/index.html') return { page: 'home' };
   if (parts[0] === 'play' && parts[1]) return { page: 'play', slug: parts[1] };
   if (parts[0] === 'explore') return { page: 'explore', category: parts[1] || null };
+  if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
-  return { page: 'home' };
+  return { page: 'missing' };
 }
 
 let snapshot = window.location.pathname + window.location.search;

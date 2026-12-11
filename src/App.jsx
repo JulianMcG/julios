@@ -5,13 +5,16 @@ import { PlayerContext } from './components/GameCard.jsx';
 import Explore from './pages/Explore.jsx';
 import ForYou from './pages/ForYou.jsx';
 import Search from './pages/Search.jsx';
+import Dev from './pages/Dev.jsx';
+import NotFound from './pages/NotFound.jsx';
 import HeaderLab from './pages/HeaderLab.jsx';
 import Player from './player/Player.jsx';
 import Toasts from './components/Toast.jsx';
-import { useGames } from './data.js';
+import { inCategory, useGames } from './data.js';
 import { navigate, useRoute } from './router.js';
 import { useStore } from './store.js';
 import { setPlaying } from './friends.js';
+import { DEVS } from './names.js';
 import { useSettings } from './theme.js';
 import './panel.css';
 
@@ -28,7 +31,10 @@ export default function App() {
   if (route.page !== 'play') base.current = route;
   const page = base.current;
 
-  const tab = page.page === 'search' ? 'search' : page.page === 'explore' || !user ? 'explore' : 'foryou';
+  // nothing at this address: not a page, or not yours to see
+  const missing = page.page === 'missing' || (page.page === 'dev' && !DEVS.includes(user?.username?.toLowerCase()))
+    || (page.page === 'explore' && page.category && page.category !== 'all' && data && !inCategory(data, page.category).length);
+  const tab = missing ? 'missing' : page.page === 'dev' ? 'dev' : page.page === 'search' ? 'search' : page.page === 'explore' || !user ? 'explore' : 'foryou';
 
   const pageKey = tab + (page.category ? `/${page.category}` : '');
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [pageKey]);
@@ -39,7 +45,7 @@ export default function App() {
       // a game picked from inside the player swaps in place
       setPlayer({ slug: route.slug, rect: null, swap: !!player && !player.closing });
     } else if (route.page !== 'play' && player && !player.closing) {
-      setPlayer({ ...player, closing: true });
+      setPlayer(data?.bySlug[player.slug] ? { ...player, closing: true } : null);      // (a missing game has no closing to do)
     }
   }, [route.page, route.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -53,7 +59,7 @@ export default function App() {
     if (window.history.state?.fromApp) window.history.back();
     else {
       const b = base.current;
-      navigate(b.page === 'explore' ? `/explore${b.category ? `/${b.category}` : ''}` : b.page === 'search' ? '/search' : '/');
+      navigate(b.page === 'explore' ? `/explore${b.category ? `/${b.category}` : ''}` : b.page === 'search' ? '/search' : b.page === 'dev' ? '/dev' : '/');
     }
   }, []);
 
@@ -77,12 +83,15 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
       <PlayerContext.Provider value={ctx}>
-        <div className={`app nav-pos-${navPosition}`}>
-          <Nav active={tab} position={navPosition} />
+        <div className={tab === 'dev' ? 'app' : `app nav-pos-${navPosition}`}>
+          {/* the developer panel is a workspace of its own */}
+          {tab !== 'dev' && <Nav active={tab} position={navPosition} />}
           <main className="pages">
             <div key={pageKey} className="page">
               {tab === 'foryou' && <ForYou data={data} />}
               {tab === 'explore' && <Explore data={data} category={page.category} />}
+              {tab === 'missing' && <NotFound />}
+              {tab === 'dev' && <Dev who={user.username.toLowerCase()} />}
               {tab === 'search' && <Search data={data} q={page.q || ''} />}
             </div>
           </main>
@@ -100,17 +109,8 @@ export default function App() {
           />
         )}
         <Toasts />
-        {player && !game && <NotFound onBack={() => navigate('/explore')} />}
+        {player && !game && <NotFound over says="That game isn’t available." />}
       </PlayerContext.Provider>
     </MotionConfig>
-  );
-}
-
-function NotFound({ onBack }) {
-  return (
-    <div className="player notfound">
-      <p>That game isn’t available.</p>
-      <button type="button" className="see-all" onClick={onBack}><span className="lbl">Back to Explore</span></button>
-    </div>
   );
 }

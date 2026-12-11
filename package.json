@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@clerk/clerk-js": "^6.50.2",
+    "@fontsource-variable/google-sans-code": "^5.3.3",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/react": "^1.1.10",

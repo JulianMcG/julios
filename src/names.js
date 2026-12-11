@@ -13,7 +13,10 @@ export function passwordProblem(password, name = '') {
 }
 
 // who gets a blue check
-export const VERIFIED = ['julian', 'julio'];
+export const VERIFIED = ['julian', 'julio', 'daniel'];
+
+// who can use the developer panel. The first one lets the others in.
+export const DEVS = ['julian', 'daniel'];
 
 // names nobody can have, so no one can pass as Julio's itself
 const KEPT = ['julio', 'julios', 'juliosgames', 'admin', 'administrator', 'mod', 'moderator', 'staff', 'owner', 'support', 'help', 'official', 'system', 'guest', 'user', 'you', 'me', 'null', 'undefined'];

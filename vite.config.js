@@ -10,8 +10,17 @@ const localCloud = (server) => (local ||= (async () => {
   await pg.waitReady;
   const q = async (s, ...v) => (await pg.sql(s, ...v)).rows;
   const { makeHandlers } = await server.ssrLoadModule('/api/_server.js');
-  const h = makeHandlers({ getSql: () => q });
-  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending }, friends: { POST: h.friends }, picture: { GET: h.picture } };
+  const h = makeHandlers({ getSql: () => q, publish: toDisk });
+  // (games added on localhost go straight into public/)
+  async function toDisk(plan) {
+    const fs = await import('node:fs/promises'), path = await import('node:path');
+    const { list, files } = plan(JSON.parse(await fs.readFile('public/games.json', 'utf8')));
+    for (const [f, data] of Object.entries({ ...files, 'public/games.json': JSON.stringify(list) })) {
+      if (data === null) await fs.rm(f, { force: true });
+      else { await fs.mkdir(path.dirname(f), { recursive: true }); await fs.writeFile(f, data); }
+    }
+  }
+  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending }, friends: { POST: h.friends }, picture: { GET: h.picture }, dev: { POST: h.dev } };
 })());
 
 // `npm run dev` runs the cloud functions in api/ too, like Vercel does

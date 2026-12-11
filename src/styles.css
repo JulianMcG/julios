@@ -21,7 +21,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 img { display: block; }
 h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
@@ -446,7 +446,11 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .paused:hover .btn-play { background: #fff; }
 
 
-.notfound { display: grid; place-items: center; align-content: center; gap: 12px; background: var(--bg); }
+.notfound { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh; padding: 24px var(--gutter); text-align: center; background: var(--bg); color: var(--text); animation: notfound 0.2s 0.35s both; }
+.notfound h1 { font-size: clamp(88px, 16vw, 160px); line-height: 1; letter-spacing: -0.04em; }
+.notfound p { margin: 4px 0 24px; font-size: 16px; color: var(--text-2); }
+/* (a moment's wait: it might turn out who you are, and that you can be here) */
+@keyframes notfound { from { opacity: 0; visibility: hidden; } }
 
 @media (max-width: 760px) {
   :root { --gutter: 16px; --card: 120px; }

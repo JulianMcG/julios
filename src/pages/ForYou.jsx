@@ -47,7 +47,7 @@ export default function ForYou({ data }) {
       <Row title={fresh ? 'Good places to start' : 'Picked for you'} games={picks.map((r) => r.game)} />
       {favorites.length > 0 && <Row title="Favorites" games={favorites} />}
       {rows.map((r) => (r.type === 'because'
-        ? <Row key={`b-${r.game.slug}`} title={`Because you played ${r.game.name}`} adornment={<span className="title-thumb"><Thumb game={r.game} size={28} radius={5} /></span>} games={r.games} />
+        ? <Row key={`b-${r.game.slug}`} title={`Because you played ${r.game.name}`} adornment={<span className="title-thumb"><Thumb game={r.game} size={28} /></span>} games={r.games} />
         : <Row key={r.title} title={r.title} games={r.games} />))}
     </div>
   );
