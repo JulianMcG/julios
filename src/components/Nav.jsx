@@ -7,7 +7,7 @@ import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
 import { useStore } from '../store.js';
 import { navMoved } from '../navMove.js';
 import Panel from './Panel.jsx';
-import { cloud, useAccount } from '../account.js';
+import { useAccount } from '../account.js';
 import { useLight } from '../theme.js';
 import { navigate } from '../router.js';
 
@@ -205,18 +205,17 @@ export default function Nav({ active, position }) {
 }
 
 // Your picture, or a Sign up button if you don't have an account. Either opens the panel.
-let askedName = false;
+let asked = false;
 export function ProfileButton({ size = 44, main = false }) {
   const [open, setOpen] = useState(false);
   const user = useStore((s) => s.user);
-  const { loaded } = useAccount();
-  // a brand new account still needs a name
-  const nameless = cloud && loaded && !!user && !user.username;
+  const { claim } = useAccount();
+  // an account from before Julio's had passwords needs one
   useEffect(() => {
-    if (!main || !nameless || askedName) return;
-    askedName = true;
+    if (!main || !claim || asked) return;
+    asked = true;
     setOpen(true);
-  }, [main, nameless]);
+  }, [main, claim]);
   return (
     <div className="profile">
       {user ? (

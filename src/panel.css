@@ -75,8 +75,6 @@
 .p-btn:hover { background: rgb(var(--ink) / 0.13); }
 .p-btn:disabled { opacity: 0.35; pointer-events: none; }
 .p-btn.strong { background: var(--text); color: var(--bg); height: 46px; padding: 0 22px; }
-.p-btn.big { height: 46px; padding: 0 22px; }
-.p-btn.p-grow { flex: 1; }
 .p-btn.sure { background: #e5484d; color: #fff; }
 .p-sign { display: flex; gap: 8px; }
 .p-field { flex: 1; min-width: 0; height: 46px; border: 0; outline: none; padding: 0 16px; background: var(--surface); font-size: 15px; }
@@ -211,7 +209,7 @@
 
 /* ---------- no account yet: the same panel, all for signing up ---------- */
 .j-join { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; }
-.j-sky { position: relative; flex: 1; min-height: 110px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 45%, rgb(0 0 0 / 0.45) 78%, transparent); mask-image: linear-gradient(#000 45%, rgb(0 0 0 / 0.45) 78%, transparent); }
+.j-sky { position: relative; flex: 1; min-height: 150px; overflow: hidden; margin-bottom: -64px; -webkit-mask-image: linear-gradient(#000 12%, rgb(0 0 0 / 0.86) 28%, rgb(0 0 0 / 0.6) 46%, rgb(0 0 0 / 0.3) 64%, rgb(0 0 0 / 0.1) 82%, transparent); mask-image: linear-gradient(#000 12%, rgb(0 0 0 / 0.86) 28%, rgb(0 0 0 / 0.6) 46%, rgb(0 0 0 / 0.3) 64%, rgb(0 0 0 / 0.1) 82%, transparent); }
 .j-wall { position: absolute; left: -16%; top: -50px; width: 132%; display: flex; flex-direction: column; gap: 12px; transform: rotate(-9deg); transform-origin: center 220px; }
 .j-row { display: flex; width: max-content; animation: j-drift linear infinite; }
 .j-game { flex: none; margin-right: 12px; }
@@ -219,9 +217,20 @@
 @keyframes j-drift { to { transform: translateX(-50%); } }
 .calm .j-row { animation: none; }
 @media (prefers-reduced-motion: reduce) { .j-row { animation: none; } }
-.j-words { flex: none; position: relative; padding: 8px var(--pad) 20px; }
-.j-words h2 { margin: 0 4px 14px; font-size: 26px; line-height: 1.2; }
-.j-words h2:has(+ p) { margin-bottom: 4px; }
-.j-words > p { margin: 0 4px 18px; font-size: 15.5px; line-height: 1.4; color: var(--text-2); }
-.j-out { margin: 14px 4px 0; font-size: 14px; color: var(--muted); }
+.j-words { flex: none; position: relative; padding: 0 28px 30px; }
+.j-words h2 { margin: 0 2px 8px; font-size: 40px; line-height: 1.1; letter-spacing: -0.03em; }
+.j-words > p { margin: 0 2px 26px; font-size: 17px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+.j-words .p-field { height: 56px; padding: 0 20px; font-size: 17px; }
+.j-words .p-btn { height: 56px; padding: 0 24px; font-size: 17px; }
+.j-words .p-oops, .j-words .p-hint { font-size: 14px; }
+.j-out { display: block; margin: 18px auto 0; font-size: 15px; color: var(--muted); }
 .j-out:hover { color: var(--text); }
+.j-google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 10px; }
+.j-words .j-google + .p-oops { margin: 12px 2px 0; color: #e5484d; }
+.j-form { display: flex; flex-direction: column; gap: 10px; }
+.j-form .p-field { flex: none; }
+.j-form .p-oops, .j-form .p-hint { margin: 2px 4px 8px; }
+@media (max-height: 700px) { .j-words { padding-bottom: 22px; } .j-words h2 { font-size: 34px; } .j-words > p { margin-bottom: 18px; } .j-words .p-field, .j-words .p-btn { height: 50px; } }
+.p-pass .p-field { background: rgb(var(--ink) / 0.06); }
+.p-pass .j-form { padding: 2px 0 14px; }
+.p-pass + .p-row { border-top: 1px solid rgb(var(--ink) / 0.07); }

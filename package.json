@@ -9,8 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@clerk/backend": "^3.38.0",
-    "@clerk/react": "^6.21.0",
+    "@clerk/clerk-js": "^6.50.2",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/react": "^1.1.10",
@@ -21,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.2"
   }

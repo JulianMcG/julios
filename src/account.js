@@ -1,61 +1,112 @@
-// Signing in (Clerk) and keeping your things in the cloud (Neon, through /api).
-// With no Clerk key set, all of this is off and everything stays on the device.
+// Your account, and keeping your things in the cloud (Neon, through /api). Who's
+// signed in is kept in a cookie only the cloud can read.
 import { useSyncExternalStore } from 'react';
 import { changes, marked, merge } from './merge.js';
 import { forget, getState, setState, subscribe } from './store.js';
 
-export const CLERK_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || import.meta.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || '';
-export const cloud = !!CLERK_KEY;
-
-// `clerk` and `getToken` come from Account.jsx once Clerk is up
-let clerk = null, getToken = null, userId = null;
-let status = { ready: false, loaded: false };    // Clerk is up; your things have arrived
+let userId = null;
+// ready: we know who's signed in. off: there's no cloud here (`npm run dev` without
+// a database). claim: an account from when Julio's used Clerk, still to get a password
+// canGoogle: it's set up. google, hasPassword: the ways into this account. oops: what went wrong with Google
+let status = { ready: false, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '' };
 const listeners = new Set();
 const setStatus = (s) => { status = { ...status, ...s }; listeners.forEach((l) => l()); };
 export const useAccount = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => status);
 
-export const openSignUp = () => clerk?.openSignUp();
-export const openSignIn = () => clerk?.openSignIn();
-export const manage = () => clerk?.openUserProfile();
-export async function leave() {
-  await sync();      // anything not saved yet goes up first
-  await clerk?.signOut({ redirectUrl: window.location.pathname.startsWith('/play/') ? window.location.pathname : '/explore' });
-}
-
 async function ask(path, method = 'GET', body, keepalive = false) {
-  const token = await getToken();
   const text = body && JSON.stringify(body);
   const res = await fetch(`/api/${path}`, {
     method, body: text, keepalive: keepalive && (text?.length || 0) < 60000,
-    headers: { authorization: `Bearer ${token}`, ...(text ? { 'content-type': 'application/json' } : {}) },
+    headers: text ? { 'content-type': 'application/json' } : {},
   });
-  return { status: res.status, ok: res.ok, ...(await res.json()) };
+  return { ...(await res.json()), status: res.status, ok: res.ok };
 }
 
-// '' if it worked, or what's wrong with the name
-export async function claimName(username) {
-  const id = userId;
+// who's signed in?
+export async function start() {
   try {
-    const r = await ask('username', 'PUT', { username });
-    if (!r.ok) return r.error;
-    if (id === userId) setState({ user: { username: r.username } });
+    const r = await ask('me');
+    if (r.off) { setStatus({ ready: true, off: true }); return; }
+    if (!r.ok) return;                       // try again later; until then this device's copy does
+    setStatus({ canGoogle: !!r.canGoogle });
+    if (!r.id) { connect(null); return; }
+    connect(r.id);
+    arrive(r.id, r);
+    sync();
+  } catch { /* offline, or no cloud at all */ if (import.meta.env.DEV) setStatus({ ready: true, off: true }); }
+}
+
+// someone's signed in (id), or nobody (null)
+export function connect(id) {
+  userId = id;
+  const had = getState().sync;
+  const old = !id && had?.userId.startsWith('user_') ? { id: had.userId, username: getState().user?.username || '' } : null;
+  // signed out, or someone else signed in: the last person's things don't stay behind
+  if (had && had.userId !== id && !old) forget();
+  if (!id && !old && getState().user) setState({ user: null });
+  setStatus({ ready: true, off: false, claim: old });
+}
+export const dropClaim = () => { forget(); setStatus({ claim: null }); };
+
+// Each gives back '' if it worked, or what went wrong.
+async function enter(body) {
+  try {
+    const r = await ask('account', 'POST', body);
+    if (!r.ok) {
+      if (r.claimed) dropClaim();
+      return r.error || 'Something went wrong. Try again.';
+    }
+    connect(r.id);
+    arrive(r.id, r);
+    sync();
     return '';
   } catch { return 'Couldn’t reach Julio’s. Try again.'; }
 }
-
-// Clerk says who's signed in (id, or null)
-export function connect(c, tokens, id) {
-  clerk = c; getToken = tokens;
-  const changed = id !== userId;
-  userId = id;
-  const had = getState().sync;
-  // signed out, or someone else signed in: the last person's things don't stay behind
-  if (had && had.userId !== id) forget();
-  if (!id) {
-    if (getState().user) setState({ user: null });
-  } else if (!getState().user) setState({ user: { username: null } });
-  if (changed || !status.ready) setStatus({ ready: true, loaded: false });
-  if (id && changed) sync({ pull: true });
+export const signUp = (username, password) => enter({ do: 'signup', username, password, claim: status.claim?.id });
+export const signIn = (username, password) => enter({ do: 'signin', username, password });
+export async function claimName(username) {
+  try {
+    const r = await ask('account', 'POST', { do: 'name', username });
+    if (!r.ok) return r.error;
+    if (r.id === userId) setState({ user: { username: r.username } });
+    return '';
+  } catch { return 'Couldn’t reach Julio’s. Try again.'; }
+}
+// Google, in a little window of its own. (It has to open right on the click, or it's blocked.)
+export async function withGoogle(link = false) {
+  setStatus({ oops: '' });
+  const w = 480, h = 640;
+  const win = window.open('', 'julios-google', `popup,width=${w},height=${h},left=${Math.round(window.screenX + (window.outerWidth - w) / 2)},top=${Math.round(window.screenY + (window.outerHeight - h) / 2)}`);
+  try {
+    if (!win) throw new Error('Your browser blocked the Google window. Allow pop-ups and try again.');
+    win.document.title = 'Julio’s';
+    win.document.body.style.background = '#101115';
+    const r = await ask('account', 'POST', { do: 'google', link, claim: status.claim?.id });
+    if (!r.ok) throw new Error(r.error);
+    win.location.replace(r.url);
+  } catch (e) {
+    win?.close();
+    setStatus({ oops: e instanceof TypeError ? 'Couldn’t reach Julio’s. Try again.' : e.message });
+  }
+}
+new BroadcastChannel('julios').onmessage = (e) => {
+  if (e.data?.google === undefined) return;
+  if (e.data.google) setStatus({ oops: String(e.data.google) });
+  else start();
+};
+export async function changePassword(current, next) {
+  try {
+    const r = await ask('account', 'POST', { do: 'password', current, next });
+    if (r.ok) setStatus({ hasPassword: true });
+    return r.ok ? '' : r.error;
+  } catch { return 'Couldn’t reach Julio’s. Try again.'; }
+}
+// false if it couldn't (offline): then you're still signed in
+export async function leave() {
+  await sync();      // anything not saved yet goes up first
+  try { if (!(await ask('account', 'POST', { do: 'signout' })).ok) return false; } catch { return false; }
+  connect(null);
+  return true;
 }
 
 /* ---------- syncing ---------- */
@@ -86,15 +137,17 @@ function arrive(id, r) {
     sync: { userId: id, version: r.version, base: marked(r.data) },
   });
   lastPull = Date.now();
+  if ('hasPassword' in r) setStatus({ hasPassword: r.hasPassword, google: r.google });
 }
 
 async function run({ pull, leaving }) {
   const id = userId;
-  if (pull || !getState().sync) {
+  // (an unconfirmed save has to be checked on before sending another)
+  if (pull || !getState().sync || getState().sync.pending) {
     const r = await ask('me');
     if (!r.ok) throw new Error(`load ${r.status}`);
+    if (r.id !== id) { if (id === userId) connect(r.id); return; }
     arrive(id, r);
-    if (id === userId) setStatus({ loaded: true });
   }
   for (let i = 0; i < 4 && id === userId; i++) {
     const st = getState();
@@ -109,6 +162,7 @@ async function run({ pull, leaving }) {
       setState((s) => ({ sync: { userId: id, version: r.version, base: { ...s.sync.base, ...base } } }));
       return;
     }
+    if (r.status === 401) { connect(null); return; }      // signed out somewhere else
     if (r.status !== 409) throw new Error(`save ${r.status}`);
     arrive(id, r);
   }
@@ -133,6 +187,7 @@ subscribe(() => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sync({ leaving: true });
+  else if (!status.ready) start();
   else if (Date.now() - lastPull > 60000) sync({ pull: true });
 });
-window.addEventListener('online', () => sync({ pull: true }));
+window.addEventListener('online', () => (status.ready ? sync({ pull: true }) : start()));

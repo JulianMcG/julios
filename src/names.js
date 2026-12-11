@@ -2,6 +2,16 @@
 export const NAME_RULE = '3 to 20 characters: letters, numbers, dots, dashes or underscores.';
 export const MAX_NAME = 20;
 
+export const MIN_PASSWORD = 8;
+// what's wrong with a password, or ''
+export function passwordProblem(password, name = '') {
+  if (typeof password !== 'string' || !password) return 'Type a password first.';
+  if (password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters for your password.`;
+  if (password.length > 128) return 'That password is too long.';
+  if (password.toLowerCase() === name.trim().toLowerCase()) return 'Your password can’t be your username.';
+  return '';
+}
+
 // names nobody can have, so no one can pass as Julio's itself
 const KEPT = ['julio', 'julios', 'juliosgames', 'admin', 'administrator', 'mod', 'moderator', 'staff', 'owner', 'support', 'help', 'official', 'system', 'guest', 'user', 'you', 'me', 'null', 'undefined'];
 const bare = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');

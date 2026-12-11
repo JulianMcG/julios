@@ -1,6 +1,19 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// With no database to use, `npm run dev` keeps one of its own in .localdb, so signing
+// up works like it does live. None of this is ever part of the live site.
+let local;
+const localCloud = (server) => (local ||= (async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const pg = new PGlite('.localdb');
+  await pg.waitReady;
+  const q = async (s, ...v) => (await pg.sql(s, ...v)).rows;
+  const { makeHandlers } = await server.ssrLoadModule('/api/_server.js');
+  const h = makeHandlers({ getSql: () => q });
+  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending } };
+})());
+
 // `npm run dev` runs the cloud functions in api/ too, like Vercel does
 const api = () => ({
   name: 'api',
@@ -10,14 +23,14 @@ const api = () => ({
       const name = req.url.split('?')[0].slice(1);
       try {
         if (!/^[a-z]+$/.test(name)) throw new Error('No such function');
-        const mod = await server.ssrLoadModule(`/api/${name}.js`);
+        const mod = process.env.DATABASE_URL ? await server.ssrLoadModule(`/api/${name}.js`) : (await localCloud(server))[name] || {};
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const run = mod[req.method];
         const out = run ? await run(new Request(`http://${req.headers.host}${req.originalUrl}`, {
           method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined,
         })) : new Response('', { status: 405 });
-        res.writeHead(out.status, Object.fromEntries(out.headers));
+        res.writeHead(out.status, { ...Object.fromEntries(out.headers), ...(out.headers.getSetCookie().length ? { 'set-cookie': out.headers.getSetCookie() } : {}) });
         res.end(Buffer.from(await out.arrayBuffer()));
       } catch (e) { console.error(e); res.writeHead(404).end(); }
     });
@@ -25,7 +38,8 @@ const api = () => ({
 });
 
 export default defineConfig({
-  plugins: [react(), api()],
   envPrefix: ['VITE_', 'NEXT_PUBLIC_CLERK_'],     // (the second is what Vercel's Clerk connection calls it)
-  server: { port: 5173 },
+  plugins: [react(), api()],
+  build: { rolldownOptions: { input: ['index.html', 'google.html'] } },
+  server: { port: 5173, watch: { ignored: ['**/.localdb/**'] } },
 });

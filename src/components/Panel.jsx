@@ -13,8 +13,8 @@ import { useLight } from '../theme.js';
 import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
 import { navigate } from '../router.js';
-import { MAX_NAME, NAME_RULE, nameProblem } from '../names.js';
-import { claimName, cloud, leave, manage, openSignIn, openSignUp, useAccount } from '../account.js';
+import { MAX_NAME, MIN_PASSWORD, NAME_RULE, nameProblem, passwordProblem } from '../names.js';
+import { changePassword, claimName, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 
 const TABS = [
   { id: 'you', name: 'You', icon: UserIcon },
@@ -136,7 +136,8 @@ function Sheet({ onClose }) {
     sheet.current.querySelectorAll('.p-tab')[i]?.focus();
   };
   const id = tabs[at].id;
-  const guest = !st.user?.username;      // no account, or a new one without a name yet
+  const { claim } = useAccount();
+  const guest = !st.user?.username || !!claim;      // no account, or an old one that needs a password
   const off = side === 'left' ? '-104%' : '104%';
 
   return (
@@ -144,7 +145,7 @@ function Sheet({ onClose }) {
       <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />
       <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.24, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
         <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
-          {guest ? <Welcome user={st.user} onClose={onClose} /> : <>
+          {guest ? <Welcome claim={claim} naming={!!st.user && !st.user.username} onClose={onClose} /> : <>
           <header className="p-head">
             <button type="button" className="p-change p-change-banner" onClick={() => edit('banner')} aria-label="Change your banner">
               <Banner banner={st.banner} className="p-banner" radius={0} />
@@ -182,7 +183,7 @@ function Sheet({ onClose }) {
             {id === 'you' && <You st={st} onClose={onClose} />}
             {id === 'friends' && <Friends toPrivacy={() => go(3)} />}
             {id === 'look' && <Look st={st} />}
-            {id === 'privacy' && <Privacy st={st} onClose={onClose} />}
+            {id === 'privacy' && <Privacy st={st} />}
             {id === 'access' && <Comfort st={st} />}
           </div>
           {/* scrolled things blur away behind the tabs, like under the site's own nav; none until
@@ -203,14 +204,17 @@ const WALL = [
   ['cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz'],
   ['fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'],
 ];
-// Without the cloud there's no way to know a name is free, so only `npm run dev` lets you make one up
-const pretend = import.meta.env.DEV && !cloud;
-function Welcome({ user, onClose }) {
+const GoogleButton = ({ className = '', children, ...rest }) => (
+  <Squircle as="button" type="button" radius={18} className={`p-btn j-google ${className}`} onClick={() => withGoogle()} {...rest}>
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+    <span className="lbl">{children}</span>
+  </Squircle>
+);
+function Welcome({ claim, naming, onClose }) {
   const data = useGames();
-  const { ready, loaded } = useAccount();
-  // Clerk's own window opens over the site, so this one gets out of its way
-  const go = (open) => { onClose(); open(); };
-  const naming = cloud && !!user;       // signed in, but new here
+  const { ready, off, canGoogle, oops } = useAccount();
+  const [have, setHave] = useState(false);      // signing in, not up
+  const pretend = off && import.meta.env.DEV;   // (no cloud to ask, so a made-up account on this device)
   return (
     <div className="j-join">
       <div className="j-sky" aria-hidden="true">
@@ -228,22 +232,107 @@ function Welcome({ user, onClose }) {
       </div>
       <div className="p-corner"><button type="button" onClick={onClose} aria-label="Close"><Icon icon={Cancel01Icon} size={20} /></button></div>
       <div className="j-words">
-        <h2>{naming ? 'Pick a username' : 'Sign up'}</h2>
-        {naming ? (loaded && <NameForm button="Done" placeholder="Username" focus onName={claimName} />) : (
-          <>
-            <p>Keep your favorites and stats.</p>
-            {cloud && (
-              <div className="p-sign">
-                <Button radius={16} className="strong p-grow" disabled={!ready} onClick={() => go(openSignUp)}>Sign up</Button>
-                <Button radius={16} className="big p-grow" disabled={!ready} onClick={() => go(openSignIn)}>Sign in</Button>
-              </div>
-            )}
-            {pretend && <NameForm button="Sign up" placeholder="Username" onName={actions.signIn} />}
-            {!cloud && !pretend && <p>Sign-ups aren’t open yet.</p>}
-          </>
-        )}
-        {naming && <button type="button" className="j-out" onClick={leave}>Sign out</button>}
+        <h2>{claim ? 'Set a password' : naming ? 'Pick a username' : have ? 'Sign in' : 'Sign up'}</h2>
+        <p>{claim ? 'Julio’s has its own sign-in now. Your things are safe; this keeps them yours.' : naming ? 'This is how you’ll show up on Julio’s.' : 'Keep your favorites and stats.'}</p>
+        {pretend ? <NameForm button="Sign up" placeholder="Username" onName={actions.signIn} />
+          : naming && !claim ? (
+            <>
+              <NameForm button="Done" placeholder="Username" focus onName={claimName} />
+              <button type="button" className="j-out" onClick={leave}>Sign out</button>
+            </>
+          ) : off ? <p>Sign-ups aren’t open right now.</p> : (
+            <>
+              <SignForm key={claim ? 'claim' : have ? 'in' : 'up'} have={have && !claim} name={claim?.username} ready={ready} button={claim ? 'Save' : have ? 'Sign in' : 'Sign up'} />
+              {canGoogle && <GoogleButton disabled={!ready}>Continue with Google</GoogleButton>}
+              {oops && <p className="p-oops" role="alert">{oops}</p>}
+              <button type="button" className="j-out" onClick={() => { if (claim) { dropClaim(); setHave(true); } else setHave(!have); }}>
+                {claim ? 'Use a different account' : have ? 'New here? Sign up' : 'Have an account? Sign in'}
+              </button>
+            </>
+          )}
       </div>
+    </div>
+  );
+}
+
+// a username and password
+function SignForm({ have, name = '', ready, button }) {
+  const [username, setUsername] = useState(name);
+  const [password, setPassword] = useState('');
+  const [oops, setOops] = useState('');
+  const [busy, setBusy] = useState(false);
+  const form = useRef(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy || !ready) return;
+    const nameless = have ? (username.trim() ? '' : 'Type your username.') : nameProblem(username);
+    const wrong = nameless || (have ? (password ? '' : 'Type your password.') : passwordProblem(password, username));
+    if (wrong) { setOops(wrong); form.current.elements[nameless ? 'username' : 'password'].focus(); return; }
+    setBusy(true);
+    const no = await (have ? signIn : signUp)(username.trim(), password);
+    setBusy(false);       // (if it worked, this form is gone already)
+    setOops(no);
+  };
+  const field = (id, value, set, rest) => (
+    <Squircle as="input" radius={18} className="p-field" name={id} value={value} onChange={(e) => { set(e.target.value); setOops(''); }}
+      aria-invalid={!!oops} aria-describedby="sign-note" autoCapitalize="off" spellCheck={false} {...rest} />
+  );
+  return (
+    <form ref={form} onSubmit={submit} noValidate className="j-form">
+      {field('username', username, setUsername, { placeholder: 'Username', 'aria-label': 'Username', autoComplete: 'username', maxLength: MAX_NAME })}
+      {field('password', password, setPassword, { type: 'password', placeholder: 'Password', 'aria-label': 'Password', autoComplete: have ? 'current-password' : 'new-password', maxLength: 128 })}
+      <p id="sign-note" className={oops ? 'p-oops' : 'p-hint'} role={oops ? 'alert' : undefined}>
+        {oops || (have ? '' : `At least ${MIN_PASSWORD} characters. Pick one you’ll remember: it can’t be reset yet.`)}
+      </p>
+      <Button type="submit" radius={18} className="strong" disabled={busy || !ready}>{busy ? 'One moment…' : button}</Button>
+    </form>
+  );
+}
+
+// in the Account tab
+function Password({ name }) {
+  const { hasPassword, google, canGoogle, oops } = useAccount();
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState('');
+  const [next, setNext] = useState('');
+  const [note, setNote] = useState(null);      // { oops } or { done }
+  const [busy, setBusy] = useState(false);
+  const close = () => { setOpen(false); setNow(''); setNext(''); };
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const wrong = now || !hasPassword ? passwordProblem(next, name) : 'Type your current password.';
+    if (wrong) { setNote({ oops: wrong }); return; }
+    setBusy(true);
+    const no = await changePassword(now, next);
+    setBusy(false);
+    if (no) setNote({ oops: no });
+    else { close(); setNote({ done: 'Saved. Other devices are signed out.' }); }
+  };
+  const field = (value, set, label, auto) => (
+    <Squircle as="input" radius={14} type="password" className="p-field" placeholder={label} aria-label={label} autoComplete={auto} maxLength={128} value={value} onChange={(e) => { set(e.target.value); setNote(null); }} />
+  );
+  return (
+    <div className="p-pass">
+      <div className="p-row">
+        <Words name="Password" note={note?.done} />
+        <Button onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
+      </div>
+      {open && (
+        <form onSubmit={submit} noValidate className="j-form">
+          <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />
+          {hasPassword && field(now, setNow, 'Current password', 'current-password')}
+          {field(next, setNext, 'New password', 'new-password')}
+          {note?.oops && <p className="p-oops" role="alert">{note.oops}</p>}
+          <Button type="submit" radius={14} className="strong" disabled={busy}>Save password</Button>
+        </form>
+      )}
+      {(google || canGoogle) && (
+        <div className="p-row">
+          <Words name="Google" note={oops || (google ? 'Connected' : 'A way back in if you forget your password')} />
+          {!google && <Button onClick={() => withGoogle(true)}>Connect</Button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -538,13 +627,19 @@ function BannerPicker({ st }) {
   );
 }
 
-function Privacy({ st, onClose }) {
+function Privacy({ st }) {
+  const { off } = useAccount();
+  const [stuck, setStuck] = useState(false);
   return (
     <>
       {st.user && (
         <Group>
-          {cloud && <div className="p-row"><Words name="Email and sign-in" note="Connected accounts, like Google" /><Button onClick={() => { onClose(); manage(); }}>Manage</Button></div>}
-          <Sure name={st.user.username} note="Signed in" button="Sign out" onSure={() => { if (cloud) { leave(); return; } actions.signOut(); if (!window.location.pathname.startsWith('/play/')) navigate('/explore'); }} />
+          {!off && <Password name={st.user.username} />}
+          <Sure name={st.user.username} note={stuck ? 'Couldn’t sign out. Check your internet.' : 'Signed in'} button="Sign out" onSure={async () => {
+            if (off) actions.signOut();
+            else if (!await leave()) { setStuck(true); return; }
+            if (!window.location.pathname.startsWith('/play/')) navigate('/explore');
+          }} />
         </Group>
       )}
       <Group title="Your activity">
