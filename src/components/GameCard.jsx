@@ -3,6 +3,7 @@ import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Icon, Squircle } from './ui.jsx';
 import { navigate } from '../router.js';
 import { label } from '../data.js';
+import { useLight } from '../theme.js';
 
 // openGame(slug, fromRect) – provided by App, starts the iOS-style open animation.
 export const PlayerContext = createContext({ openGame: () => {} });
@@ -91,6 +92,7 @@ export const GameCard = memo(function GameCard({ game }) {
 // is added at the front the browser keeps hold of the card that was first, which
 // leaves the new one scrolled out of sight.)
 export function Row({ title, adornment, games, seeAll, empty, startOver }) {
+  const light = useLight();
   const scroller = useRef(null);
   useLayoutEffect(() => {
     if (startOver === undefined) return undefined;
@@ -107,7 +109,7 @@ export function Row({ title, adornment, games, seeAll, empty, startOver }) {
         {/* (the adornment hangs off the last letter, wherever the title wraps) */}
         <h2>{adornment ? <span className="title-text">{title}<span className="title-end">{'\u2060'}{adornment}</span></span> : title}</h2>
         {seeAll && (
-          <button type="button" className="see-all" onClick={() => navigate(seeAll)}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></button>
+          <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={() => navigate(seeAll)}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></Squircle>
         )}
       </header>
       {games?.length ? (

@@ -1,20 +1,23 @@
+// `start`: the friend whose page it opens on.
 // Your panel: slides in from the side your picture is on. The nav's own tab pill
 // along the top, and one plain page of settings under it at a time.
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-import { Avatar, AvatarImg, Icon, Squircle } from './ui.jsx';
+import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
+import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
-import { PlayerContext, Thumb } from './GameCard.jsx';
+import { Thumb } from './GameCard.jsx';
 import { switchNav } from '../navMove.js';
 import { useLight } from '../theme.js';
 import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
+import { useFriends } from '../friends.js';
 import { navigate } from '../router.js';
 import { MAX_NAME, MIN_PASSWORD, NAME_RULE, nameProblem, passwordProblem } from '../names.js';
-import { changePassword, claimName, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
+import { changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 
 const TABS = [
   { id: 'you', name: 'You', icon: UserIcon },
@@ -29,20 +32,20 @@ const EDIT = [
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 
-function duration(secs) {
+export function duration(secs) {
   if (secs < 60) return secs > 0 ? 'Under 1 min' : '0 min';
   const m = Math.round(secs / 60), h = Math.floor(m / 60);
   return h ? `${h} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
 }
 
 /* ---------- pieces ---------- */
-const Group = ({ title, children }) => (
+export const Group = ({ title, children }) => (
   <section className="p-group">
     {title && <h3>{title}</h3>}
     <Squircle radius={20} className="p-box">{children}</Squircle>
   </section>
 );
-const Words = ({ name, note }) => <span className="p-words"><span>{name}</span>{note && <small>{note}</small>}</span>;
+export const Words = ({ name, note }) => <span className="p-words"><span>{name}</span>{note && <small>{note}</small>}</span>;
 
 function Toggle({ name, note, on, onChange }) {
   return (
@@ -71,12 +74,12 @@ function Pick({ id, name, note, value, options, onChange }) {
   );
 }
 
-const Button = ({ className = '', radius = 17, children, ...rest }) => (
+export const Button = ({ className = '', radius = 17, children, ...rest }) => (
   <Squircle as="button" type="button" radius={radius} className={`p-btn ${className}`} {...rest}><span className="lbl">{children}</span></Squircle>
 );
 
 // a button that asks once more before it does anything
-function Sure({ name, note, empty, button = 'Clear', onSure }) {
+export function Sure({ name, note, empty, button = 'Clear', onSure }) {
   const [sure, setSure] = useState(0);     // when it asked
   useEffect(() => { if (!sure) return undefined; const t = setTimeout(() => setSure(0), 4000); return () => clearTimeout(t); }, [sure]);
   const click = () => {
@@ -92,19 +95,23 @@ function Sure({ name, note, empty, button = 'Clear', onSure }) {
 }
 
 /* ---------- the panel ---------- */
-export default function Panel({ open, onClose }) {
-  return createPortal(<AnimatePresence>{open && <Sheet key="panel" onClose={onClose} />}</AnimatePresence>, document.body);
+export default function Panel({ open, onClose, start }) {
+  return createPortal(<AnimatePresence>{open && <Sheet key="panel" onClose={onClose} start={start} />}</AnimatePresence>, document.body);
 }
 
-function Sheet({ onClose }) {
+function Sheet({ onClose, start = null }) {
   const st = useStore((s) => s);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(start ? 1 : 0);
+  const [friend, setFriend] = useState(start);     // whose page is open
+  const { friends, incoming } = useFriends();
+  const asking = incoming.find((p) => p.name === friend);
+  const person = tab === 1 && (friends.find((p) => p.name === friend) || asking);
   const [editing, setEditing] = useState(null);   // changing your 'picture' or 'banner'
   const [side] = useState(st.navPosition === 'left' ? 'left' : 'right');   // stays put while open
   const sheet = useRef(null);
   const body = useRef(null);
   const close = useRef(onClose); close.current = onClose;
-  const go = (i) => { setEditing(null); setTab(i); body.current?.scrollTo(0, 0); };
+  const go = (i) => { setEditing(null); setFriend(null); setTab(i); body.current?.scrollTo(0, 0); };
   const edit = (what) => { setEditing(what); body.current?.scrollTo(0, 0); };
   const tabs = editing ? EDIT : TABS;
   const at = editing ? EDIT.findIndex((t) => t.id === editing) : tab;
@@ -115,9 +122,10 @@ function Sheet({ onClose }) {
     sheet.current?.focus({ preventScroll: true });
     // first in line for keys: Escape closes this, not the game behind it
     const key = (e) => {
+      if (e.key === 'Escape' && e.target.closest?.('.f-bar.open')) return;      // (puts the search away first)
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close.current(); return; }
       if (e.key !== 'Tab') return;
-      const all = [...sheet.current.querySelectorAll('button:not(:disabled), input')].filter((x) => x.offsetParent);
+      const all = [...sheet.current.querySelectorAll('button:not(:disabled), input')].filter((x) => x.offsetParent && !x.closest('[inert]'));
       const a = document.activeElement, end = e.shiftKey ? all[0] : all[all.length - 1];
       if (a === end || !sheet.current.contains(a) || (e.shiftKey && a === sheet.current)) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0])?.focus(); }
     };
@@ -146,6 +154,8 @@ function Sheet({ onClose }) {
       <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.24, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
         <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
           {guest ? <Welcome claim={claim} naming={!!st.user && !st.user.username} onClose={onClose} /> : <>
+          {/* (yours stays where it was, underneath a friend's) */}
+          <div className="p-mine" inert={!!person}>
           <header className="p-head">
             <button type="button" className="p-change p-change-banner" onClick={() => edit('banner')} aria-label="Change your banner">
               <Banner banner={st.banner} className="p-banner" radius={0} />
@@ -159,7 +169,7 @@ function Sheet({ onClose }) {
                 <Avatar size={96} />
                 <span className="p-change-hint" aria-hidden="true"><Icon icon={Camera01Icon} size={24} /></span>
               </button>
-              <h2>{st.user?.username}</h2>
+              <h2><Name name={st.user?.username} /></h2>
               <button type="button" className={`p-edit${editing ? ' done' : ''}`} onClick={() => (editing ? go(tab) : edit('picture'))} aria-label={editing ? 'Done editing' : 'Edit profile'} title={editing ? 'Done' : 'Edit profile'}>
                 <Icon icon={editing ? Tick02Icon : PencilEdit02Icon} size={20} />
               </button>
@@ -181,7 +191,7 @@ function Sheet({ onClose }) {
             {id === 'picture' && <PicturePicker st={st} />}
             {id === 'banner' && <BannerPicker st={st} />}
             {id === 'you' && <You st={st} onClose={onClose} />}
-            {id === 'friends' && <Friends toPrivacy={() => go(3)} />}
+            {id === 'friends' && <Friends onClose={onClose} onFriend={setFriend} />}
             {id === 'look' && <Look st={st} />}
             {id === 'privacy' && <Privacy st={st} />}
             {id === 'access' && <Comfort st={st} />}
@@ -190,6 +200,10 @@ function Sheet({ onClose }) {
               you scroll. (after the page, so it can find it) */}
           <GradualBlur position="top" height={editing ? '90px' : '112px'} strength={1} layers={6} curve="ease-out" tint="var(--bg)" zIndex={1} autoHide container={body} style={{ borderRadius: 0 }} />
           </div>
+          </div>
+          <AnimatePresence initial={false}>
+            {person && <FriendPage key={person.name} p={person} asking={!!asking} fly={person.name !== start} onBack={() => setFriend(null)} onClose={onClose} />}
+          </AnimatePresence>
           </>}
         </Squircle>
       </motion.div>
@@ -337,16 +351,42 @@ function Password({ name }) {
   );
 }
 
-function You({ st, onClose }) {
-  const { openGame } = useContext(PlayerContext);
-  const play = (e, slug) => {
-    const rect = e.currentTarget.querySelector('[data-thumb]')?.getBoundingClientRect();
-    onClose();
-    const path = window.location.pathname;
-    if (path === `/play/${encodeURIComponent(slug)}`) return;      // already playing it
-    if (path.startsWith('/play/')) navigate(`/play/${encodeURIComponent(slug)}`, { replace: true, state: window.history.state });
-    else openGame(slug, rect);
+function DeleteAccount({ name }) {
+  const { hasPassword } = useAccount();
+  const [open, setOpen] = useState(false);
+  const [proof, setProof] = useState('');
+  const [oops, setOops] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!proof) { setOops(hasPassword ? 'Type your password first.' : 'Type your username first.'); return; }
+    setBusy(true);
+    const no = await deleteAccount(proof);
+    if (no) { setBusy(false); setOops(no); return; }
+    if (!window.location.pathname.startsWith('/play/')) navigate('/explore');
   };
+  const label = hasPassword ? 'Your password' : `Type ${name} to confirm`;
+  return (
+    <div className="p-pass">
+      <div className="p-row">
+        <Words name="Delete account" note={open ? 'Your favorites, stats and username will be gone for good.' : undefined} />
+        <Button onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
+      </div>
+      {open && (
+        <form onSubmit={submit} noValidate className="j-form">
+          {hasPassword && <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />}
+          <Squircle as="input" radius={14} type={hasPassword ? 'password' : 'text'} className="p-field" placeholder={label} aria-label={label} autoComplete={hasPassword ? 'current-password' : 'off'} autoCapitalize="off" spellCheck={false} maxLength={128} value={proof} onChange={(e) => { setProof(e.target.value); setOops(''); }} />
+          {oops && <p className="p-oops" role="alert">{oops}</p>}
+          <Button type="submit" radius={14} className="strong sure" disabled={busy}>{busy ? 'Deleting…' : 'Delete forever'}</Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function You({ st, onClose }) {
+  const play = usePlay(onClose);
   const data = useGames();
   const top = mostPlayed(st, data);
   const total = top.reduce((n, x) => n + x.secs, 0);
@@ -367,27 +407,16 @@ function You({ st, onClose }) {
         {list.length > 0 ? (
           <div className="p-games">
             {list.slice(0, 5).map(({ game, secs }) => (
-              <button key={game.slug} type="button" className="p-top" onClick={(e) => play(e, game.slug)}>
-                <Thumb game={game} size={48} radius={12} />
+              <Squircle as="button" radius={12} key={game.slug} type="button" className="p-top" onClick={(e) => play(game.slug, e.currentTarget)}>
+                <Thumb game={game} size={48} radius={9} />
                 <span className="p-words"><span>{game.name}</span></span>
                 <span className="p-time">{duration(secs)}</span>
-              </button>
+              </Squircle>
             ))}
           </div>
         ) : <p className="p-none">Games you play will show up here.</p>}
       </section>
     </>
-  );
-}
-
-function Friends({ toPrivacy }) {
-  return (
-    <div className="p-soon">
-      <Icon icon={UserMultipleIcon} size={34} stroke={1.5} />
-      <h3>Friends are coming soon</h3>
-      <p>You’ll be able to add people and see what they’re playing.</p>
-      <Button onClick={toPrivacy}>Friend settings</Button>
-    </div>
   );
 }
 
@@ -490,14 +519,16 @@ const some = (mine, rest, now, n) => {
   return now && !list.includes(now) ? [...list.slice(0, n - 1), now] : list;
 };
 
-function Banner({ banner, className = '', radius = 24 }) {
+// yours, unless it's given someone else's own picture and games
+export function Banner({ banner, className = '', radius = 24, own: theirs, games }) {
   const data = useGames();
-  const own = useStore((s) => s.ownBanner);
+  const mine = useStore((s) => s.ownBanner);
+  const own = theirs === undefined ? mine : theirs;
   const st = useStore((s) => s);
   const Tag = radius ? Squircle : 'span';     // the panel's own corners round the big one
   const game = banner?.game ? data?.bySlug[banner.game] : null;
   // your top games on a tilted wall, like Julio's own
-  const wall = banner?.top ? yourGames(st, data).slice(0, 8) : [];
+  const wall = banner?.top ? (games ? games.map((x) => data?.bySlug[x]).filter((g) => g?.icon) : yourGames(st, data)).slice(0, 8) : [];
   const src = banner?.own ? own || DEFAULT_BANNER : banner?.game ? game?.icon : banner?.color || wall.length ? null : DEFAULT_BANNER;
   return (
     <Tag {...(radius ? { as: 'span', radius } : {})} className={`banner ${className}`} style={{ background: banner?.color || game?.color?.[1] || COLORS[0] }}>
@@ -647,11 +678,12 @@ function Privacy({ st }) {
         <Sure name="Play history" note="Also clears your stats" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
         <Sure name="Favorites" empty={!st.favorites.length} onSure={() => setState({ favorites: [] })} />
       </Group>
-      <Group title="Friends (coming soon)">
+      <Group title="Friends">
         <Pick id="add" name="Who can add me" value={st.whoAdds} onChange={(whoAdds) => setState({ whoAdds })} options={[['all', 'Anyone'], ['none', 'No one']]} />
         <Toggle name="Show when I’m online" on={st.showOnline} onChange={(showOnline) => setState({ showOnline })} />
-        <Toggle name="Show what I’m playing" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
+        <Toggle name="Show what I’m playing" note="And my top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
       </Group>
+      {st.user && !off && <Group><DeleteAccount name={st.user.username} /></Group>}
     </>
   );
 }

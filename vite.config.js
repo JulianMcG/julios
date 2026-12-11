@@ -11,7 +11,7 @@ const localCloud = (server) => (local ||= (async () => {
   const q = async (s, ...v) => (await pg.sql(s, ...v)).rows;
   const { makeHandlers } = await server.ssrLoadModule('/api/_server.js');
   const h = makeHandlers({ getSql: () => q });
-  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending } };
+  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending }, friends: { POST: h.friends }, picture: { GET: h.picture } };
 })());
 
 // `npm run dev` runs the cloud functions in api/ too, like Vercel does

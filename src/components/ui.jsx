@@ -2,8 +2,10 @@
 import { forwardRef, useRef } from 'react';
 import { useSmoothCorners } from '@lisse/react';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { CheckmarkBadge01Icon } from '@hugeicons/core-free-icons';
 import { useGames } from '../data.js';
 import { useStore } from '../store.js';
+import { VERIFIED } from '../names.js';
 
 // Every rounded corner in the app goes through Lisse (iOS-style squircles).
 // The hook clips the element itself (no wrapper box). Automatic outlines are off;
@@ -24,6 +26,15 @@ export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 
 
 export function Icon({ icon, size = 20, stroke = 1.8, ...rest }) {
   return <HugeiconsIcon icon={icon} size={size} strokeWidth={stroke} color="currentColor" {...rest} />;
+}
+
+// Someone's username, with a blue check if they're verified.
+const CHECK = CheckmarkBadge01Icon.map(([tag, a], i) => [tag, { ...a, ...(i ? { stroke: '#fff', strokeWidth: 2.2 } : { stroke: 'none', strokeWidth: 0, fill: '#0a84ff' }) }]);
+const verified = (name) => VERIFIED.includes(name?.toLowerCase());
+const Check = ({ name }) => verified(name) && <HugeiconsIcon icon={CHECK} size="1em" role="img" aria-label="Verified" />;
+export function Name({ name }) {
+  if (!verified(name)) return name;
+  return <span className="name"><span>{name}</span><Check name={name} /></span>;
 }
 
 // Decode the logo once at startup and keep that decoded copy alive, so a fresh

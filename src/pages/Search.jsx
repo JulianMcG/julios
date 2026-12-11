@@ -42,7 +42,7 @@ export default function Search({ data, q: initial }) {
         </Squircle>
         <div className="chips">
           {chips.map((c) => (
-            <button type="button" key={c} className="chip" onClick={() => setQ(label(c))}><span className="lbl">{label(c)}</span></button>
+            <Squircle as="button" radius={15} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" key={c} className="chip" onClick={() => setQ(label(c))}><span className="lbl">{label(c)}</span></Squircle>
           ))}
         </div>
       </div>

@@ -25,7 +25,7 @@ const initial = {
   theme: 'dark',         // 'dark' | 'light' | 'auto'
   remember: true,        // keep a history of what you play
   bigText: false, contrast: false, calm: false,   // comfort
-  whoAdds: 'all', showOnline: true, showPlaying: true,                 // for friends, later
+  whoAdds: 'all', showOnline: true, showPlaying: true,                 // for friends
 };
 
 let state = { ...initial, ...safeLoad() };

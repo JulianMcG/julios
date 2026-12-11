@@ -5,15 +5,18 @@ import { changes, marked, merge } from './merge.js';
 import { forget, getState, setState, subscribe } from './store.js';
 
 let userId = null;
-// ready: we know who's signed in. off: there's no cloud here (`npm run dev` without
+// ready: we know who's signed in: id. off: there's no cloud here (`npm run dev` without
 // a database). claim: an account from when Julio's used Clerk, still to get a password
 // canGoogle: it's set up. google, hasPassword: the ways into this account. oops: what went wrong with Google
-let status = { ready: false, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '' };
+let status = { ready: false, id: null, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '' };
 const listeners = new Set();
 const setStatus = (s) => { status = { ...status, ...s }; listeners.forEach((l) => l()); };
 export const useAccount = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => status);
 
-async function ask(path, method = 'GET', body, keepalive = false) {
+export const getAccount = () => status;
+export const onAccount = (l) => { listeners.add(l); };
+
+export async function ask(path, method = 'GET', body, keepalive = false) {
   const text = body && JSON.stringify(body);
   const res = await fetch(`/api/${path}`, {
     method, body: text, keepalive: keepalive && (text?.length || 0) < 60000,
@@ -40,11 +43,11 @@ export async function start() {
 export function connect(id) {
   userId = id;
   const had = getState().sync;
-  const old = !id && had?.userId.startsWith('user_') ? { id: had.userId, username: getState().user?.username || '' } : null;
+  const old = !id && had?.userId.startsWith('user_') && !had.own ? { id: had.userId, username: getState().user?.username || '' } : null;
   // signed out, or someone else signed in: the last person's things don't stay behind
   if (had && had.userId !== id && !old) forget();
   if (!id && !old && getState().user) setState({ user: null });
-  setStatus({ ready: true, off: false, claim: old });
+  setStatus({ ready: true, off: false, claim: old, id });
 }
 export const dropClaim = () => { forget(); setStatus({ claim: null }); };
 
@@ -101,6 +104,15 @@ export async function changePassword(current, next) {
     return r.ok ? '' : r.error;
   } catch { return 'Couldn’t reach Julio’s. Try again.'; }
 }
+// for good. `proof`: your password, or your username if you don't have one
+export async function deleteAccount(proof) {
+  try {
+    const r = await ask('account', 'POST', { do: 'delete', ...(status.hasPassword ? { current: proof } : { username: proof }) });
+    if (!r.ok) return r.error;
+    connect(null);
+    return '';
+  } catch { return 'Couldn’t reach Julio’s. Try again.'; }
+}
 // false if it couldn't (offline): then you're still signed in
 export async function leave() {
   await sync();      // anything not saved yet goes up first
@@ -110,7 +122,8 @@ export async function leave() {
 }
 
 /* ---------- syncing ---------- */
-// getState().sync: { userId, version, base, pending }
+// getState().sync: { userId, version, base, pending, own }
+//   own: signed in with Julio's, not with Clerk back when
 //   base: the copy this device and the cloud last agreed on
 //   pending: a save that was sent and not yet confirmed. If the cloud turns out to
 //   have it, it's counted in `base`, so time played isn't added twice.
@@ -134,7 +147,7 @@ function arrive(id, r) {
   setState({
     ...merge(base, here, r.data),
     user: { username: r.username },
-    sync: { userId: id, version: r.version, base: marked(r.data) },
+    sync: { userId: id, version: r.version, base: marked(r.data), own: true },
   });
   lastPull = Date.now();
   if ('hasPassword' in r) setStatus({ hasPassword: r.hasPassword, google: r.google });
@@ -159,7 +172,7 @@ async function run({ pull, leaving }) {
     const r = await ask('me', 'PUT', { version: st.sync.version, patch, push }, leaving);
     if (id !== userId) return;
     if (r.ok) {
-      setState((s) => ({ sync: { userId: id, version: r.version, base: { ...s.sync.base, ...base } } }));
+      setState((s) => ({ sync: { userId: id, version: r.version, base: { ...s.sync.base, ...base }, own: true } }));
       return;
     }
     if (r.status === 401) { connect(null); return; }      // signed out somewhere else

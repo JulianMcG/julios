@@ -18,6 +18,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
+import { Bell } from '../components/Friends.jsx';
 import { actions, useStore, getState } from '../store.js';
 
 const BAR = 66;      // height of the player bar
@@ -69,7 +70,7 @@ function navRects() {
   const r = (sel) => nav.querySelector(sel)?.getBoundingClientRect() || null;
   const items = {};
   nav.querySelectorAll('[data-nav-id]').forEach((e) => { items[e.dataset.navId] = e.getBoundingClientRect(); });
-  return { left: nav.classList.contains('nav-left'), logo: r('.nav-logo'), pfp: r('.profile-btn'), pill: r('.nav-pill'), active: r('.nav-active'), items };
+  return { left: nav.classList.contains('nav-left'), logo: r('.nav-logo'), pfp: r('.profile-btn'), bell: r('.bell-btn'), pill: r('.nav-pill'), active: r('.nav-active'), items };
 }
 
 // Offset that puts `el` (in its bar position) centred over rect `r`.
@@ -211,10 +212,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       return;
     }
     // measure from a clean state (a previous run may still be moving these)
-    bar.querySelectorAll('.nav-logo, .profile-btn, [data-nav-id]').forEach((el) => el.getAnimations().forEach((x) => x.cancel()));
+    bar.querySelectorAll('.nav-logo, .profile-btn, .bell-btn, [data-nav-id]').forEach((el) => el.getAnimations().forEach((x) => x.cancel()));
     // where the links end up in the bar (measured before anything moves them)
     const linkRects = [...bar.querySelectorAll('[data-nav-id]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
-    const pairs = [[bar.querySelector('.nav-logo'), n.logo], [bar.querySelector('.profile-btn'), n.pfp]];
+    const pairs = [[bar.querySelector('.nav-logo'), n.logo], [bar.querySelector('.profile-btn'), n.pfp], [bar.querySelector('.bell-btn'), n.bell]];
     bar.querySelectorAll('[data-nav-id]').forEach((el) => {
       const r = n.items[el.dataset.navId];
       if (!r) el.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], opts);
@@ -423,7 +424,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
 
   const favorite = favorites.includes(game.slug);
   const showBar = !immersive || barPeek || menu;
-  const disabledTip = 'This game runs on another website, so it can’t be paused or muted here.';
 
   return (
     <div className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}`}>
@@ -435,15 +435,16 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       {/* bar */}
       {/* the nav pill, fading out where it was (and back in on close) */}
       {ghost?.pill && (
-        <div
+        <Squircle
+          radius={26}
           ref={ghostRef}
           className={`ghost-pill${light ? ' light' : ''}`}
           style={{ top: ghost.pill.top, left: ghost.pill.left, width: ghost.pill.width, height: ghost.pill.height, opacity: ghost.dir === 'open' ? 1 : 0 }}
         >
           {ghost.active && (
-            <div className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
+            <Squircle radius={21} className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
           )}
-        </div>
+        </Squircle>
       )}
 
       <motion.header
@@ -477,18 +478,21 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         <div className="player-right">
           <div className="ctl-wrap" ref={moreRef}>
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
-              <button type="button" onClick={togglePause} disabled={!canControl} title={canControl ? (paused ? 'Resume' : 'Pause') : disabledTip} aria-label={paused ? 'Resume' : 'Pause'}>
+              {/* (a game on another website can't be paused or muted from here) */}
+              {canControl && <>
+              <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? 'Resume' : 'Pause'}>
                 <Icon icon={paused ? PlayIcon : PauseIcon} size={20} />
-              </button>
-              <button type="button" onClick={toggleMute} disabled={!canControl} title={canControl ? (muted ? 'Unmute' : 'Mute') : disabledTip} aria-label={muted ? 'Unmute' : 'Mute'}>
+              </Squircle>
+              <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'}>
                 <Icon icon={muted ? VolumeOffIcon : VolumeHighIcon} size={20} />
-              </button>
-              <button type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
+              </Squircle>
+              </>}
+              <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
-              </button>
-              <button type="button" onClick={() => setMenu((v) => !v)} title="More" aria-label="More options" className={menu ? 'on' : ''}>
+              </Squircle>
+              <Squircle as="button" radius={17} type="button" onClick={() => setMenu((v) => !v)} title="More" aria-label="More options" className={menu ? 'on' : ''}>
                 <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
-              </button>
+              </Squircle>
             </Squircle>
             <AnimatePresence>
               {menu && (
@@ -505,7 +509,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               )}
             </AnimatePresence>
           </div>
-          <ProfileButton size={44} />
+          <span className="bar-me"><Bell /><ProfileButton size={44} /></span>
         </div>
       </motion.header>
 

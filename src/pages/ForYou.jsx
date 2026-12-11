@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Row, Thumb } from '../components/GameCard.jsx';
-import { Avatar } from '../components/ui.jsx';
+import { Avatar, Name, Squircle } from '../components/ui.jsx';
 import { STARTERS, forYou } from '../recommend.js';
 import { actions, getState, useStore } from '../store.js';
 import { useRoute } from '../router.js';
@@ -40,7 +40,7 @@ export default function ForYou({ data }) {
       <Hero data={data} />
       <div className="welcome">
         <Avatar size={44} />
-        <h1>{recent.length ? 'Welcome back' : 'Welcome'}{user?.username && `, ${user.username}`}</h1>
+        <h1>{recent.length ? 'Welcome back' : 'Welcome'}{user?.username && <>, <Name name={user.username} /></>}</h1>
       </div>
       {recent.length < 3 && <Tastes chosen={snap.tastes} onPick={(k) => { actions.toggleTaste(k); retake(); }} />}
       <Row title="Jump back in" games={recent.slice(0, 20)} startOver={snap} />
@@ -60,9 +60,9 @@ function Tastes({ chosen, onPick }) {
       <header className="row-head"><h2>What do you like to play?</h2></header>
       <div className="taste-chips">
         {STARTERS.map(([k, name]) => (
-          <button key={k} type="button" aria-pressed={chosen.includes(k)} className={`taste${chosen.includes(k) ? ' on' : ''}`} onClick={() => onPick(k)}>
+          <Squircle as="button" radius={19} key={k} type="button" aria-pressed={chosen.includes(k)} className={`taste${chosen.includes(k) ? ' on' : ''}`} onClick={() => onPick(k)}>
             <span className="lbl">{name}</span>
-          </button>
+          </Squircle>
         ))}
       </div>
     </section>

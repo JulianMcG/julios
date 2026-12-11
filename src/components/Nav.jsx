@@ -7,6 +7,7 @@ import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
 import { useStore } from '../store.js';
 import { navMoved } from '../navMove.js';
 import Panel from './Panel.jsx';
+import { Bell } from './Friends.jsx';
 import { useAccount } from '../account.js';
 import { useLight } from '../theme.js';
 import { navigate } from '../router.js';
@@ -197,6 +198,7 @@ export default function Nav({ active, position }) {
         </div>
         {/* favorites sit beside your profile picture */}
         <div className="nav-right">
+          <Bell />
           <ProfileButton main />
         </div>
       </motion.header>

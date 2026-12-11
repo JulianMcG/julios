@@ -11,6 +11,7 @@ import Toasts from './components/Toast.jsx';
 import { useGames } from './data.js';
 import { navigate, useRoute } from './router.js';
 import { useStore } from './store.js';
+import { setPlaying } from './friends.js';
 import { useSettings } from './theme.js';
 import './panel.css';
 
@@ -65,6 +66,10 @@ export default function App() {
 
   const ctx = useMemo(() => ({ openGame }), [openGame]);
   const game = player && data?.bySlug[player.slug];
+
+  // what friends see you playing
+  const on = game && !player.closing ? game.slug : null;
+  useEffect(() => { setPlaying(on); }, [on]);
 
   if (!data) return <div className="boot" />;
   if (route.page === 'header') return <HeaderLab data={data} />;

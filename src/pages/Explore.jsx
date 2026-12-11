@@ -179,7 +179,7 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
       style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
       onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
       <FlowPanel game={game} live={centre} onPlay={onPlay} />
-      <motion.div className="flow-dim" style={{ opacity: dim }} />
+      <Squircle as={motion.div} radius={14} className="flow-dim" style={{ opacity: dim }} />
     </motion.div>
   );
 }

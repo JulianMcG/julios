@@ -12,6 +12,9 @@ export function passwordProblem(password, name = '') {
   return '';
 }
 
+// who gets a blue check
+export const VERIFIED = ['julian', 'julio'];
+
 // names nobody can have, so no one can pass as Julio's itself
 const KEPT = ['julio', 'julios', 'juliosgames', 'admin', 'administrator', 'mod', 'moderator', 'staff', 'owner', 'support', 'help', 'official', 'system', 'guest', 'user', 'you', 'me', 'null', 'undefined'];
 const bare = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -25,6 +28,7 @@ export function nameProblem(raw) {
   if (name.length < 3) return 'Use at least 3 characters.';
   if (name.length > MAX_NAME) return `Use ${MAX_NAME} characters or fewer.`;
   if (!/[A-Za-z0-9]/.test(name)) return 'Use at least one letter or number.';
-  if (KEPT.includes(bare(name))) return 'That name is taken.';
+  // ('julio' itself is left for Julio; lookalikes like j.u.l.i.o aren't)
+  if (KEPT.includes(bare(name)) && name.toLowerCase() !== 'julio') return 'That name is reserved. Try another.';
   return '';
 }

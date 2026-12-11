@@ -67,6 +67,14 @@ async function askClerk(token, origin) {
   return who.sub;
 }
 
+// Someone who's deleting their account leaves Clerk too. (If that can't be reached,
+// they're still gone from here.)
+async function leaveClerk(id) {
+  if (!process.env.CLERK_SECRET_KEY) return;
+  const res = await fetch(`https://api.clerk.com/v1/users/${id}`, { method: 'DELETE', headers: { authorization: `Bearer ${process.env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(5000) });
+  if (!res.ok && res.status !== 404) throw new Error(`Clerk said ${res.status}`);
+}
+
 // what the little window shows, for the moment before it closes
 function done(oops, cookies) {
   const res = new Response(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Julio's</title>
@@ -123,11 +131,38 @@ async function makeTable(q) {
     user_id text not null references players (user_id) on delete cascade,
     expires timestamptz not null
   )`;
+  // one row for each pair: from whoever asked
+  await q`create table if not exists friends (
+    from_id text not null references players (user_id) on delete cascade,
+    to_id text not null references players (user_id) on delete cascade,
+    accepted boolean not null default false,
+    at timestamptz not null default now(),
+    primary key (from_id, to_id)
+  )`;
+  await q`create unique index if not exists friends_pair on friends (least(from_id, to_id), greatest(from_id, to_id))`;
+  await q`create index if not exists friends_to on friends (to_id)`;
+  await q`create table if not exists blocks (
+    by_id text not null references players (user_id) on delete cascade,
+    who_id text not null references players (user_id) on delete cascade,
+    primary key (by_id, who_id)
+  )`;
+  await q`create table if not exists presence (
+    user_id text primary key references players (user_id) on delete cascade,
+    seen timestamptz not null, here boolean not null, game text
+  )`;
+  await q`create table if not exists notices (
+    id text primary key,
+    user_id text not null references players (user_id) on delete cascade,
+    from_id text not null references players (user_id) on delete cascade,
+    kind text not null, game text, read boolean not null default false,
+    at timestamptz not null default now()
+  )`;
+  await q`create index if not exists notices_user on notices (user_id)`;
   await q`create table if not exists attempts (key text primary key, n integer not null, since timestamptz not null)`;
 }
 
 // `who` and `getSql` can be swapped out, for tests
-export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk } = {}) {
+export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk, unclerk = leaveClerk } = {}) {
   // `open`: for people who aren't signed in too
   const guard = (fn, open = false) => async (req) => {
     try {
@@ -278,6 +313,22 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       await q`delete from sessions where user_id = ${me} and token <> ${hash(tokenOf(req) || '')}`;
       return reply({});
     },
+
+    // for good, everywhere. Your password proves it's you; without one, your username.
+    async delete(q, req, me, { current, username }) {
+      if (!me) return reply({ error: 'Sign in first.' }, 401);
+      if (await tries(q, `pw ${me}`) > 10) return reply(SLOW_DOWN, 429);
+      const [row] = await q`select username_key, password, google from players where user_id = ${me}`;
+      if (row?.password) {
+        if (!await opens(typeof current === 'string' ? current : '', row.password)) return reply({ error: 'That’s not your password.' }, 403);
+      } else if (row?.username_key && String(username).trim().toLowerCase() !== row.username_key) return reply({ error: 'That’s not your username.' }, 403);
+      await q`delete from players where user_id = ${me}`;       // (and with it, everywhere it's signed in)
+      const clerks = new Set([me, row?.google?.replace(/^clerk:/, '')].filter((x) => /^user_\w+$/.test(x || '')));
+      for (const id of clerks) await unclerk(id).catch((e) => console.error(e));
+      const res = reply({});
+      res.headers.set('set-cookie', cookie(req, '', 0));
+      return res;
+    },
   };
 
   // The games most people played today or yesterday (everyone's clock differs, so
@@ -303,7 +354,157 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       count(distinct user_id) desc, sum(secs) desc, slug
     limit 40`;
 
+  // ---- friends. Other people only ever go by their username here: an id is as good
+  // as a key to an account from when Julio's used Clerk, so it's never sent out. ----
+  const circle = async (q, me) => {
+    const [people, notices, blocked] = await Promise.all([
+      q`select p.username as name, f.accepted, f.from_id = ${me} as mine,
+          case when p.data->'avatar'->>'game' is not null then jsonb_build_object('game', p.data->'avatar'->>'game')
+            when f.accepted and p.data->'avatar'->>'own' = 'true' and p.data->>'ownAvatar' is not null then jsonb_build_object('own', left(md5(p.data->>'ownAvatar'), 12)) end as avatar,
+          case when f.accepted and coalesce(p.data->>'showOnline', 'true') <> 'false' then floor(extract(epoch from now() - r.seen))::int end as ago,
+          (f.accepted and coalesce(p.data->>'showOnline', 'true') <> 'false' and coalesce(r.here and r.seen > now() - interval '90 seconds', false)) as online,
+          case when f.accepted and coalesce(p.data->>'showOnline', 'true') <> 'false' and coalesce(p.data->>'showPlaying', 'true') <> 'false'
+            and r.here and r.seen > now() - interval '90 seconds' then r.game end as game
+        from friends f
+        join players p on p.user_id = case when f.from_id = ${me} then f.to_id else f.from_id end
+        left join presence r on r.user_id = p.user_id
+        where (f.from_id = ${me} or f.to_id = ${me}) and p.username is not null
+        order by p.username_key`,
+      q`select n.id, n.kind, n.game, n.read, p.username as name, floor(extract(epoch from now() - n.at))::int as ago,
+          case when p.data->'avatar'->>'game' is not null then jsonb_build_object('game', p.data->'avatar'->>'game') end as avatar
+        from notices n join players p on p.user_id = n.from_id where n.user_id = ${me} order by n.at desc limit 30`,
+      q`select p.username as name from blocks b join players p on p.user_id = b.who_id where b.by_id = ${me} order by p.username_key`,
+    ]);
+    const some = (is) => people.filter(is).map(({ accepted, mine, ...p }) => p);
+    return {
+      friends: some((p) => p.accepted), incoming: some((p) => !p.accepted && !p.mine), outgoing: some((p) => !p.accepted && p.mine),
+      notices, blocked: blocked.map((b) => b.name),
+    };
+  };
+  const find = async (q, name) => (typeof name === 'string' ? (await q`select user_id as id, username as name, data->>'whoAdds' as adds from players where username_key = ${name.trim().toLowerCase()}`)[0] : null);
+  const tell = (q, to, from, kind, game = null) => q`insert into notices (id, user_id, from_id, kind, game) values (${randomUUID()}, ${to}, ${from}, ${kind}, ${game})`;
+  const slug = (x) => (typeof x === 'string' && /^[\w.-]{1,80}$/.test(x) ? x : null);
+
+  // each gives back what went wrong, or nothing
+  const befriend = {
+    // "I'm here", every half minute or so
+    async beat(q, me, { game, hidden, leaving }) {
+      if (hidden) await q`delete from presence where user_id = ${me}`;
+      else await q`insert into presence (user_id, seen, here, game) values (${me}, now(), ${!leaving}, ${slug(game)})
+        on conflict (user_id) do update set seen = now(), here = excluded.here, game = excluded.game`;
+    },
+    async add(q, me, { name }) {
+      if (await tries(q, `add ${me}`) > 30) return 'That’s a lot of requests. Wait 15 minutes and try again.';
+      const [[my], them] = await Promise.all([q`select username from players where user_id = ${me}`, find(q, name)]);
+      if (!my?.username) return 'Pick a username first.';
+      if (!them) return 'Nobody has that username.';
+      if (them.id === me) return 'That’s you!';
+      const block = await q`select by_id from blocks where (by_id = ${me} and who_id = ${them.id}) or (by_id = ${them.id} and who_id = ${me})`;
+      if (block.some((b) => b.by_id === me)) return `You blocked ${them.name}. Unblock them first.`;
+      // did they ask first? then that's a yes
+      const [was] = await q`select accepted, from_id from friends where (from_id = ${me} and to_id = ${them.id}) or (from_id = ${them.id} and to_id = ${me})`;
+      if (was?.accepted) return `You’re already friends with ${them.name}.`;
+      if (was?.from_id === me) return `You already asked ${them.name}.`;
+      if (was) return befriend.accept(q, me, { name });
+      if (block.length || them.adds === 'none') return `${them.name} isn’t taking friend requests.`;
+      const [{ n }] = await q`select count(*)::int as n from friends where from_id = ${me} or (to_id = ${me} and accepted)`;
+      if (n >= 200) return 'Your friends list is full.';
+      const made = await q`insert into friends (from_id, to_id) values (${me}, ${them.id}) on conflict do nothing returning to_id`;
+      if (!made.length) return befriend.accept(q, me, { name });      // (you both asked at the very same moment)
+    },
+    async accept(q, me, { name }) {
+      const them = await find(q, name);
+      const [row] = them ? await q`update friends set accepted = true, at = now() where from_id = ${them.id} and to_id = ${me} and not accepted returning from_id` : [];
+      if (!row) return 'That request is gone.';
+      await tell(q, them.id, me, 'accepted');
+    },
+    // unfriend, turn down, or take a request back
+    async remove(q, me, { name }) {
+      const them = await find(q, name);
+      if (!them) return;
+      await q`delete from friends where (from_id = ${me} and to_id = ${them.id}) or (from_id = ${them.id} and to_id = ${me})`;
+      await q`delete from notices where (user_id = ${me} and from_id = ${them.id}) or (user_id = ${them.id} and from_id = ${me})`;
+    },
+    async block(q, me, { name }) {
+      const them = await find(q, name);
+      if (!them || them.id === me) return 'Nobody has that username.';
+      await q`insert into blocks (by_id, who_id) values (${me}, ${them.id}) on conflict do nothing`;
+      await befriend.remove(q, me, { name });
+    },
+    async unblock(q, me, { name }) {
+      const them = await find(q, name);
+      if (them) await q`delete from blocks where by_id = ${me} and who_id = ${them.id}`;
+    },
+    async invite(q, me, { name, game }) {
+      if (!slug(game)) return 'Open a game first.';
+      const them = await find(q, name);
+      const [row] = them ? await q`select 1 from friends where accepted and ((from_id = ${me} and to_id = ${them.id}) or (from_id = ${them.id} and to_id = ${me}))` : [];
+      if (!row) return 'You’re not friends yet.';
+      if (await tries(q, `invite ${me}`) > 30) return 'That’s a lot of invites. Wait a bit.';
+      // (a new one takes the last one's place)
+      await q`delete from notices where user_id = ${them.id} and ((from_id = ${me} and kind = 'invite') or at < now() - interval '30 days')`;
+      await tell(q, them.id, me, 'invite', game);
+    },
+    // Someone's page: their banner, how many friends they have, and (for friends, if
+    // they share it) what they play most. Someone who's asked to be friends has one too.
+    async profile(q, me, { name }, out) {
+      const them = await find(q, name);
+      const [row] = them ? await q`select data->'banner' as banner, left(md5(data->>'ownBanner'), 12) as "ownBanner", data->'playtime' as playtime, data->'history' as history,
+          coalesce(data->>'showPlaying', 'true') <> 'false' as shares, f.accepted,
+          (select count(*)::int from friends c where c.accepted and (c.from_id = ${them.id} or c.to_id = ${them.id})) as friends
+        from players join friends f on (f.from_id = ${them.id} and f.to_id = ${me}) or (f.from_id = ${me} and f.to_id = ${them.id} and f.accepted)
+        where user_id = ${them.id}` : [];
+      if (!row) return 'You’re not friends.';
+      const b = row.banner, text = (x) => (typeof x === 'string' && x.length < 100 ? x : undefined);
+      out.profile = {
+        banner: !b ? null : b.own ? (row.ownBanner && row.accepted ? { own: row.ownBanner } : null) : b.top ? { top: true } : b.game ? { game: text(b.game) } : /^#[0-9a-f]{6}$/i.test(b.color) ? { color: b.color } : null,
+        friends: row.friends,
+      };
+      if (!row.accepted) return;
+      out.profile.shares = row.shares;
+      if (!row.shares) return;
+      const played = Object.entries(row.playtime || {}).filter(([k, n]) => slug(k) && Number.isFinite(n) && n > 0).sort((x, y) => y[1] - x[1]);
+      out.profile.top = played.slice(0, 12).map(([game, secs]) => ({ game, secs: Math.round(secs) }));
+      out.profile.secs = Math.round(played.reduce((n, x) => n + x[1], 0));
+      out.profile.games = new Set([...played.map((x) => x[0]), ...(Array.isArray(row.history) ? row.history : [])]).size;
+    },
+    // who has this exact username? only what anyone may see of them
+    async look(q, me, { name }, out) {
+      if (await tries(q, `look ${me}`) > 300) return 'That’s a lot of looking. Wait 15 minutes and try again.';
+      const them = await find(q, name);
+      const [row] = them ? await q`select username as name, data->'avatar'->>'game' as avatar, data->'banner' as banner from players where user_id = ${them.id}` : [];
+      const b = row?.banner;
+      out.found = row ? {
+        name: row.name, avatar: slug(row.avatar) ? { game: row.avatar } : null,
+        banner: slug(b?.game) ? { game: b.game } : /^#[0-9a-f]{6}$/i.test(b?.color) ? { color: b.color } : null,
+      } : null;
+    },
+    async seen(q, me) { await q`update notices set read = true where user_id = ${me} and not read`; },
+    // (one, or with no id the lot)
+    async clear(q, me, { id = null }) { await q`delete from notices where user_id = ${me} and (${id === null ? null : String(id)}::text is null or id::text = ${id === null ? null : String(id)}::text)`; },
+  };
+
   return {
+    friends: guard(async (q, me, body) => {
+      if (!Object.hasOwn(befriend, body.do)) return reply({ error: 'Bad request.' }, 400);
+      const out = {};
+      const oops = await befriend[body.do](q, me, body, out);
+      if (body.leaving) return reply({});
+      if (body.do === 'profile' || body.do === 'look') return reply(oops ? { error: oops } : out, oops ? 400 : 200);
+      return reply({ ...(await circle(q, me)), ...(oops ? { error: oops } : null) }, oops ? 400 : 200);
+    }),
+
+    // an uploaded picture (or banner: `k`), for friends only. (`v` changes when it does, so it keeps for good)
+    picture: guard(async (q, me, body, req) => {
+      const ask = new URL(req.url).searchParams, key = ask.get('k') === 'banner' ? 'ownBanner' : 'ownAvatar';
+      const them = await find(q, ask.get('u'));
+      const [row] = them ? await q`select data->>(${key}::text) as src from players where user_id = ${them.id} and exists (
+        select 1 from friends where accepted and ((from_id = ${me} and to_id = ${them.id}) or (from_id = ${them.id} and to_id = ${me})))` : [];
+      const [, type, code] = row?.src?.match(/^data:image\/(webp|png|jpeg);base64,([A-Za-z0-9+/=]+)$/) || [];
+      if (!type) return reply({ error: 'No picture.' }, 404);
+      return new Response(Buffer.from(code, 'base64'), { headers: { 'content-type': `image/${type}`, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'", 'cache-control': 'private, max-age=31536000, immutable' } });
+    }),
+
     trending: async () => {
       try {
         let rows = [];

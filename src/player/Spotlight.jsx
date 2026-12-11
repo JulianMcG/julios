@@ -90,7 +90,7 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                   <div className="spotlight-list" role="listbox" ref={list}>
                     {!results.length && <div className="spotlight-section lbl">No games found</div>}
                     {results.map((g, i) => (
-                      <button
+                      <Squircle as="button" radius={10}
                         key={g.slug}
                         type="button"
                         role="option"
@@ -102,12 +102,12 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                         <Thumb game={g} size={30} radius={7} />
                         <span className="spotlight-name lbl">{g.name}</span>
                         <span className="spotlight-sub lbl">{g.categories.filter((c) => c !== 'trending').slice(0, 2).map(label).join(', ')}</span>
-                      </button>
+                      </Squircle>
                     ))}
                     {!results.length && (
-                      <button type="button" className="spotlight-item on" onClick={toPage}>
+                      <Squircle as="button" radius={10} type="button" className="spotlight-item on" onClick={toPage}>
                         <span className="spotlight-name lbl">Search everything for “{query}”</span>
-                      </button>
+                      </Squircle>
                     )}
                   </div>
                 </motion.div>
@@ -119,16 +119,16 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
               <span className="spotlight-actions">
                 {picked && (
                   <>
-                    <button type="button" className="spotlight-act primary" onClick={() => onPick(picked.slug)}>
-                      <span className="lbl">Play game</span><kbd>↵</kbd>
-                    </button>
+                    <Squircle as="button" radius={7} type="button" className="spotlight-act primary" onClick={() => onPick(picked.slug)}>
+                      <span className="lbl">Play game</span><Squircle as="kbd" radius={5}>↵</Squircle>
+                    </Squircle>
                     <span className="spotlight-div" />
                   </>
                 )}
-                <button type="button" className="spotlight-act" onClick={toPage}>
+                <Squircle as="button" radius={7} type="button" className="spotlight-act" onClick={toPage}>
                   <span className="lbl">Search page</span>
-                  {picked ? <><kbd>{mac ? '⌘' : 'Ctrl'}</kbd><kbd>↵</kbd></> : <kbd>↵</kbd>}
-                </button>
+                  {picked ? <><Squircle as="kbd" radius={5}>{mac ? '⌘' : 'Ctrl'}</Squircle><Squircle as="kbd" radius={5}>↵</Squircle></> : <Squircle as="kbd" radius={5}>↵</Squircle>}
+                </Squircle>
               </span>
             </div>
           </div>

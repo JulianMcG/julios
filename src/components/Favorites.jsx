@@ -72,7 +72,7 @@ export default function Favorites({ side, onPlay, current }) {
               </header>
               <div className="fav-grid">
                 {games.map((g) => (
-                  <button
+                  <Squircle as="button" radius={16}
                     key={g.slug}
                     type="button"
                     className={`fav-game${g.slug === current ? ' playing' : ''}`}
@@ -81,7 +81,7 @@ export default function Favorites({ side, onPlay, current }) {
                   >
                     <Thumb game={g} size={64} />
                     <span className="fav-name lbl">{g.name}</span>
-                  </button>
+                  </Squircle>
                 ))}
               </div>
             </Squircle>
