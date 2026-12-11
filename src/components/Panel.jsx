@@ -103,9 +103,10 @@ function Sheet({ onClose, start = null }) {
   const st = useStore((s) => s);
   const [tab, setTab] = useState(start ? 1 : 0);
   const [friend, setFriend] = useState(start);     // whose page is open
-  const { friends, incoming } = useFriends();
+  const { friends, incoming, outgoing } = useFriends();
   const asking = incoming.find((p) => p.name === friend);
-  const person = tab === 1 && (friends.find((p) => p.name === friend) || asking);
+  const sent = outgoing.find((p) => p.name === friend);
+  const person = tab === 1 && (friends.find((p) => p.name === friend) || asking || sent);
   const [editing, setEditing] = useState(null);   // changing your 'picture' or 'banner'
   const [side] = useState(st.navPosition === 'left' ? 'left' : 'right');   // stays put while open
   const sheet = useRef(null);
@@ -202,7 +203,7 @@ function Sheet({ onClose, start = null }) {
           </div>
           </div>
           <AnimatePresence initial={false}>
-            {person && <FriendPage key={person.name} p={person} asking={!!asking} fly={person.name !== start} onBack={() => setFriend(null)} onClose={onClose} />}
+            {person && <FriendPage key={person.name} p={person} asking={!!asking} sent={!asking && !!sent} fly={person.name !== start} onBack={() => setFriend(null)} onClose={onClose} />}
           </AnimatePresence>
           </>}
         </Squircle>

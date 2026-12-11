@@ -360,7 +360,7 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
     const [people, notices, blocked] = await Promise.all([
       q`select p.username as name, f.accepted, f.from_id = ${me} as mine,
           case when p.data->'avatar'->>'game' is not null then jsonb_build_object('game', p.data->'avatar'->>'game')
-            when f.accepted and p.data->'avatar'->>'own' = 'true' and p.data->>'ownAvatar' is not null then jsonb_build_object('own', left(md5(p.data->>'ownAvatar'), 12)) end as avatar,
+            when p.data->'avatar'->>'own' = 'true' and p.data->>'ownAvatar' is not null then jsonb_build_object('own', left(md5(p.data->>'ownAvatar'), 12)) end as avatar,
           case when f.accepted and coalesce(p.data->>'showOnline', 'true') <> 'false' then floor(extract(epoch from now() - r.seen))::int end as ago,
           (f.accepted and coalesce(p.data->>'showOnline', 'true') <> 'false' and coalesce(r.here and r.seen > now() - interval '90 seconds', false)) as online,
           case when f.accepted and coalesce(p.data->>'showOnline', 'true') <> 'false' and coalesce(p.data->>'showPlaying', 'true') <> 'false'
@@ -446,19 +446,20 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       await tell(q, them.id, me, 'invite', game);
     },
     // Someone's page: their banner, how many friends they have, and (for friends, if
-    // they share it) what they play most. Someone who's asked to be friends has one too.
+    // they share it) what they play most. Someone who's asked to be friends has
+    // one too; of someone you asked, it's only the banner.
     async profile(q, me, { name }, out) {
       const them = await find(q, name);
       const [row] = them ? await q`select data->'banner' as banner, left(md5(data->>'ownBanner'), 12) as "ownBanner", data->'playtime' as playtime, data->'history' as history,
-          coalesce(data->>'showPlaying', 'true') <> 'false' as shares, f.accepted,
+          coalesce(data->>'showPlaying', 'true') <> 'false' as shares, f.accepted, f.from_id = ${me} as mine,
           (select count(*)::int from friends c where c.accepted and (c.from_id = ${them.id} or c.to_id = ${them.id})) as friends
-        from players join friends f on (f.from_id = ${them.id} and f.to_id = ${me}) or (f.from_id = ${me} and f.to_id = ${them.id} and f.accepted)
+        from players join friends f on (f.from_id = ${them.id} and f.to_id = ${me}) or (f.from_id = ${me} and f.to_id = ${them.id})
         where user_id = ${them.id}` : [];
       if (!row) return 'You’re not friends.';
       const b = row.banner, text = (x) => (typeof x === 'string' && x.length < 100 ? x : undefined);
       out.profile = {
-        banner: !b ? null : b.own ? (row.ownBanner && row.accepted ? { own: row.ownBanner } : null) : b.top ? { top: true } : b.game ? { game: text(b.game) } : /^#[0-9a-f]{6}$/i.test(b.color) ? { color: b.color } : null,
-        friends: row.friends,
+        banner: !b ? null : b.own ? (row.ownBanner ? { own: row.ownBanner } : null) : b.top ? { top: true } : b.game ? { game: text(b.game) } : /^#[0-9a-f]{6}$/i.test(b.color) ? { color: b.color } : null,
+        ...(row.accepted || !row.mine ? { friends: row.friends } : null),
       };
       if (!row.accepted) return;
       out.profile.shares = row.shares;
@@ -494,12 +495,12 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       return reply({ ...(await circle(q, me)), ...(oops ? { error: oops } : null) }, oops ? 400 : 200);
     }),
 
-    // an uploaded picture (or banner: `k`), for friends only. (`v` changes when it does, so it keeps for good)
+    // an uploaded picture (or banner: `k`), for friends, and either side of a request. (`v` changes when it does, so it keeps for good)
     picture: guard(async (q, me, body, req) => {
       const ask = new URL(req.url).searchParams, key = ask.get('k') === 'banner' ? 'ownBanner' : 'ownAvatar';
       const them = await find(q, ask.get('u'));
       const [row] = them ? await q`select data->>(${key}::text) as src from players where user_id = ${them.id} and exists (
-        select 1 from friends where accepted and ((from_id = ${me} and to_id = ${them.id}) or (from_id = ${them.id} and to_id = ${me})))` : [];
+        select 1 from friends where ((from_id = ${me} and to_id = ${them.id}) or (from_id = ${them.id} and to_id = ${me})))` : [];
       const [, type, code] = row?.src?.match(/^data:image\/(webp|png|jpeg);base64,([A-Za-z0-9+/=]+)$/) || [];
       if (!type) return reply({ error: 'No picture.' }, 404);
       return new Response(Buffer.from(code, 'base64'), { headers: { 'content-type': `image/${type}`, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'", 'cache-control': 'private, max-age=31536000, immutable' } });

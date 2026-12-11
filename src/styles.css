@@ -139,7 +139,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* ---------- Menus ---------- */
 .profile, .more { position: relative; }
 .profile-btn { display: block; border-radius: 50%; }
-.signup-btn { height: 44px; padding: 0 20px; background: var(--text); color: var(--bg); font-size: 15px; white-space: nowrap; transition: opacity 0.15s; }
+.signup-btn { border-radius: 0; height: 44px; padding: 0 20px; background: var(--text); color: var(--bg); font-size: 15px; white-space: nowrap; transition: opacity 0.15s; }
 .signup-btn:hover { opacity: 0.86; }
 .nav-left .signup-btn, .player-side .signup-btn { height: 36px; padding: 0 9px; font-size: 13px; }
 .menu-wrap { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; transform-origin: top right; }

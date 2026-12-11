@@ -154,7 +154,7 @@ function Playing({ p, onOpen, play }) {
 // into it, while the rest of the page rises in around it.
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const still = () => getState().calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function FriendPage({ p, asking, fly, onBack, onClose }) {
+export function FriendPage({ p, asking, sent, fly, onBack, onClose }) {
   const data = useGames();
   const play = usePlay(onClose);
   const [page, setPage] = useState(() => knownProfile(p.name));      // { profile } or { error }
@@ -194,9 +194,9 @@ export function FriendPage({ p, asking, fly, onBack, onClose }) {
   useEffect(() => { top.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     let on = true;
-    getProfile(p.name, asking ? 5000 : 0).then((r) => { if (on) setPage(r); });
+    getProfile(p.name, asking || sent ? 5000 : 0).then((r) => { if (on) setPage(r); });
     return () => { on = false; };
-  }, [p.name, asking]);
+  }, [p.name, asking, sent]);
   const them = page?.profile;
   const game = data?.bySlug[p.game], mine = data?.bySlug[nowPlaying()];
   const played = (them?.top || []).map((x) => ({ game: data?.bySlug[x.game], secs: x.secs })).filter((x) => x.game);
@@ -211,9 +211,9 @@ export function FriendPage({ p, asking, fly, onBack, onClose }) {
         <Face p={p} size={96} on={p.online} />
         <div className="f-name f-rise">
           <h2><Name name={p.name} /></h2>
-          <p>{[them && `${them.friends} ${them.friends === 1 ? 'friend' : 'friends'}`, !p.online && p.ago != null && `last online ${since(p.ago).replace(/^[A-Z]/, (c) => c.toLowerCase())}`].filter(Boolean).join(', ').replace(/^l/, 'L') || '\u00a0'}</p>
+          <p>{sent ? 'Request sent' : [them?.friends != null && `${them.friends} ${them.friends === 1 ? 'friend' : 'friends'}`, !p.online && p.ago != null && `last online ${since(p.ago).replace(/^[A-Z]/, (c) => c.toLowerCase())}`].filter(Boolean).join(', ').replace(/^l/, 'L') || '\u00a0'}</p>
         </div>
-        <Actions p={p} asking={asking} />
+        <Actions p={p} asking={asking || sent} />
       </div>
       <div className="f-about">
         {asking && (
@@ -226,10 +226,11 @@ export function FriendPage({ p, asking, fly, onBack, onClose }) {
             <p className="p-hint f-rise">You’ll see what they play once you’re friends.</p>
           </>
         )}
+        {sent && <div className="f-ends f-go f-rise"><Button radius={14} disabled={busy} onClick={async () => { setBusy(true); await removeFriend(p.name); setBusy(false); }}>Cancel request</Button></div>}
         {game && <Card game={game} play={play} className="f-rise"><div className="f-card-who"><Words name={game.name} note="Playing now" /></div></Card>}
         {mine && p.online && mine.slug !== p.game && <Button radius={14} className="f-invite f-rise" disabled={!!note} onClick={async () => setNote(await invite(p.name) || 'Invited')}>{note || `Invite to ${mine.name}`}</Button>}
-        {page?.error && <p className="p-none">{page.error}</p>}
-        {!asking && them?.shares === false && <p className="p-sum f-rise">{p.name} keeps their games private.</p>}
+        {page?.error && !sent && <p className="p-none">{page.error}</p>}
+        {!asking && !sent && them?.shares === false && <p className="p-sum f-rise">{p.name} keeps their games private.</p>}
         {them?.shares && (them.games > 0
           ? <p className="p-sum f-rise">Played <b>{them.games} {them.games === 1 ? 'game' : 'games'}</b>{them.secs > 0 && <> for <b>{duration(them.secs).replace('Under', 'under')}</b></>}.</p>
           : <p className="p-sum f-rise">Hasn’t played anything yet.</p>)}
@@ -263,7 +264,7 @@ function Results({ text, hit, looking, onFriend, play }) {
     <>
       {!known && (found ? (
         <div key={found.name} className="f-list f-rise">
-          <Person p={found}>
+          <Person p={[...incoming, ...outgoing].find(is) || found} onOpen={[...incoming, ...outgoing].some(is) ? () => onFriend(found.name) : undefined}>
             {key === mine?.toLowerCase() ? <span className="p-time">That’s you</span>
               : incoming.some(is) ? <Answer p={found} />
                 : blocked.some(is) ? <Button radius={10} onClick={() => unblock(found.name)}>Unblock</Button>
@@ -333,7 +334,7 @@ export default function Friends({ onClose, onFriend }) {
       {text ? <Results text={text} hit={hit} looking={could && !hit} onFriend={onFriend} play={play} /> : view === 'pending' ? (
         <div className="f-list">
           {incoming.map((p) => <Person key={p.name} p={p} note="Wants to be friends" onOpen={() => onFriend(p.name)}><Answer p={p} /></Person>)}
-          {outgoing.map((p) => <Person key={p.name} p={p} note="Request sent"><Button radius={10} onClick={() => removeFriend(p.name)}>Cancel</Button></Person>)}
+          {outgoing.map((p) => <Person key={p.name} p={p} note="Request sent" onOpen={() => onFriend(p.name)}><Button radius={10} onClick={() => removeFriend(p.name)}>Cancel</Button></Person>)}
           {!incoming.length && !outgoing.length && <p className="f-nobody">Nobody’s waiting for an answer.</p>}
         </div>
       ) : (

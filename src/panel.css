@@ -357,7 +357,8 @@
 .p-sum + .f-ends { margin-top: 16px; }
 .f-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; text-align: left; }
 .name { display: inline-flex; align-items: center; gap: 0.26em; max-width: 100%; vertical-align: bottom; }
-.name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (room for what hangs outside its letters, like a j's tail) */
+.name > span { padding: 0.2em 0.15em; margin: -0.2em -0.15em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .name > svg { flex: none; width: 1.08em; height: 1.08em; position: relative; top: 0.06em; }
 @media (max-height: 640px) { .f-banner { height: 112px; } }
 .panel .p-corner button:focus-visible, .panel .p-edit:focus-visible { border-radius: 50%; }
@@ -424,3 +425,4 @@
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-icon { opacity: 1; }
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-count { scale: 1; opacity: 1; }
 }
+.f-go { margin-top: 0; }
