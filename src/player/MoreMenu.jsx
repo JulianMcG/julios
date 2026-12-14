@@ -1,9 +1,11 @@
 // The ... menu over a game: three buttons, then a plain list. Info and Controls
-// open as a page of their own, with a way back.
+// open as a page of their own, with a way back. When the sidebar is too crowded
+// for the pause and mute buttons, they're at the top of the list instead.
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, RefreshIcon, Sun03Icon, Tick02Icon,
+  ArrowLeft01Icon, FavouriteIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon,
+  VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -50,7 +52,7 @@ function Item({ icon, name, children, ...rest }) {
   );
 }
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls }) {
   const [page, setPage] = useState(null);       // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
   const copy = async () => {
@@ -90,6 +92,10 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
               <Tile icon={KeyboardIcon} name="Controls" onClick={() => setPage('controls')} />
             </div>
             <div className="m-line" />
+            {controls && <>
+              <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume game' : 'Pause game'} onClick={controls.onPause} />
+              <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />
+            </>}
             <Item icon={RefreshIcon} name="Restart game" onClick={onRestart} />
             <Item icon={Link01Icon} name="Copy link" onClick={copy} />
             <Item icon={Sun03Icon} name="Ambient mode" role="switch" aria-checked={ambient} onClick={onAmbient}>

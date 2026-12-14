@@ -21,6 +21,7 @@ import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
+import { useFriends } from '../friends.js';
 import { actions, useStore, getState } from '../store.js';
 
 const BAR = 66;      // height of the player bar
@@ -442,6 +443,37 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     return () => window.removeEventListener('pointermove', move);
   }, [immersive, side]);
 
+  // ---- a crowded sidebar ---------------------------------------------------
+  // In the sidebar, with a friend in this game too, the controls can push the
+  // bottom of the bar off the screen. Then they shrink to full screen and the ...
+  // menu, and pause and mute move into the menu.
+  const { friends } = useFriends();
+  const friendHere = friends.some((p) => p.online && p.game === game.slug);
+  const [crowded, setCrowded] = useState(false);     // the sidebar is taller than the window
+  const compact = side && friendHere && crowded;
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
+  useLayoutEffect(() => {
+    if (!side) { setCrowded(false); return undefined; }
+    const bar = barRef.current;
+    const measure = () => {
+      // (the tabs only open up for a moment on hover: wait for them to close)
+      if (bar.querySelector('.side-tabs.wide')) return;
+      const css = getComputedStyle(bar);
+      const kids = [...bar.children].filter((el) => !/absolute|fixed/.test(getComputedStyle(el).position) && el.offsetHeight > 0);
+      let need = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + (parseFloat(css.rowGap) || 0) * (kids.length - 1)
+        + kids.reduce((sum, el) => sum + el.offsetHeight, 0);
+      // count the two buttons the smaller controls leave out, or they'd come straight back
+      if (compactRef.current && canControl) need += 2 * (bar.querySelector('.ctl-pill button')?.offsetHeight || 0);
+      setCrowded(need > bar.clientHeight + 0.5);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    [...bar.children].forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [side, canControl]);
+
   const favorite = favorites.includes(game.slug);
   const showBar = !immersive || barPeek || menu;
 
@@ -499,7 +531,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
           <div className="ctl-wrap" ref={moreRef}>
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
               {/* (a game on another website can't be paused or muted from here) */}
-              {canControl && <>
+              {canControl && !compact && <>
               <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? 'Resume' : 'Pause'}>
                 <Icon icon={paused ? PlayIcon : PauseIcon} size={20} />
               </Squircle>
@@ -525,6 +557,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   onAmbient={() => setAmbientHere(!ambient)}
                   onRestart={restart}
                   onReport={() => actions.report(game.slug)}
+                  controls={compact && canControl ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: toggleMute } : null}
                 />
               )}
             </AnimatePresence>
