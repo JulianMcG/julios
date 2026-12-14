@@ -69,6 +69,27 @@ async function askClerk(token, origin) {
   return who.sub;
 }
 
+// Clerk gives everyone a new id in each of its setups, the test one Julio's began on
+// and the live one on julios.games. Someone whose account was made through the test
+// setup is found again by their Google account: same Google id, in both. (Needs the
+// test setup's secret key as CLERK_DEV_SECRET_KEY; without it, nobody is found.)
+async function askClerkApi(path, secret) {
+  const res = await fetch(`https://api.clerk.com/v1${path}`, { headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`Clerk said ${res.status}`);
+  return res.json();
+}
+const googleOf = (user) => user?.external_accounts?.find((a) => /google/.test(a.provider || '') && a.provider_user_id);
+async function earlierClerk(id) {
+  const live = process.env.CLERK_SECRET_KEY, test = process.env.CLERK_DEV_SECRET_KEY;
+  if (!live || !test || live === test) return [];
+  const google = googleOf(await askClerkApi(`/users/${encodeURIComponent(id)}`, live));
+  if (!google?.email_address) return [];
+  const them = await askClerkApi(`/users?${new URLSearchParams({ email_address: google.email_address, limit: '10' })}`, test);
+  return (Array.isArray(them) ? them : them.data || [])
+    .filter((u) => u.id !== id && googleOf(u)?.provider_user_id === google.provider_user_id)
+    .map((u) => u.id);
+}
+
 // Someone who's deleting their account leaves Clerk too. (If that can't be reached,
 // they're still gone from here.)
 async function leaveClerk(id) {
@@ -172,7 +193,7 @@ async function makeTable(q) {
 }
 
 // `who` and `getSql` can be swapped out, for tests
-export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk, unclerk = leaveClerk, publish = toGitHub } = {}) {
+export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk, unclerk = leaveClerk, before = earlierClerk, publish = toGitHub } = {}) {
   // `open`: for people who aren't signed in too
   const guard = (fn, open = false, max = MAX_BODY) => async (req) => {
     try {
@@ -285,7 +306,20 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       try { sub = await clerk(token, req.headers.get('origin') || new URL(req.url).origin); } catch (e) { console.error(e); return failed; }
       const key = `clerk:${sub}`;
       // accounts from when Julio's was all Clerk go by Clerk's id
-      const [known] = await q`select user_id from players where google = ${key} or user_id = ${sub} order by (google = ${key}) desc nulls last limit 1`;
+      let [known] = await q`select user_id, username from players where google = ${key} or user_id = ${sub} order by (google = ${key}) desc nulls last limit 1`;
+      // new to this Clerk setup: maybe they had an account through the earlier one.
+      // (a nameless account here is one that was just made for them by mistake)
+      if (!known || (known.user_id === sub && known.username == null)) {
+        const old = await before(sub).catch((e) => { console.error(e); return []; });
+        for (const was of old) {
+          const [found] = await q`select user_id, username from players where google = ${`clerk:${was}`} or user_id = ${was} order by (google = ${`clerk:${was}`}) desc nulls last limit 1`;
+          if (!found) continue;
+          if (known) await q`delete from players where user_id = ${known.user_id} and username is null and password is null`;
+          await q`update players set google = ${key} where user_id = ${found.user_id}`;
+          known = found;
+          break;
+        }
+      }
       if (link) {
         if (!me) return reply({ error: 'Sign in first.' }, 401);
         if (known && known.user_id !== me) return reply({ error: 'That Google account already has its own Julio’s account.' }, 409);
