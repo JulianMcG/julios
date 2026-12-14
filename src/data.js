@@ -47,29 +47,46 @@ function close(a, b) {
   return edits + (a.length - i) + (b.length - j) <= 1;
 }
 
+// Every name, word, genre and tag already lowercased, worked out once per
+// catalogue rather than for every game on every key press.
+const indexes = new WeakMap();
+function indexOf(games) {
+  let ix = indexes.get(games);
+  if (!ix) {
+    ix = games.map((g) => {
+      const name = norm(g.name);
+      return {
+        g, name, words: name.split(/\s+/), tags: g.tags.map(norm),
+        cats: g.categories.flatMap((c) => [norm(c), norm(label(c))]),
+      };
+    });
+    indexes.set(games, ix);
+  }
+  return ix;
+}
+
+const byName = new Intl.Collator().compare;    // (much quicker than localeCompare, over hundreds)
+
 export function search(data, query) {
   const q = norm(query).trim();
   if (!q) return [];
   const terms = q.split(/\s+/);
   const scored = [];
-  for (const g of data.games) {
-    const name = norm(g.name);
-    const nameWords = name.split(/\s+/);
-    const tags = g.tags.map(norm);
+  for (const { g, name, words, tags, cats } of indexOf(data.games)) {
     let score = 0;
     if (name === q) score += 100;
     else if (name.startsWith(q)) score += 60;
     else if (name.includes(q)) score += 40;
     for (const t of terms) {
-      if (nameWords.some((w) => w.startsWith(t))) score += 15;
-      else if (t.length >= 4 && nameWords.some((w) => close(w, t))) score += 10;
-      if (g.categories.some((c) => norm(c).startsWith(t) || norm(label(c)).startsWith(t))) score += 12;
+      if (words.some((w) => w.startsWith(t))) score += 15;
+      else if (t.length >= 4 && words.some((w) => close(w, t))) score += 10;
+      if (cats.some((c) => c.startsWith(t))) score += 12;
       else if (tags.some((w) => w.startsWith(t))) score += 5;
       else if (t.length >= 4 && tags.some((w) => close(w, t))) score += 3;
     }
     if (score > 0) scored.push([score, g]);
   }
-  return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).map((x) => x[1]);
+  return scored.sort((a, b) => b[0] - a[0] || byName(a[1].name, b[1].name)).map((x) => x[1]);
 }
 
 export const randomGame = (data) => data.games[Math.floor(Math.random() * data.games.length)];

@@ -372,15 +372,23 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   .has-hero .welcome h1 { font-size: 25px; padding-right: var(--gutter); }
 }
 
-/* Search: Plus Jakarta Sans, a touch lighter than Pacaembu (and without its nudges) */
-.search-wrap, .spotlight { font-family: 'Plus Jakarta Sans', 'pacaembu', system-ui, sans-serif; font-weight: 500; letter-spacing: -0.01em; }
-.search-wrap .lbl, .spotlight .lbl { top: 0; }
 
 .search-wrap { width: min(603px, calc(100% - var(--gutter))); margin: 8px auto 0; transform: translateX(calc(var(--gutter) / -2)); }
 /* same field as the in-game search: a bit taller, larger text, faint white edge */
-.search-box { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 22px; background: var(--surface); color: rgb(var(--ink) / 0.4); }
-.search-box input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; font-size: 19px; font-weight: 500; color: var(--text); caret-color: var(--strong); padding: 0; }
-.search-box input::placeholder { color: rgb(var(--ink) / 0.32); }
+.search-box { background: var(--surface); }
+/* the search page's field and the in-game spotlight's are the same field, set here once */
+.search-box, .spotlight-field { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 22px; flex: none; }
+/* (the icon's grey is solid: see-through strokes show where they cross) */
+.search-box > svg, .spotlight-field > svg { flex: none; color: color-mix(in srgb, rgb(var(--ink)) 40%, var(--surface)); }
+/* Pacaembu's letters sit about 2px low in a field, so they're lifted to the middle
+   (padding-bottom). And a hair lighter than its Regular (the only lighter weight it
+   has here): a thin outline in the field's own colour eats into the letters' edges */
+.search-box input, .spotlight-field input {
+  flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0 0 0.21em; border: 0; outline: none; background: none;
+  font: inherit; font-size: 19px; letter-spacing: inherit; color: var(--text); caret-color: var(--strong);
+  -webkit-text-stroke: 0.3px var(--surface);
+}
+.search-box input::placeholder, .spotlight-field input::placeholder { color: rgb(var(--ink) / 0.32); }
 .clear { color: var(--muted); display: flex; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 2px 0; }
 .chip {
@@ -562,14 +570,6 @@ img.icon-img { position: relative; }
   background: var(--surface);
 }
 .spotlight-body { display: flex; flex-direction: column; }
-.spotlight-field { display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 24px 0 20px; flex: none; }
-.spotlight-field svg { flex: none; color: var(--muted); }
-.spotlight-field input {
-  flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none;
-  font: inherit; font-size: 19px; letter-spacing: inherit; color: var(--text); caret-color: var(--strong);
-  padding: 0;
-}
-.spotlight-field input::placeholder { color: rgb(var(--ink) / 0.32); }
 .spotlight-drop { overflow: hidden; }
 .spotlight-list {
   display: flex; flex-direction: column; padding: 8px;
@@ -676,3 +676,21 @@ img.icon-img { position: relative; }
 .ghost-pill.light { background: #fff; box-shadow: inset 0 0 0 1px #e3e3e8; }
 .ghost-pill.light .ghost-active { background: #e6e6eb; }
 [data-nav-moving] .player-bar > svg { opacity: 0; }
+
+/* ---------- Terms and Privacy: plain pages in the panel's own pieces ---------- */
+.legal { max-width: calc(680px + var(--lead) + var(--gutter)); padding-right: var(--gutter); }
+.legal .legal-pick { width: fit-content; margin: 8px 0 26px; }
+.legal .legal-pick button { height: 34px; padding: 0 16px; }
+.legal-date { margin: 0; font-size: 14px; }
+.legal .legal-sum { margin: 22px 0 0; max-width: 560px; }
+.legal-sec { margin-top: 40px; }
+.legal-sec h2 { margin-bottom: 12px; font-size: 20px; }
+.legal-sec p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--text-2); }
+.legal-sec b { font-weight: 400; color: var(--text); }
+.legal .legal-rows { margin: 16px 0; }
+.legal-rows + p { margin-top: 0; }
+
+/* ---------- 404 ---------- */
+/* (a moment's wait: it might turn out who you are, and that you can be here) */
+.nf-page { animation: notfound 0.2s 0.35s both; }
+.nf-says { margin: 8px 0 24px; font-size: 16px; }

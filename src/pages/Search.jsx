@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLight } from '../theme.js';
 import { Search01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { Grid, Row } from '../components/GameCard.jsx';
@@ -9,12 +9,14 @@ import { navigate } from '../router.js';
 export default function Search({ data, q: initial }) {
   const [q, setQ] = useState(initial);
   const input = useRef(null);
-  const results = useMemo(() => search(data, q), [data, q]);
+  // the field shows each key at once; the results catch up right after
+  const shown = useDeferredValue(q);
+  const results = useMemo(() => search(data, shown), [data, shown]);
 
   useEffect(() => { input.current?.focus(); }, []);
   // keep the query in the address bar so it can be shared / survives back
   useEffect(() => {
-    const t = setTimeout(() => navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search', { replace: true }), 250);
+    const t = setTimeout(() => navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search', { replace: true, quiet: true }), 250);
     return () => clearTimeout(t);
   }, [q]);
 
@@ -46,14 +48,14 @@ export default function Search({ data, q: initial }) {
           ))}
         </div>
       </div>
-      {q.trim() ? (
+      {shown.trim() ? (
         results.length ? (
           <section className="row">
             <header className="row-head"><h2>{results.length} {results.length === 1 ? 'result' : 'results'}</h2></header>
             <Grid games={results} />
           </section>
         ) : (
-          <p className="muted empty">No games match “{q}”.</p>
+          <p className="muted empty">No games match “{shown}”.</p>
         )
       ) : (
         <Row title="What Other Users Are Searching For" games={inCategory(data, 'trending').slice(0, 24)} seeAll="/explore/trending" />

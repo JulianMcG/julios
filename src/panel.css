@@ -678,3 +678,10 @@
 .hi-ends .p-btn { height: 52px; font-size: 16px; }
 .hi-ends .j-out { margin-top: 14px; }
 @media (max-height: 600px) { .hi-sky { height: 190px; margin-bottom: -46px; } .hi-words h2 { font-size: 28px; } }
+
+/* rows that leave the panel for a page */
+.p-go svg { flex: none; color: var(--muted); transition: transform 0.15s, color 0.15s; }
+.p-go:hover svg { color: var(--text); transform: translateX(2px); }
+.j-words .j-legal { margin: 18px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); text-align: center; }
+.j-words .j-legal button { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+.j-legal button:hover { color: var(--text); }

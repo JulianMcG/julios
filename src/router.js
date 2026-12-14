@@ -5,6 +5,8 @@
 //   /search?q=        Search
 //   /play/<slug>      Game player (opened over the current page)
 //   /dev              The developer panel, for developers
+//   /terms, /privacy  Terms of Service, Privacy Policy
+//   /terms, /privacy  Terms of Service, Privacy Policy
 //   anything else     A 404
 //   /header           The header effect on its own, for working on it
 import { useSyncExternalStore } from 'react';
@@ -23,6 +25,7 @@ export function parse(loc = window.location) {
   if (parts[0] === 'explore') return { page: 'explore', category: parts[1] || null };
   if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
+  if ((parts[0] === 'terms' || parts[0] === 'privacy') && !parts[1]) return { page: 'legal', doc: parts[0] };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
   return { page: 'missing' };
 }
@@ -37,10 +40,12 @@ export function useRoute() {
   return parse();
 }
 
-export function navigate(path, { replace = false, state = null } = {}) {
+// `quiet`: only change the address (the search box keeping its words there), with
+// no page redrawn for it
+export function navigate(path, { replace = false, state = null, quiet = false } = {}) {
   if (path === window.location.pathname + window.location.search) return;
   history[replace ? 'replaceState' : 'pushState'](state, '', path);
-  emit();
+  if (!quiet) emit();
 }
 
 export const back = () => history.back();

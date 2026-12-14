@@ -67,7 +67,7 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
         <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.07} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field">
-              <Icon icon={Search01Icon} size={22} />
+              <Icon icon={Search01Icon} size={20} />
               <input
                 ref={input}
                 value={q}

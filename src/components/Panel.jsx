@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon } from '@hugeicons/core-free-icons';
+import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
@@ -46,6 +46,16 @@ export const Group = ({ title, children }) => (
   </section>
 );
 export const Words = ({ name, note }) => <span className="p-words"><span>{name}</span>{note && <small>{note}</small>}</span>;
+
+// a row that leaves the panel for a page of the site
+function Go({ name, note, to, onClose }) {
+  return (
+    <button type="button" className="p-row p-go" onClick={() => { onClose(); window.scrollTo(0, 0); navigate(to); }}>
+      <Words name={name} note={note} />
+      <Icon icon={ArrowRight01Icon} size={18} />
+    </button>
+  );
+}
 
 function Toggle({ name, note, on, onChange }) {
   return (
@@ -195,7 +205,7 @@ function Sheet({ onClose, start = null }) {
             {id === 'you' && <You st={st} onClose={onClose} />}
             {id === 'friends' && <Friends onClose={onClose} onFriend={setFriend} />}
             {id === 'look' && <Look st={st} />}
-            {id === 'privacy' && <Privacy st={st} />}
+            {id === 'privacy' && <Privacy st={st} onClose={onClose} />}
             {id === 'access' && <Comfort st={st} />}
           </div>
           {/* scrolled things blur away behind the tabs, like under the site's own nav; none until
@@ -266,6 +276,9 @@ function Welcome({ claim, naming, onClose }) {
               </button>
             </>
           )}
+        <p className="j-legal">
+          By signing up you agree to the <button type="button" onClick={() => { onClose(); navigate('/terms'); }}>Terms</button> and <button type="button" onClick={() => { onClose(); navigate('/privacy'); }}>Privacy Policy</button>.
+        </p>
       </div>
     </div>
   );
@@ -655,7 +668,7 @@ function BannerPicker({ st }) {
   );
 }
 
-function Privacy({ st }) {
+function Privacy({ st, onClose }) {
   const { off } = useAccount();
   const [stuck, setStuck] = useState(false);
   return (
@@ -679,6 +692,10 @@ function Privacy({ st }) {
         <Pick id="add" name="Who can add me" value={st.whoAdds} onChange={(whoAdds) => setState({ whoAdds })} options={[['all', 'Anyone'], ['none', 'No one']]} />
         <Toggle name="Show when I’m online" on={st.showOnline} onChange={(showOnline) => setState({ showOnline })} />
         <Toggle name="Show what I’m playing" note="And my top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
+      </Group>
+      <Group title="Legal">
+        <Go name="Terms of Service" to="/terms" onClose={onClose} />
+        <Go name="Privacy Policy" note="What we keep, and what we don’t" to="/privacy" onClose={onClose} />
       </Group>
       {st.user && !off && <Group><DeleteAccount name={st.user.username} /></Group>}
     </>

@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Icon, Squircle } from './ui.jsx';
 import { navigate } from '../router.js';
@@ -126,8 +126,29 @@ export function Row({ title, adornment, games, seeAll, empty, startOver }) {
   );
 }
 
+// A grid draws a screenful of cards straight away and the rest a batch at a time
+// as you scroll toward them: each icon's corners take a few milliseconds to set
+// up, so hundreds at once (a one-letter search, All Games) would freeze the page.
+const BATCH = 24;
 export function Grid({ games }) {
-  return <div className="grid">{games.map((g) => <GameCard key={g.slug} game={g} />)}</div>;
+  const [n, setN] = useState(BATCH);
+  const [was, setWas] = useState(games);
+  if (was !== games) { setWas(games); setN(BATCH); }      // new results start from the top again
+  const end = useRef(null);
+  const more = n < games.length;
+  useEffect(() => {
+    if (!more) return undefined;
+    // keeps adding while the end is within a screen or so of view
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setN((k) => k + BATCH); }, { rootMargin: '0px 0px 900px 0px' });
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [more, n]);
+  return (
+    <>
+      <div className="grid">{games.slice(0, n).map((g) => <GameCard key={g.slug} game={g} />)}</div>
+      {more && <div ref={end} aria-hidden="true" />}
+    </>
+  );
 }
 
 export const categoryTitle = label;
