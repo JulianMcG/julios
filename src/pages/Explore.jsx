@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState } from '../store.js';
 import { PlayIcon, ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
-import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
+import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
@@ -202,9 +202,9 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, o
 }
 
 // The game's picture fills the card. Along the bottom, on a fade of its own colour:
-// its name and a line about it, with Play across from them. More turns the card
-// over to its words: the picture shrinks into an icon in the corner, the name
-// goes up beside it, and the whole description fills the card in its own colour.
+// its name and a line about it, with Play across from them. More opens it up: the
+// picture blurs where it is, the name rises to the top and the whole description
+// comes up under it.
 function FlowPanel({ game: g, onPlay, live, onTurn }) {
   const panel = useRef(null);
   const [more, setMore] = useState(false);      // the whole description, opened up
@@ -227,7 +227,7 @@ function FlowPanel({ game: g, onPlay, live, onTurn }) {
     <Squircle ref={panel} radius={14} className={`flow-panel${more ? ' more' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, '--tint': c0 }}>
       <img src={g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <span className="flow-icon" aria-hidden="true"><Thumb game={g} size={56} /></span>
+      <img src={g.icon} alt="" className="flow-blur" decoding="async" draggable={false} aria-hidden="true" />
       <div className="flow-shade" />
       <div className="flow-deep" />
       <div className="flow-kicker lbl">Featured today</div>
@@ -238,8 +238,12 @@ function FlowPanel({ game: g, onPlay, live, onTurn }) {
           {g.description && (
             <AnimatePresence initial={false}>
               {more
-                ? <motion.div key="all" className="flow-all" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0, transition: { ...TURN, delay: 0.16 } }} exit={{ opacity: 0, transition: OUT }}><p>{g.description}</p></motion.div>
-                : <motion.div key="some" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.3 } }} exit={{ opacity: 0, transition: OUT }}><Desc text={g.description} live={live} onMore={() => setMore(true)} /></motion.div>}
+                // (the words ride up with the name, on the same curve, and fade in through the
+                // soft edge under it; the box itself stays put, so that edge doesn't move)
+                ? <motion.div key="all" className="flow-all" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.35, ease: 'easeOut', delay: 0.1 } }} exit={{ opacity: 0, transition: OUT }}>
+                    <motion.p initial={{ y: 44 }} animate={{ y: 0, transition: TURN }}>{g.description}</motion.p>
+                  </motion.div>
+                : <motion.div key="some" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.3 } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.16, ease: 'easeOut' } }}><Desc text={g.description} live={live} onMore={() => setMore(true)} /></motion.div>}
             </AnimatePresence>
           )}
         </div>
@@ -248,12 +252,6 @@ function FlowPanel({ game: g, onPlay, live, onTurn }) {
           <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
         </Squircle>
         <AnimatePresence>
-          {more && (
-            <motion.div key="over" className="flow-over" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.2 } }} exit={{ opacity: 0, transition: OUT }}>
-              {/* the words scroll the whole card, fading away under the name and Play */}
-              <div className="flow-fade top" /><div className="flow-fade low" />
-            </motion.div>
-          )}
           {/* (over the name, which runs underneath it) */}
           {more && (
             <motion.button key="x" type="button" className="flow-x" aria-label="Close" title="Close" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1, transition: { ...TURN, delay: 0.2 } }} exit={{ opacity: 0, transition: OUT }}

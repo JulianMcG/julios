@@ -88,7 +88,53 @@ export function dailyPicks(data, n = 3, date = new Date()) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const pool = data.games.filter((g) => g.icon && g.description);
+  // the week before a big holiday (and the day itself), a couple of its games are mixed in
+  const holiday = holidayNear(date);
+  const fits = holiday ? pool.filter((g) => holiday.fits(g)) : [];
+  const theirs = [];
+  while (theirs.length < Math.min(2, Math.ceil(n / 2)) && fits.length) {
+    const g = fits.splice(Math.floor(rand() * fits.length), 1)[0];
+    theirs.push(g);
+    pool.splice(pool.indexOf(g), 1);
+  }
   const out = [];
-  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  while (out.length < n - theirs.length && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  // one leads the row, the other sits further along
+  theirs.forEach((g, k) => out.splice(k ? Math.min(out.length, 3) : 0, 0, g));
   return out;
+}
+
+// ---- holidays ----------------------------------------------------------------
+// Each one's date in a given year, and which games belong to it: by their name
+// (or address), by their genre, or by a description that names the holiday.
+const nth = (y, m, weekday, k) => { const d = new Date(y, m, 1); d.setDate(1 + ((weekday - d.getDay() + 7) % 7) + (k - 1) * 7); return d; };
+function easter(y) {      // (the Western date)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+const words = (re) => new RegExp(`\\b(?:${re})`, 'i');
+export const HOLIDAYS = [
+  { id: 'new-year', on: (y) => new Date(y, 0, 1), name: words('new year|firework|countdown'), told: words('new year') },
+  { id: 'valentines', on: (y) => new Date(y, 1, 14), name: words('valentine|love|heart|kiss|cupid'), told: words('valentine') },
+  { id: 'st-patricks', on: (y) => new Date(y, 2, 17), name: words('st\\.? ?patrick|leprechaun|shamrock|clover|irish|lucky'), told: words('st\\.? patrick|leprechaun') },
+  { id: 'easter', on: easter, name: words('easter|bunny|bunnies|rabbit|egg'), told: words('easter') },
+  { id: 'july-4', on: (y) => new Date(y, 6, 4), name: words('4th of july|fourth of july|independence|firework|america|usa|baseball'), told: words('4th of july|fourth of july|independence day') },
+  { id: 'halloween', on: (y) => new Date(y, 9, 31), name: words('halloween|spooky|scary|pumpkin|ghost|witch|vampire|skeleton|haunt|zombie|zombotron|horror|granny|five nights|freddy'), told: words('halloween'), genre: 'horror' },
+  { id: 'thanksgiving', on: (y) => nth(y, 10, 4, 4), name: words('thanksgiving|turkey|harvest|pilgrim|feast|cook|chef|food'), told: words('thanksgiving') },
+  { id: 'christmas', on: (y) => new Date(y, 11, 25), name: words('christmas|xmas|santa|snow|reindeer|elf|elves|gingerbread|sleigh|winter'), told: words('christmas|santa') },
+].map((h) => ({ ...h, fits: (g) => h.name.test(`${g.name} ${g.slug.replace(/-/g, ' ')}`) || (h.genre && g.categories?.includes(h.genre)) || h.told.test(g.description || '') }));
+
+// the holiday that's today or within the next week (the soonest), if there is one
+export function holidayNear(date = new Date()) {
+  const today = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  let near = null, best = 8;
+  for (const h of HOLIDAYS) {
+    for (const y of [today.getFullYear(), today.getFullYear() + 1]) {
+      const days = Math.round((h.on(y) - today) / 864e5);
+      if (days >= 0 && days < best) { near = h; best = days; }
+    }
+  }
+  return near;
 }

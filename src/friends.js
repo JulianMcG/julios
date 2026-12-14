@@ -62,9 +62,11 @@ export const clearNotices = () => { set({ ...state, notices: [] }); return call(
 export const clearNotice = (id) => { set({ ...state, notices: state.notices.filter((n) => n.id !== id) }); return call({ do: 'clear', id }); };
 export const nowPlaying = () => playing;
 
+let lastBeat = 0;
 function beat(leaving = false) {
   clearTimeout(timer);
   if (!me) return;
+  lastBeat = Date.now();
   const { showOnline, showPlaying } = getState();
   call({ do: 'beat', game: showPlaying ? playing : null, hidden: !showOnline, leaving }, leaving);
   if (!document.hidden && !leaving) timer = setTimeout(beat, watching ? WATCHING : EVERY);
@@ -80,24 +82,33 @@ export function setPlaying(slug) {
 // somewhere is showing friends: keep it fresher
 export function watch() {
   watching++;
-  beat();
+  // (several opening at once, or just after one, share the one that just went)
+  if (Date.now() - lastBeat > 1500) beat();
+  else { clearTimeout(timer); if (me && !document.hidden) timer = setTimeout(beat, WATCHING); }
   return () => { watching--; };
 }
 
 // What's new gets a toast. (Not on the first look: that's everything.)
 async function news({ friends, incoming, outgoing, notices, blocked }) {
   const was = state;
+  // (nothing new: nothing is drawn again, so whatever's moving on screen carries on smoothly)
+  if (was.ready && JSON.stringify([friends, incoming, outgoing, notices, blocked]) === JSON.stringify([was.friends, was.incoming, was.outgoing, was.notices, was.blocked])) return;
   set({ ready: true, friends, incoming, outgoing, notices, blocked });
   if (!was.ready || document.hidden) return;
   const knew = new Set(was.notices.map((n) => n.id));
   const fresh = notices.find((n) => !n.read && !knew.has(n.id));
   const asked = incoming.find((p) => !was.incoming.some((x) => x.name === p.name));
   const on = friends.find((p) => p.online && was.friends.some((x) => x.name === p.name && !x.online));
+  const joined = playing && friends.find((p) => p.online && p.game === playing && !was.friends.some((x) => x.name === p.name && x.game === playing));
   const say = (p, note, game) => toast(null, p.name, { note, game, face: p, long: true });
   if (fresh?.kind === 'invite') {
     const game = (await loadGames()).bySlug[fresh.game];
     if (game) say(fresh, `Invited you to ${game.name}`, game);
   } else if (asked) say(asked, 'Wants to be friends');
+  else if (joined) {
+    const game = (await loadGames()).bySlug[joined.game];
+    if (game) say(joined, `Is playing ${game.name} with you`, game);
+  }
   else if (fresh) say(fresh, 'Is now your friend');
   else if (on) say(on, 'Is online');
 }

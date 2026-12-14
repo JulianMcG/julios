@@ -163,6 +163,12 @@ async function makeTable(q) {
   // developers who've been let in (anyone could have signed up with the name first)
   await q`create table if not exists devs (user_id text primary key references players (user_id) on delete cascade)`;
   await q`create table if not exists attempts (key text primary key, n integer not null, since timestamptz not null)`;
+  // what people who aren't signed in played, for Trending: a random id their browser
+  // keeps, never tied to an account or an address
+  await q`create table if not exists guest_plays (
+    guest text not null, day text not null, slug text not null, secs integer not null,
+    primary key (guest, day, slug)
+  )`;
 }
 
 // `who` and `getSql` can be swapped out, for tests
@@ -337,8 +343,9 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
 
   // The games most people played today or yesterday (everyone's clock differs, so
   // there's no one 'today'), then by time. Quiet days fill up from the past week.
-  // One account can only count for so much: 20 games a day, 4 hours each. Only
-  // games and totals come out, never who played them.
+  // People who aren't signed in count too, each by their browser's guest id.
+  // One account or guest can only count for so much: 20 games a day, 4 hours each.
+  // Only games and totals come out, never who played them.
   const top = async (q) => q`
     with plays as (
       select p.user_id, d.key as day, g.key as slug,
@@ -348,6 +355,10 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       cross join lateral jsonb_each(case when jsonb_typeof(d.value) = 'object' then d.value else '{}' end) g
       where p.updated_at > now() - interval '8 days'
         and d.key between to_char((now() at time zone 'utc') - interval '6 days', 'YYYY-MM-DD') and to_char((now() at time zone 'utc') + interval '1 day', 'YYYY-MM-DD')
+      union all
+      select 'guest ' || guest, day, slug, least(secs, 14400)::numeric
+      from guest_plays
+      where day between to_char((now() at time zone 'utc') - interval '6 days', 'YYYY-MM-DD') and to_char((now() at time zone 'utc') + interval '1 day', 'YYYY-MM-DD')
     ), counted as (
       select *, day >= to_char((now() at time zone 'utc') - interval '1 day', 'YYYY-MM-DD') as fresh
       from (select *, row_number() over (partition by user_id, day order by secs desc) as nth from plays where secs >= 30) x
@@ -513,7 +524,11 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
     trending: async () => {
       try {
         let rows = [];
-        try { rows = await top(getSql()); } catch (e) { if (e.code !== '42P01') throw e; }     // (nobody has signed up yet)
+        const q = getSql();
+        try { rows = await top(q); } catch (e) {
+          if (e.code !== '42P01') throw e;       // (a table that isn't there yet: make them, and ask once more)
+          try { await makeTable(q); rows = await top(q); } catch (x) { console.warn(x); }
+        }
         // everyone shares one answer, worked out again at most once a minute
         return Response.json({ games: rows.map((r) => r.slug) }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=60' } });
       } catch (e) {
@@ -521,6 +536,24 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         return reply({ error: 'Something went wrong.' }, 500);
       }
     },
+
+    // What someone who isn't signed in played today: { guest, day, games: { slug: secs } }.
+    // Each game only ever goes up, and one address can only send so often.
+    played: guard(async (q, me, { guest, day, games }, req) => {
+      if (me) return reply({});           // (an account counts by itself)
+      const utc = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      if (typeof guest !== 'string' || !/^[a-f0-9]{32}$/.test(guest) || typeof day !== 'string' || day < utc(-1) || day > utc(1)
+        || !games || typeof games !== 'object' || Array.isArray(games)) return reply({ error: 'Bad request.' }, 400);
+      if (await tries(q, `played ${ipOf(req)}`) > 200) return reply(SLOW_DOWN, 429);     // (a whole school can share one address)
+      const list = Object.entries(games).filter(([k, n]) => slug(k) && Number.isFinite(n) && n >= 30)
+        .sort((a, b) => b[1] - a[1]).slice(0, 20);
+      for (const [k, n] of list) {
+        await q`insert into guest_plays (guest, day, slug, secs) values (${guest}, ${day}, ${k}, ${Math.min(Math.round(n), 14400)})
+          on conflict (guest, day, slug) do update set secs = greatest(guest_plays.secs, excluded.secs)`;
+      }
+      if (Math.random() < 0.02) await q`delete from guest_plays where day < ${utc(-8)}`;     // (now and then, the old ones go)
+      return reply({});
+    }, true, 20_000),
 
     // (nobody signed in is an answer too, not an error)
     load: guard(async (q, id) => reply(id ? await read(q, id) : { id: null, canGoogle: googleOn() || clerkOn() }), true),

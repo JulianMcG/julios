@@ -1,7 +1,7 @@
 // The Friends tab of your panel, and the bell beside your picture.
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, usePresence } from 'motion/react';
+import { AnimatePresence, animate, motion, usePresence } from 'motion/react';
 import { ArrowLeft02Icon, BellIcon, Cancel01Icon, MoreHorizontalIcon, PlayIcon, Tick02Icon, UserAdd01Icon, UserBlock01Icon, UserMinus01Icon } from '@hugeicons/core-free-icons';
 import { AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import { PlayerContext, Thumb } from './GameCard.jsx';
@@ -194,8 +194,11 @@ export function FriendPage({ p, asking, sent, fly, onBack, onClose }) {
   useEffect(() => { top.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     let on = true;
-    getProfile(p.name, asking || sent ? 5000 : 0).then((r) => { if (on) setPage(r); });
-    return () => { on = false; };
+    // (already known, say from pointing at them first: it's shown at once, and checked
+    // again once the page has finished opening, so nothing changes while it moves)
+    const ask = () => getProfile(p.name, asking || sent ? 5000 : 0).then((r) => { if (on) setPage(r); });
+    const t = knownProfile(p.name) ? setTimeout(ask, 650) : (ask(), 0);
+    return () => { on = false; clearTimeout(t); };
   }, [p.name, asking, sent]);
   const them = page?.profile;
   const game = data?.bySlug[p.game], mine = data?.bySlug[nowPlaying()];
@@ -399,6 +402,217 @@ function List({ at, onClose, onWho }) {
               return game && <Notice key={n.id} {...rest} what={`Invited you to ${game.name}`}><Button radius={10} className="strong" onClick={(e) => play(n.game, e.currentTarget.closest('.n-row'))}>Play</Button></Notice>;
             })}
             {none && <p className="n-none">You’re all caught up.</p>}
+          </div>
+        </Squircle>
+      </motion.div>
+    </div>
+  );
+}
+
+// Friends in the game you're in, beside the bell. One shows as just their face;
+// point at it and it says they're in this game too, click and their page opens.
+// Several share one round bubble with their faces clustered inside like a group
+// chat's picture, and one online dot; point at it and it says how many are playing
+// this too, click it and a list like the notifications one opens. A little faded until pointed at. (Heard about more often while they're here.)
+// Where each face sits, by how many there are: [x, y, size], in the 44px spot. No
+// container: the faces themselves make the circle, a little wider than the spot
+// (about 47px) so it looks as big as a single face does. One big, the rest smaller
+// and smaller, a small gap between each, like a group chat's picture, and the green
+// dot's corner kept clear.
+const SPOTS = [
+  [[14.6, 28, 28], [32.8, 11.9, 17.5]],
+  [[12.9, 26.3, 26.5], [26.4, 7.4, 16.5], [36.5, 23.2, 17.8]],
+  [[11.1, 23.8, 25], [24.6, 6.6, 15.7], [35.7, 22.4, 19.7], [25.4, 38.6, 13.1]],
+  [[11.6, 15.7, 22.8], [30.6, 8.4, 14.7], [37.3, 24, 16.1], [24.6, 37.9, 14.7], [10, 34.7, 12.1]],
+];
+const ownPic = (p) => (p.avatar?.own ? `/api/picture?u=${encodeURIComponent(p.name)}&v=${p.avatar.own}` : null);
+export function Together({ game }) {
+  const { friends } = useFriends();
+  const [who, setWho] = useState(null);
+  const [tip, setTip] = useState(false);
+  const [at, setAt] = useState(null);      // where the list opens
+  const btn = useRef(null);
+  // (however it closes, the faces go home first, and the bubble stays bright until
+  // they're all in, then fades back softly)
+  const [home, setHome] = useState(false);
+  const trip = useRef(0);
+  const shut = () => {
+    const n = ++trip.current;
+    setHome(true);
+    flyBack(document.querySelector('.together-box')).then(() => { if (trip.current === n) setHome(false); });
+    setAt(null);
+  };
+  // (opening someone's page from it: the list just goes, and the faces are home at once)
+  const [snap, setSnap] = useState(false);
+  const pick = (name) => {
+    trip.current++;
+    [...flying].forEach((go) => go.stop());
+    setSnap(true); setHome(false); setAt(null); setWho(name);
+    // (just for the moment it takes to go; then the bubble fades on hover as ever)
+    requestAnimationFrame(() => requestAnimationFrame(() => setSnap(false)));
+  };
+  const here = friends.filter((p) => p.online && p.game === game.slug);
+  const some = here.length > 0, one = here.length === 1;
+  useEffect(() => (some ? watch() : undefined), [some]);
+  useEffect(() => { if (here.length < 2) setAt(null); }, [here.length]);
+  const shown = here.slice(0, SPOTS.at(-1).length), spots = SPOTS[shown.length - 2];
+  const open = () => {
+    trip.current++;
+    const r = btn.current.getBoundingClientRect(), side = r.left < window.innerWidth / 2;
+    // centred under it (kept on screen), or beside it in the sidebar (like the bell's)
+    const wide = Math.min(316, window.innerWidth - 24), room = document.documentElement.clientWidth;
+    const left = Math.max(12, Math.min(room - 12 - wide, r.left + r.width / 2 - wide / 2));
+    setAt(side
+      ? { left: r.right + 14, bottom: Math.max(12, window.innerHeight - r.bottom), transformOrigin: 'bottom left' }
+      : { left, top: r.bottom + 12, transformOrigin: `${r.left + r.width / 2 - left}px 0` });
+  };
+  return (
+    <>
+      <AnimatePresence initial={false}>
+        {some && (
+          <motion.div key="together" className="together" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ type: 'spring', stiffness: 500, damping: 34 }}>
+            <button ref={btn} type="button" className={`together-btn${at || home ? ' on' : ''}${at ? ' out' : ''}${snap ? ' snap' : ''}`}
+              aria-label={one ? `${here[0].name} is in this game too. Open their page` : `${here.length} friends are in this game too`} aria-haspopup={one ? undefined : 'dialog'} aria-expanded={one ? undefined : !!at}
+              onPointerEnter={(e) => { here.forEach((p) => getProfile(p.name, 60000)); if (e.pointerType === 'mouse' && !at) setTip(true); }} onPointerLeave={() => setTip(false)}
+              onFocus={(e) => !at && e.currentTarget.matches(':focus-visible') && setTip(true)} onBlur={() => setTip(false)}
+              onClick={() => { setTip(false); if (one) setWho(here[0].name); else if (at) shut(); else open(); }}>
+              {one ? <Face p={here[0]} size={36} on /> : (
+                <>
+                  <span className="together-bubble"><span className="together-faces">
+                    <AnimatePresence initial={false}>
+                      {shown.map((p, i) => {
+                        const [x, y, d] = spots[i];
+                        return (
+                          <motion.span key={p.name} className="together-spot" data-name={p.name}
+                            initial={{ opacity: 0, scale: 0.4, left: x - d / 2, top: y - d / 2, width: d, height: d }} animate={{ opacity: 1, scale: 1, left: x - d / 2, top: y - d / 2, width: d, height: d }} exit={{ opacity: 0, scale: 0.4 }}
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}>
+                            <AvatarImg avatar={p.avatar} own={ownPic(p)} size="100%" />
+                            <span className="together-ghost" aria-hidden><AvatarImg avatar={p.avatar} own={ownPic(p)} size="100%" /></span>
+                          </motion.span>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </span></span>
+                  <span className="together-dot" />
+                </>
+              )}
+            </button>
+            <AnimatePresence>
+              {tip && !at && (
+                <motion.span key="tip" className="together-tip" role="status"
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.15, ease: 'easeOut' }}>
+                  {one ? <><b>{here[0].name}</b> is in this game too</> : <><b>{here.length} friends</b> are playing this too</>}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {createPortal(<AnimatePresence custom={snap}>{at && <InGame key="list" at={at} game={game} people={here} onClose={shut} onWho={pick} />}</AnimatePresence>, document.body)}
+      {/* (tells the player to leave the keyboard alone) */}
+      {(who || at) && <span className="profile-menu" hidden />}
+      <Panel open={!!who} start={who} onClose={() => setWho(null)} />
+    </>
+  );
+}
+
+// The faces fly out of the bubble to their places in the list, and back in when it
+// closes: each along a curve (out of the sidebar, sideways then up; out of the top
+// bar, down then sideways; the same curve backwards on the way home), quick, landing with a touch of bounce, one just
+// after another.
+const moving = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || getState().calm;
+const spotOf = (name) => document.querySelector(`.together-spot[data-name="${CSS.escape(name)}"]`);
+const flying = new Set();     // the ones in the air, to stop if the list changes its mind
+// (two springs: one carries it along the curve, the other sizes it, a bit bouncier,
+// so it swells and settles on landing rather than growing in a straight line)
+const ALONG = { type: 'spring', stiffness: 260, damping: 24, mass: 0.8 };
+const GROW = { type: 'spring', stiffness: 340, damping: 14, mass: 0.7 };
+function fly(from, to, i, out) {
+  // (the list pops in as they go, so where they're headed is looked up as they fly)
+  const a = from.getBoundingClientRect(), full = to.offsetWidth;
+  let b = to.getBoundingClientRect();
+  const look = out ? from : to;     // (the bubble's picture of them)
+  const land = out ? to : to.querySelector('.avatar');
+  const plane = document.createElement('span');
+  plane.className = 'together-fly';
+  plane.style.width = plane.style.height = `${full}px`;
+  plane.innerHTML = (look.querySelector(':scope > .avatar') || look).outerHTML;
+  // (on the way out it starts as faded as the bubble was, and brightens as it goes)
+  const dim = out ? +getComputedStyle(from.closest('.together-faces')).opacity : 1;
+  plane.style.opacity = dim;
+  document.body.appendChild(plane);
+  if (land) land.style.visibility = 'hidden';
+  // a curve through the corner the bubble and the list share
+  const side = !!document.querySelector('.player-side .together');
+  let t = 0, size = a.width;
+  const draw = () => {
+    if (out) b = to.getBoundingClientRect();
+    // (out of the sidebar: sideways, then up; out of the top bar: down, then sideways.
+    // Home again along the same curve backwards.)
+    const [cx, cy] = out === side ? [b.left, a.top] : [a.left, b.top];
+    const u = 1 - t;
+    const x = u * u * a.left + 2 * u * t * cx + t * t * b.left, y = u * u * a.top + 2 * u * t * cy + t * t * b.top;
+    plane.style.transform = `translate(${x}px, ${y}px) scale(${size / full})`;
+    if (dim < 1) plane.style.opacity = dim + (1 - dim) * Math.min(1, Math.max(0, t) * 2.5);
+  };
+  draw();
+  const delay = i * 0.04;
+  const runs = [
+    animate(0, 1, { ...ALONG, delay, onUpdate: (v) => { t = v; draw(); } }),
+    animate(a.width, full, { ...GROW, delay, onUpdate: (v) => { size = v; draw(); } }),
+  ];
+  let landed;
+  const go = { landed: new Promise((r) => { landed = r; }) };
+  const done = () => { flying.delete(go); plane.remove(); if (land) land.style.visibility = ''; landed(); };
+  go.stop = () => { runs.forEach((r) => r.stop()); done(); };
+  flying.add(go);
+  Promise.all(runs.map((r) => r.finished)).then(() => { if (flying.has(go)) done(); }, () => {});
+  return go;
+}
+// out of the bubble into the list (gives back a way to stop them, for a list closed before they land)
+function flyOut(list) {
+  if (moving()) return () => {};
+  const all = [];
+  list.querySelectorAll('[data-face]').forEach((to, i) => { const from = spotOf(to.dataset.face); if (from) all.push(fly(from, to, i, true)); });
+  return () => all.forEach((go) => go.stop());
+}
+// and home again, from wherever they are in the list (once they're all back in)
+function flyBack(list) {
+  [...flying].forEach((go) => go.stop());
+  if (!list || moving()) return Promise.resolve();
+  const all = [];
+  list.querySelectorAll('[data-face]').forEach((from, i) => {
+    const to = spotOf(from.dataset.face);
+    if (!to) return;
+    all.push(fly(from, to, i, false).landed);
+    from.style.visibility = 'hidden';
+  });
+  return Promise.all(all);
+}
+
+// the friends in your game, in a list like the notifications one
+function InGame({ at, game, people, onClose, onWho }) {
+  const light = useLight();
+  const box = useRef(null);
+  const close = useRef(onClose); close.current = onClose;
+  useLayoutEffect(() => (box.current ? flyOut(box.current) : undefined), []);
+  useEffect(() => {
+    const was = document.activeElement;
+    box.current?.focus({ preventScroll: true });
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close.current(); } };
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('resize', close.current);
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('resize', close.current); if (was?.isConnected) was.focus?.({ preventScroll: true }); };
+  }, []);
+  return (
+    <div className="n-layer">
+      <div className="n-away" onClick={onClose} />
+      <motion.div className="n-pop" style={at} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 36 }}
+        variants={{ gone: (snap) => (snap ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.97, transition: { duration: 0.12 } }) }} exit="gone">
+        <Squircle ref={box} radius={20} tabIndex={-1} role="dialog" aria-label={`Friends in ${game.name}`} className="n-box together-box" border={light ? '#e3e3e8' : '#2c2d34'}>
+          <header className="n-head"><h2>Playing with you</h2></header>
+          <div className="n-list">
+            {people.map((p) => <Notice key={p.name} p={p} what={`In ${game.name}`} onOpen={() => onWho(p.name)} />)}
           </div>
         </Squircle>
       </motion.div>

@@ -18,7 +18,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
-import { Bell } from '../components/Friends.jsx';
+import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
 
@@ -513,7 +513,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               )}
             </AnimatePresence>
           </div>
-          <span className="bar-me"><Bell /><ProfileButton size={44} /></span>
+          <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>
         </div>
       </motion.header>
 

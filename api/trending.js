@@ -1,3 +1,6 @@
-// GET: what people with accounts are playing most. Anyone can ask.
+// GET: what people are playing most. Anyone can ask.
+// POST: what someone who isn't signed in played today, so it counts too.
 import { makeHandlers } from './_server.js';
-export const GET = makeHandlers().trending;
+const { trending, played } = makeHandlers();
+export const GET = trending;
+export const POST = played;

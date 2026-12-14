@@ -1,5 +1,29 @@
-// What people with accounts are playing most, checked again every minute.
+// What people are playing most, checked again every minute. Accounts count by what
+// they save; people who aren't signed in send what they've played today now and then.
 import { useEffect, useState } from 'react';
+import { ask } from './account.js';
+import { dayKey, getState, subscribe } from './store.js';
+
+// ---- counting people who aren't signed in: a random id this browser keeps, and
+// how long each game was played today. Nothing else about them is sent. ----
+const GUEST = 'julios-guest', EVERY = 60000;
+let guest = null;
+try { guest = localStorage.getItem(GUEST); if (!/^[a-f0-9]{32}$/.test(guest || '')) { guest = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(GUEST, guest); } } catch { guest = null; }
+let told = '', wait = 0;
+function tell(leaving = false) {
+  clearTimeout(wait); wait = 0;
+  const s = getState(), day = dayKey(), games = s.days?.[day];
+  if (!guest || s.user || !s.remember || !games) return;
+  const list = Object.fromEntries(Object.entries(games).filter(([, n]) => n >= 30).map(([k, n]) => [k, Math.round(n)]));
+  const said = JSON.stringify([day, list]);
+  if (said === told || !Object.keys(list).length) return;
+  told = said;
+  ask('trending', 'POST', { guest, day, games: list }, leaving).catch(() => { told = ''; });
+}
+// (at most once a minute while playing, and once more on the way out)
+subscribe(() => { if (!wait) wait = setTimeout(tell, EVERY); });
+window.addEventListener('pagehide', () => tell(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) tell(true); });
 
 let last = [];     // kept, so coming back to the page shows it at once
 

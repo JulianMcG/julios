@@ -284,7 +284,6 @@
 .bar-me { display: flex; align-items: center; gap: 12px; }
 .player-side .bar-me { flex-direction: column; }
 .nav-left .bell + .profile, .player-side .bell + .profile { margin-left: 0; }
-@media (max-width: 760px) { .player-bar:not(.player-side) .bell { display: none; } }
 .n-layer { position: fixed; inset: 0; z-index: 95; pointer-events: none; }
 .n-away { position: absolute; inset: 0; pointer-events: auto; }
 .n-pop { position: absolute; width: min(316px, calc(100vw - 24px)); pointer-events: auto; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.45)); }
@@ -627,3 +626,37 @@
   .dv-input, .dv-search input { font-size: 16px; }
   .dv-note { bottom: 66px; }
 }
+
+/* friends in the game you're in, beside the bell: one face, or one bubble with
+   several clustered inside like a group chat's picture and one online dot. A little
+   faded until pointed at. */
+.together { position: relative; flex: none; width: 44px; height: 44px; }
+.together-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+/* (only the faces and the dot are faded; the bubble itself matches the controls bar) */
+.together-faces, .together-dot, .together-btn > .f-face { opacity: 0.6; transition: opacity 0.35s cubic-bezier(.32,.72,0,1); }
+.together-faces { position: absolute; inset: 0; }
+.together-btn:hover :is(.together-faces, .together-dot, .f-face), .together-btn:focus-visible :is(.together-faces, .together-dot, .f-face), .together-btn.on :is(.together-faces, .together-dot) { opacity: 1; }
+.together-bubble { position: absolute; inset: -3px; }
+.together-bubble > .together-faces { inset: 3px; }
+.together-spot { position: absolute; display: block; border-radius: 50%; overflow: hidden; }
+.together-spot .avatar { display: block; }
+/* while they're out in the list (and until they're all home), their places keep a
+   faint, blurred copy of each picture */
+.together-ghost { position: absolute; inset: 0; opacity: 0; filter: blur(3px) saturate(1.2); transform: scale(1.15); transition: opacity 0.3s ease-out; pointer-events: none; }
+.together-ghost .avatar { display: block; }
+.together-btn.on .together-ghost { opacity: 0.3; transition-duration: 0.12s; }
+.together-btn.snap .together-ghost { transition: none; }
+/* (while the list is open the faces are out in it, and come back when it closes) */
+.together-spot .avatar { transition: opacity 0.2s ease-out; }
+.together-btn.out .together-spot > .avatar { opacity: 0; transition-duration: 0.08s; }
+.together-btn.snap .together-spot .avatar, .together-btn.snap :is(.together-faces, .together-dot) { transition: none; }
+.together-fly { position: fixed; left: 0; top: 0; z-index: 1000; border-radius: 50%; overflow: hidden; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.together-fly .avatar { width: 100% !important; height: 100% !important; display: block; }
+/* (the gap around the dot is cut out of the bubble, not painted on, so it shows
+   whatever is behind: the bar, or the game's ambient light) */
+.together-dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #34c759; }
+.together-bubble { -webkit-mask: radial-gradient(circle at 41.5px 41.5px, transparent 7.5px, #000 8px); mask: radial-gradient(circle at 41.5px 41.5px, transparent 7.5px, #000 8px); }
+.together-tip { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; white-space: nowrap; padding: 7px 11px; border-radius: 10px; font-size: 13px; line-height: 1.2; color: var(--text-2); background: var(--bg); border: 1px solid #2c2d34; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); transform-origin: top right; pointer-events: none; }
+.together-tip b { color: var(--strong); font-weight: 500; }
+.player-side .together-tip { top: 50%; right: auto; left: calc(100% + 10px); translate: 0 -50%; transform-origin: left center; }
+[data-theme='light'] .together-tip { border-color: #e3e3e8; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); }

@@ -233,36 +233,32 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .flow-more { position: absolute; right: 0; bottom: 0; height: var(--line); font-size: inherit; color: rgba(255, 255, 255, 0.5); transition: color 0.15s; }
 .flow-more:hover { color: rgba(255, 255, 255, 0.85); }
 
-/* turned to its words (More) */
-.flow-panel { --pad-t: 22px; --pad-l: 28px; --accent: color-mix(in srgb, var(--tint, #101115) 42%, #0b0c0f); --top-room: calc(var(--pad-t) + 74px); --low-room: 80px; }
-/* (going back, it stays over the colour until it has grown back out) */
-.flow-bg { inset: auto; top: 0; left: 0; transition: top 0.55s, left 0.55s, width 0.55s, height 0.55s, border-radius 0.55s, object-position 0.55s, z-index 0s 0.55s; transition-timing-function: cubic-bezier(.32,.72,0,1); }
-.flow-icon { position: absolute; top: var(--pad-t); left: var(--pad-l); width: 56px; height: 56px; opacity: 0; pointer-events: none; }
-.flow-deep { position: absolute; inset: 0; pointer-events: none; opacity: 0; will-change: opacity; transition: opacity 0.45s cubic-bezier(.32,.72,0,1); background: var(--accent); }
-.flow-kicker, .flow-shade { transition: opacity 0.25s; }
-.flow-all { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: var(--top-room) 24px var(--low-room) var(--pad-l); font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.82); }
+/* opened up (More): the picture stays where it is and softens into a blur (a
+   blurred copy fades in over it, so nothing is re-blurred while it moves), the
+   name rises to the top and the whole description comes up under it */
+.flow-panel { --pad-t: 22px; --pad-l: 28px; --ease: cubic-bezier(.32,.72,0,1); --top-room: calc(var(--pad-t) + 52px); --low-room: 80px; }
+.flow-bg { transition: transform 0.6s var(--ease); transform-origin: 50% 40%; }
+.flow-blur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; pointer-events: none;
+  filter: blur(24px) saturate(1.2); transform: scale(1.2); opacity: 0; transition: opacity 0.5s var(--ease); will-change: opacity; }
+.flow-deep { position: absolute; inset: 0; pointer-events: none; opacity: 0; will-change: opacity; transition: opacity 0.5s var(--ease);
+  background: linear-gradient(180deg, rgba(8, 9, 11, 0.5) 0%, rgba(8, 9, 11, 0.32) 45%, rgba(8, 9, 11, 0.58) 100%); }
+.flow-kicker, .flow-shade { transition: opacity 0.3s var(--ease); }
+/* (the words scroll the whole card, fading out under the name and above Play) */
+.flow-all { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: var(--top-room) 24px var(--low-room) var(--pad-l); font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25);
+  -webkit-mask: linear-gradient(transparent calc(var(--top-room) - 26px), #000 calc(var(--top-room) - 4px), #000 calc(100% - var(--low-room) + 10px), transparent calc(100% - 28px));
+  mask: linear-gradient(transparent calc(var(--top-room) - 26px), #000 calc(var(--top-room) - 4px), #000 calc(100% - var(--low-room) + 10px), transparent calc(100% - 28px)); }
 .flow-all::-webkit-scrollbar { display: none; }
-.flow-panel.more .flow-bg { transition-delay: 0s; outline: 1px solid rgba(255, 255, 255, 0.1); outline-offset: -1px; top: var(--pad-t); left: var(--pad-l); width: 56px; height: 56px; border-radius: 6px; object-position: 50% 50%; }
-.flow-panel.more .flow-deep { opacity: 1; }
+.flow-panel.more .flow-bg { transform: scale(1.06); }
+.flow-panel.more .flow-blur, .flow-panel.more .flow-deep { opacity: 1; }
 .flow-panel.more .flow-kicker, .flow-panel.more .flow-shade { opacity: 0; }
-/* (once it's arrived, the icon is drawn the proper way, over the shrunken picture) */
-.flow-panel.more .flow-icon { opacity: 1; transition: opacity 0.12s 0.5s; }
 .flow-panel.more .flow-copy { top: 0; padding-top: var(--pad-t); }
 .flow-panel.more .flow-words { align-self: stretch; display: flex; flex-direction: column; }
-.flow-panel.more .flow-title { min-height: 56px; display: flex; align-items: center; padding-left: 70px; margin: 0; }
-/* (the picture and icon go over the new colour; the words over them) */
-.flow-panel.more .flow-bg, .flow-panel.more .flow-icon { z-index: 3; }
-.flow-panel.more .flow-copy { z-index: 2; }
 /* Play keeps its corner; the words have the whole card above it */
 .flow-panel.more .btn-play { position: absolute; right: 24px; bottom: 22px; z-index: 2; }
-.flow-panel.more .flow-title { position: relative; z-index: 2; padding-right: 48px; }
-.flow-over { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.flow-fade { position: absolute; z-index: 1; left: 0; right: 0; pointer-events: none; }
-/* (solid down to just under the name, then an eased fade, so words vanish before they reach it) */
-.flow-fade.top { top: 0; height: var(--top-room); background: linear-gradient(color-mix(in srgb, var(--accent) 90%, transparent) calc(100% - 28px), color-mix(in srgb, var(--accent) 85%, transparent) calc(100% - 20px), color-mix(in srgb, var(--accent) 45%, transparent) calc(100% - 10px), transparent); }
-.flow-fade.low { bottom: 0; height: 56px; background: linear-gradient(transparent, color-mix(in srgb, var(--accent) 45%, transparent) 45%, color-mix(in srgb, var(--accent) 75%, transparent)); }
+.flow-panel.more .flow-title { position: relative; z-index: 2; margin: 0; padding-right: 48px; }
+@media (prefers-reduced-motion: reduce) { .flow-bg, .flow-blur, .flow-deep { transition-duration: 0.01s; } }
 .flow-x {
-  position: absolute; z-index: 3; top: calc(var(--pad-t) + 11px); right: 24px; width: 34px; height: 34px; border-radius: 50%;
+  position: absolute; z-index: 3; top: var(--pad-t); right: 24px; width: 34px; height: 34px; border-radius: 50%;
   display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, 0.12); transition: background 0.15s;
 }
 .flow-x:hover { background: rgba(255, 255, 255, 0.2); }
