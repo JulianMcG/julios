@@ -80,7 +80,8 @@ async function askClerkApi(path, secret) {
 }
 const googleOf = (user) => user?.external_accounts?.find((a) => /google/.test(a.provider || '') && a.provider_user_id);
 async function earlierClerk(id) {
-  const live = process.env.CLERK_SECRET_KEY, test = process.env.CLERK_DEV_SECRET_KEY;
+  // (just the key, even if more was pasted in with it)
+  const live = process.env.CLERK_SECRET_KEY, test = process.env.CLERK_DEV_SECRET_KEY?.match(/sk_test_\w+/)?.[0];
   if (!live || !test || live === test) return [];
   const google = googleOf(await askClerkApi(`/users/${encodeURIComponent(id)}`, live));
   if (!google?.email_address) return [];
