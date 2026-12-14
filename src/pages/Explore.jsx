@@ -8,6 +8,7 @@ import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import Hero from '../components/Hero.jsx';
+import { useWelcoming } from '../components/Welcome.jsx';
 
 // Today's five picks: one big card in the middle, its neighbours turned away at
 // the sides, on an endless loop. Click a neighbour or wait and the row glides
@@ -45,6 +46,7 @@ function Featured({ data }) {
   const [moving, setMoving] = useState(false);   // being scrolled or dragged
   const [reading, setReading] = useState(false);  // a card's turned to its words
   const [away, setAway] = useState(false);       // nobody can see it: scrolled off, or a game's over it
+  const hi = useWelcoming();                      // the first-visit hello is over it
   const box = useRef(null);
   useEffect(() => {
     let seen = true;
@@ -166,7 +168,7 @@ function Featured({ data }) {
               onClick={() => { let d = mod(k - here, picks.length); if (d > picks.length / 2) d -= picks.length; glide(Math.round(goal.current) + d); }}>
               {/* fills up over 7 s, then the row moves on; waits while the pointer is on the row, and while
                   it can't be seen (so it isn't turning cards behind a game) */}
-              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving || away || reading ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
+              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving || away || reading || hi ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
             </button>
           );
         })}

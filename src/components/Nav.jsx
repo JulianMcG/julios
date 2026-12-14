@@ -11,6 +11,7 @@ import { Bell } from './Friends.jsx';
 import { useAccount } from '../account.js';
 import { useLight } from '../theme.js';
 import { navigate } from '../router.js';
+import { SIGN_UP } from './Welcome.jsx';
 
 export function navItems(user) {
   return [
@@ -218,6 +219,13 @@ export function ProfileButton({ size = 44, main = false }) {
     asked = true;
     setOpen(true);
   }, [main, claim]);
+  // the welcome's Sign up
+  useEffect(() => {
+    if (!main) return undefined;
+    const go = () => setOpen(true);
+    window.addEventListener(SIGN_UP, go);
+    return () => window.removeEventListener(SIGN_UP, go);
+  }, [main]);
   return (
     <div className="profile">
       {user ? (

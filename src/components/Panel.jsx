@@ -214,7 +214,7 @@ function Sheet({ onClose, start = null }) {
 }
 
 // No account: a wall of games drifting by, and a way in.
-const WALL = [
+export const WALL = [
   ['slope', 'subway-surfers', 'granny', 'cookie-clicker', 'temple-run', 'run-3'],
   ['crossy-road', 'geometry-dash', '2048', 'iron-snout', 'paper-io-2', 'happy-wheels'],
   ['cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz'],

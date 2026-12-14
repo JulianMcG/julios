@@ -660,3 +660,21 @@
 .together-tip b { color: var(--strong); font-weight: 500; }
 .player-side .together-tip { top: 50%; right: auto; left: calc(100% + 10px); translate: 0 -50%; transform-origin: left center; }
 [data-theme='light'] .together-tip { border-color: #e3e3e8; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); }
+
+/* the first-visit hello: the sign-up panel's look, smaller */
+.hi-layer { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, 0.3); }
+.hi-away { position: absolute; inset: 0; }
+.hi-pop { position: relative; width: min(480px, 100%); filter: drop-shadow(0 30px 70px rgba(0, 0, 0, 0.55)); }
+.hi-box { position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--text); outline: none; }
+.hi-sky { position: relative; height: 240px; overflow: hidden; margin-bottom: -56px; -webkit-mask-image: linear-gradient(#000 15%, rgb(0 0 0 / 0.75) 35%, rgb(0 0 0 / 0.38) 55%, rgb(0 0 0 / 0.1) 72%, transparent 84%); mask-image: linear-gradient(#000 15%, rgb(0 0 0 / 0.75) 35%, rgb(0 0 0 / 0.38) 55%, rgb(0 0 0 / 0.1) 72%, transparent 84%); }
+.hi-sky .j-wall { top: -40px; gap: 10px; }
+.hi-sky .j-game { margin-right: 10px; }
+.hi-x { --pad: 16px; z-index: 1; }
+.hi-x button { width: 36px; height: 36px; }
+.hi-words { position: relative; padding: 0 30px 26px; }
+.hi-words h2 { margin: 0 0 10px; font-size: 30px; line-height: 1.15; letter-spacing: -0.03em; color: var(--strong); }
+.hi-words p { margin: 0 0 24px; font-size: 16px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+.hi-ends { display: flex; flex-direction: column; align-items: stretch; }
+.hi-ends .p-btn { height: 52px; font-size: 16px; }
+.hi-ends .j-out { margin-top: 14px; }
+@media (max-height: 600px) { .hi-sky { height: 190px; margin-bottom: -46px; } .hi-words h2 { font-size: 28px; } }

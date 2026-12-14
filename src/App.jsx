@@ -10,6 +10,7 @@ import NotFound from './pages/NotFound.jsx';
 import HeaderLab from './pages/HeaderLab.jsx';
 import Player from './player/Player.jsx';
 import Toasts from './components/Toast.jsx';
+import Welcome from './components/Welcome.jsx';
 import { inCategory, useGames } from './data.js';
 import { navigate, useRoute } from './router.js';
 import { useStore } from './store.js';
@@ -115,6 +116,7 @@ export default function App() {
           />
         )}
         <Toasts />
+        {tab !== 'dev' && <Welcome playing={route.page === 'play'} />}
         {player && !game && <NotFound over says="That game isn’t available." />}
       </PlayerContext.Provider>
     </MotionConfig>
