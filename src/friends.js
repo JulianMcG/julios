@@ -6,6 +6,11 @@ import { getState, subscribe } from './store.js';
 import { loadGames } from './data.js';
 import { toast } from './components/Toast.jsx';
 
+// A friend's toast, clicked: the bell on screen opens where you can act on it. `page`:
+// their page in your panel; otherwise the notifications list (Accept, Play).
+export const OPEN_FRIEND = 'julios:open-friend';
+export const openFriend = (name, page) => () => window.dispatchEvent(new CustomEvent(OPEN_FRIEND, { detail: { name, page } }));
+
 const NONE = { ready: false, friends: [], incoming: [], outgoing: [], notices: [], blocked: [] };
 let state = NONE;
 const listeners = new Set();
@@ -100,17 +105,17 @@ async function news({ friends, incoming, outgoing, notices, blocked }) {
   const asked = incoming.find((p) => !was.incoming.some((x) => x.name === p.name));
   const on = friends.find((p) => p.online && was.friends.some((x) => x.name === p.name && !x.online));
   const joined = playing && friends.find((p) => p.online && p.game === playing && !was.friends.some((x) => x.name === p.name && x.game === playing));
-  const say = (p, note, game) => toast(null, p.name, { note, game, face: p, long: true });
+  const say = (p, note, game, look, page = true) => toast(null, p.name, { note, game, face: p, long: true, look, onClick: openFriend(p.name, page) });
   if (fresh?.kind === 'invite') {
     const game = (await loadGames()).bySlug[fresh.game];
-    if (game) say(fresh, `Invited you to ${game.name}`, game);
-  } else if (asked) say(asked, 'Wants to be friends');
+    if (game) say(fresh, `Invited you to ${game.name}`, game, '', false);
+  } else if (asked) say(asked, 'Wants to be friends', null, '', false);
   else if (joined) {
     const game = (await loadGames()).bySlug[joined.game];
     if (game) say(joined, `Is playing ${game.name} with you`, game);
   }
   else if (fresh) say(fresh, 'Is now your friend');
-  else if (on) say(on, 'Is online');
+  else if (on) say(on, 'Is online', null, 'online');
 }
 
 // signed in, out, or as someone else

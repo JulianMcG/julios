@@ -652,6 +652,24 @@ img.icon-img { position: relative; }
 .lab { min-height: 260vh; }
 .lab-inner { --lead: 0px; padding: 0; min-height: 260vh; }
 
+/* /toasts (pages/ToastLab.jsx), temporary */
+.tl { max-width: 860px; margin: 0 auto; padding: 96px 28px 80px; }
+.tl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
+.tl-head h1 { font-size: 36px; }
+.tl-head p { margin: 6px 0 0; font-size: 15px; }
+.tl-actions { display: flex; gap: 8px; flex: none; }
+.tl-btn { height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); }
+.tl-btn:hover { background: var(--surface-2); }
+.tl-btn.main { background: var(--text); color: var(--bg); box-shadow: none; }
+.tl-group { margin-bottom: 32px; }
+.tl-group h2 { margin: 0 0 8px 4px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.tl-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 96px; padding: 14px 18px; border-radius: 18px; text-align: left; transition: background 0.15s; }
+.tl-row:hover { background: rgb(var(--ink) / 0.05); }
+.tl-label { display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
+.tl-label small { font-size: 12.5px; color: var(--muted); }
+.tl-still.toasts { position: static; display: block; pointer-events: none; }
+.tl-still .toast-slot { pointer-events: none; }
+
 /* ---------- Light mode ---------- */
 [data-theme='light'] {
   --ink: 20 21 26; --page: 245 245 247; --edge: #e3e3e8; --strong: #000;

@@ -58,8 +58,8 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.slug)}`);
-      toast(Link01Icon, 'Link copied', { game });
-    } catch { toast(Link01Icon, 'Couldn’t copy the link', { game }); }
+      toast(Link01Icon, 'Link copied', { game, look: 'good' });
+    } catch { toast(Link01Icon, 'Couldn’t copy the link', { game, look: 'bad' }); }
   };
   return (
     <motion.div

@@ -6,7 +6,7 @@ import { ArrowLeft02Icon, BellIcon, Cancel01Icon, MoreHorizontalIcon, PlayIcon, 
 import { AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import { PlayerContext, Thumb } from './GameCard.jsx';
 import Panel, { Banner, Button, Words, duration } from './Panel.jsx';
-import { accept, addFriend, block, clearNotice, clearNotices, getProfile, invite, knownProfile, lookUp, markSeen, nowPlaying, removeFriend, unblock, unseen, useFriends, watch } from '../friends.js';
+import { OPEN_FRIEND, accept, addFriend, block, clearNotice, clearNotices, getProfile, invite, knownProfile, lookUp, markSeen, nowPlaying, removeFriend, unblock, unseen, useFriends, watch } from '../friends.js';
 import { useAccount } from '../account.js';
 import { useGames } from '../data.js';
 import { navigate } from '../router.js';
@@ -621,13 +621,26 @@ function InGame({ at, game, people, onClose, onWho }) {
 }
 
 export function Bell() {
-  const { incoming, notices, ready } = useFriends();
+  const { incoming, notices, friends, ready } = useFriends();
   const [at, setAt] = useState(null);      // where the list opens
   const [who, setWho] = useState(null);    // whose page it led to
   const btn = useRef(null);
+  const opener = useRef(null);
+  // a friend's toast clicked. (There can be a bell in the nav and one in the game's bar:
+  // only the one you can see answers.)
+  useEffect(() => {
+    const go = (e) => {
+      const b = btn.current, r = b?.getBoundingClientRect();
+      if (!r?.width || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) return;
+      if (e.detail.page && [...incoming, ...friends].some((p) => p.name === e.detail.name)) { setAt(null); setWho(e.detail.name); }
+      else { setWho(null); opener.current(); }
+    };
+    window.addEventListener(OPEN_FRIEND, go);
+    return () => window.removeEventListener(OPEN_FRIEND, go);
+  });
   if (!ready) return null;
   const count = unseen({ incoming, notices });
-  const open = () => {
+  const open = opener.current = () => {
     const r = btn.current.getBoundingClientRect(), side = r.left < window.innerWidth / 2;
     // under the bell, or beside it in the sidebar
     setAt(side

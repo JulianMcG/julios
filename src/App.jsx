@@ -9,6 +9,7 @@ import Dev from './pages/Dev.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Legal from './pages/Legal.jsx';
 import HeaderLab from './pages/HeaderLab.jsx';
+import ToastLab from './pages/ToastLab.jsx';
 import Player from './player/Player.jsx';
 import Toasts from './components/Toast.jsx';
 import Welcome from './components/Welcome.jsx';
@@ -87,6 +88,7 @@ export default function App() {
 
   if (!data) return <div className="boot" />;
   if (route.page === 'header') return <HeaderLab data={data} />;
+  if (route.page === 'toasts') return <><ToastLab data={data} /><Toasts /></>;
 
   return (
     <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
