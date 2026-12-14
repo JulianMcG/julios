@@ -1,6 +1,7 @@
 import { IconImg } from '../components/GameCard.jsx';
 import Ambient from './Ambient.jsx';
 import { focusFrame, typing } from './focus.js';
+import { watchActivity } from './idle.js';
 import { useLight } from '../theme.js';
 import { MS as NAV_MS, navMoved } from '../navMove.js';
 import CONTROLS from '../controls.js';
@@ -371,10 +372,25 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   useEffect(() => () => { document.documentElement.style.overflow = ''; }, []);
 
   // ---- play time ------------------------------------------------------------
+  // Counts only while the tab shows and the player is doing something: a minute
+  // with no sign of them and it stops, until they move again (see idle.js).
+  const activity = useRef(null);
   useEffect(() => {
-    if (paused) return;
-    const t = setInterval(() => { if (!document.hidden) actions.addTime(game.slug, 15); }, 15000);
-    return () => clearInterval(t);
+    const a = watchActivity(() => iframe.current);
+    activity.current = a;
+    return a.stop;
+  }, []);
+  useEffect(() => {
+    if (paused) return undefined;
+    let secs = 0, last = Date.now();
+    const save = () => { const n = Math.floor(secs); if (n > 0) { actions.addTime(game.slug, n); secs -= n; } };
+    const t = setInterval(() => {
+      const now = Date.now(), gap = Math.min(now - last, 10000) / 1000;
+      last = now;
+      if (!document.hidden && activity.current?.active()) secs += gap;
+      if (secs >= 15) save();
+    }, 5000);
+    return () => { clearInterval(t); save(); };
   }, [paused, game.slug]);
 
   // ---- controls ---------------------------------------------------------------
