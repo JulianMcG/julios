@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+<script>
+// TEST ONLY (preview branch, never merged): fake a signed-in account and a friend in this game
+if (/[?&]mockfriend=/.test(location.search)) {
+  var friendOn = /[?&]mockfriend=1/.test(location.search);
+  localStorage.setItem('julios:v1', JSON.stringify({ navPosition: 'left', ambient: false }));
+  var realFetch = window.fetch.bind(window);
+  window.fetch = function (u, o) {
+    var p = typeof u === 'string' ? u : u.url;
+    var j = function (x) { return Promise.resolve(new Response(JSON.stringify(x), { status: 200, headers: { 'content-type': 'application/json' } })); };
+    if (p.indexOf('/api/me') === 0) return j({ id: 'u1', username: 'julian', data: { navPosition: 'left', ambient: false }, version: 1, hasPassword: true, google: false });
+    if (p.indexOf('/api/friends') === 0) return j({ ok: true, friends: friendOn ? [{ name: 'sam', online: true, game: location.pathname.split('/').pop(), avatar: null }] : [], incoming: [], outgoing: [], notices: [], blocked: [] });
+    return realFetch(u, o);
+  };
+}
+</script>
+
     <link rel="icon" type="image/png" href="/favicon.png?v=5" />
     <link rel="apple-touch-icon" href="/favicon.png?v=5" />
     <meta charset="UTF-8" />
