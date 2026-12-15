@@ -6,6 +6,7 @@ const media = window.matchMedia('(prefers-color-scheme: light)');
 const listen = (l) => { media.addEventListener('change', l); return () => media.removeEventListener('change', l); };
 
 export function useLight() {
+  if (location.search.includes('forcelight')) return true; // TEST ONLY
   const theme = useStore((s) => s.theme);
   const device = useSyncExternalStore(listen, () => media.matches);
   return theme === 'light' || (theme === 'auto' && device);
