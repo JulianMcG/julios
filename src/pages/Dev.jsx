@@ -69,7 +69,22 @@ async function readIcon(file) {
     return { hex: `#${sum.map((n) => Math.round(n / (solid || 1)).toString(16).padStart(2, '0')).join('')}`, solid };
   };
   const top = half(0), low = half(12);
-  return { icon, color: [top.hex, low.hex], clear: top.solid + low.solid < 24 * 24 * 0.96 };
+  return { icon, color: [top.hex, low.hex], clear: seeThrough(im) };
+}
+
+// Whether an icon has see-through parts, so it sits on a blurred copy of itself
+// (like 2048's): more than 0.1% of it at all see-through, looked at full size,
+// so rounded corners and cut-out shapes count but a stray soft pixel doesn't.
+// (scripts/see_through.py does the same for icons added some other way.)
+function seeThrough(im) {
+  const n = 350;
+  const c = Object.assign(document.createElement('canvas'), { width: n, height: n });
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data;
+  let open = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) open++;
+  return open > n * n * 0.001;
 }
 
 export default function Dev({ who }) {

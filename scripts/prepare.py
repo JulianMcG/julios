@@ -3,6 +3,7 @@
 
 Adds per game:
   color     – two colours sampled from the icon (for the ambient glow)
+  clear     – the icon has see-through parts (it sits on a blurred copy of itself)
   controls  – keys/mouse found in the description, plus the sentence that mentions them
   tags      – categories + keywords for search
 Also injects /bridge.js into each game page so the player can pause and mute it.
@@ -10,6 +11,7 @@ Hidden games (marked broken) are left out.
 """
 import json, os, re, shutil, sys
 from PIL import Image
+from see_through import see_through
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
@@ -87,6 +89,8 @@ def main():
             e["icon"] = "/" + g["icon"]
             try:
                 e["color"] = icon_colors(os.path.join(SRC, g["icon"]))
+                if see_through(os.path.join(SRC, g["icon"])):
+                    e["clear"] = True
             except Exception:
                 pass
         c = controls_for(g.get("description"))
