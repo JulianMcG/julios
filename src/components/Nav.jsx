@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Search01Icon, Home01Icon, CompassIcon } from '@hugeicons/core-free-icons';
+import { Search01Icon, Home01Icon, CompassIcon, DicesIcon } from '@hugeicons/core-free-icons';
 import GradualBlur from './GradualBlur.jsx';
 // Favorites bubble (src/components/Favorites.jsx) is switched off for now.
 import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
@@ -17,6 +17,7 @@ export function navItems(user) {
   return [
     ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home01Icon }] : []),
     { id: 'explore', label: 'Explore', path: '/explore', sideIcon: CompassIcon },
+    { id: 'tabletop', label: 'Tabletop', path: '/tabletop', sideIcon: DicesIcon },
     { id: 'search', label: 'Search', path: '/search', icon: Search01Icon },
   ];
 }

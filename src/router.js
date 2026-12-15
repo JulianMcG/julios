@@ -6,7 +6,8 @@
 //   /play/<slug>      Game player (opened over the current page)
 //   /dev              The developer panel, for developers
 //   /terms, /privacy  Terms of Service, Privacy Policy
-//   /terms, /privacy  Terms of Service, Privacy Policy
+//   /tabletop         Tabletop: turn-based games with friends (prototype)
+//   /tabletop/<id>    One Tabletop match
 //   anything else     A 404
 //   /header           The header effect on its own, for working on it
 //   /toasts           Every toast, for working on them (temporary)
@@ -24,6 +25,7 @@ export function parse(loc = window.location) {
   if (!parts.length || loc.pathname === '/index.html') return { page: 'home' };
   if (parts[0] === 'play' && parts[1]) return { page: 'play', slug: parts[1] };
   if (parts[0] === 'explore') return { page: 'explore', category: parts[1] || null };
+  if (parts[0] === 'tabletop' && !parts[2]) return { page: 'tabletop', match: parts[1] || null };
   if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
   if (parts[0] === 'toasts') return { page: 'toasts' };

@@ -10,6 +10,7 @@ import NotFound from './pages/NotFound.jsx';
 import Legal from './pages/Legal.jsx';
 import HeaderLab from './pages/HeaderLab.jsx';
 import ToastLab from './pages/ToastLab.jsx';
+import Tabletop from './pages/Tabletop.jsx';
 import Player from './player/Player.jsx';
 import Toasts from './components/Toast.jsx';
 import Welcome from './components/Welcome.jsx';
@@ -37,9 +38,9 @@ export default function App() {
   // nothing at this address: not a page, or not yours to see
   const missing = page.page === 'missing' || (page.page === 'dev' && !DEVS.includes(user?.username?.toLowerCase()))
     || (page.page === 'explore' && page.category && page.category !== 'all' && data && !inCategory(data, page.category).length);
-  const tab = missing ? 'missing' : page.page === 'dev' ? 'dev' : page.page === 'legal' ? 'legal' : page.page === 'search' ? 'search' : page.page === 'explore' || !user ? 'explore' : 'foryou';
+  const tab = missing ? 'missing' : page.page === 'dev' ? 'dev' : page.page === 'legal' ? 'legal' : page.page === 'search' ? 'search' : page.page === 'tabletop' ? 'tabletop' : page.page === 'explore' || !user ? 'explore' : 'foryou';
 
-  const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '');
+  const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '') + (page.page === 'tabletop' && page.match ? `/${page.match}` : '');
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [pageKey]);
 
   // Opening by URL (deep link / forward button) and closing by back button.
@@ -62,7 +63,7 @@ export default function App() {
     if (window.history.state?.fromApp) window.history.back();
     else {
       const b = base.current;
-      navigate(b.page === 'explore' ? `/explore${b.category ? `/${b.category}` : ''}` : b.page === 'search' ? '/search' : b.page === 'dev' ? '/dev' : b.page === 'legal' ? `/${b.doc}` : '/');
+      navigate(b.page === 'explore' ? `/explore${b.category ? `/${b.category}` : ''}` : b.page === 'search' ? '/search' : b.page === 'dev' ? '/dev' : b.page === 'tabletop' ? `/tabletop${b.match ? `/${b.match}` : ''}` : b.page === 'legal' ? `/${b.doc}` : '/');
     }
   }, []);
 
@@ -104,6 +105,7 @@ export default function App() {
               {tab === 'legal' && <Legal doc={page.doc} />}
               {tab === 'dev' && <Dev who={user.username.toLowerCase()} />}
               {tab === 'search' && <Search data={data} q={page.q || ''} />}
+              {tab === 'tabletop' && <Tabletop match={page.match} />}
             </div>
           </main>
         </div>
