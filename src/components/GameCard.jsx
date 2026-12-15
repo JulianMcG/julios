@@ -29,7 +29,7 @@ export function IconImg({ game, lazy }) {
 }
 
 // Every game icon's corners come from here, and it has the same 10% stroke (see
-// CLAUDE.md; its colour is --icon-stroke: white on dark, dark on light): 12px on a 150px icon, and a touch rounder for its size as it shrinks.
+// CLAUDE.md; its colour is --icon-stroke: 10% white on dark, 5% black on light): 12px on a 150px icon, and a touch rounder for its size as it shrinks.
 export const iconRadius = (size) => 12 * (size / 150) ** 0.7;
 
 export function Thumb({ game, size }) {
