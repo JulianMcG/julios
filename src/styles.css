@@ -12,6 +12,7 @@
   --text-4: #6b6c75;        /* placeholders */
   --gutter: 37px;
   --card: 150px;
+  --icon-stroke: rgb(255 255 255 / 0.1);  /* the hairline on every game icon's edge */
   font-family: 'pacaembu', system-ui, sans-serif;
   font-weight: 400;
   color: var(--text);
@@ -323,7 +324,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s));
   transition: transform 0.55s cubic-bezier(.2,.8,.2,1), filter 0.4s ease;
 }
-.thumb { width: 100%; aspect-ratio: 1; background: var(--surface); overflow: hidden; transition: filter 0.25s; }
+.thumb { width: 100%; aspect-ratio: 1; background: var(--surface); overflow: hidden; transition: filter 0.25s; color: var(--icon-stroke); }
 .thumb img { width: 100%; height: 100%; object-fit: contain; }
 .thumb-ph { display: grid; place-items: center; height: 100%; font-size: 28px; color: var(--muted); }
 .card-name {
@@ -677,6 +678,7 @@ img.icon-img { position: relative; }
   --ink: 20 21 26; --page: 245 245 247; --edge: #e3e3e8; --strong: #000;
   --bg: #f5f5f7; --surface: #ffffff; --surface-2: #e6e6eb; --line: #e3e3e8; --outline: rgba(20, 21, 26, 0.16);
   --text: #17181c; --text-2: #44454d; --muted: #6b6c75; --text-4: #8d8e96;
+  --icon-stroke: rgb(20 21 26 / 0.1);
   color-scheme: light;
 }
 /* games, and the cards with pictures behind the words, stay dark */
@@ -684,6 +686,7 @@ img.icon-img { position: relative; }
   --ink: 255 255 255; --page: 16 17 21; --edge: #202228; --strong: #fff;
   --bg: #101115; --surface: #1a1a20; --surface-2: #313137; --line: #26272d; --outline: rgba(255, 255, 255, 0.14);
   --text: #f0f0f1; --text-2: #c4c5cc; --muted: #8d8e96; --text-4: #6b6c75;
+  --icon-stroke: rgb(255 255 255 / 0.1);
   color: var(--text); color-scheme: dark;
 }
 [data-theme='light'] .flow-dim { background: rgba(245, 245, 247, 0.55); }

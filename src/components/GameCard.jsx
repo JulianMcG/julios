@@ -29,7 +29,7 @@ export function IconImg({ game, lazy }) {
 }
 
 // Every game icon's corners come from here, and it has the same 10% stroke (see
-// CLAUDE.md): 12px on a 150px icon, and a touch rounder for its size as it shrinks.
+// CLAUDE.md; its colour is --icon-stroke: white on dark, dark on light): 12px on a 150px icon, and a touch rounder for its size as it shrinks.
 export const iconRadius = (size) => 12 * (size / 150) ** 0.7;
 
 export function Thumb({ game, size }) {
@@ -37,7 +37,7 @@ export function Thumb({ game, size }) {
   return (
     // the wrapper holds the icon and its 10% stroke together, so they lift as one
     <span className="thumb-wrap" style={size ? { width: size, height: size } : null}>
-      <Squircle radius={radius} className="thumb" border="#ffffff" borderOpacity={0.1} style={size ? { width: size, height: size } : null} data-thumb={game.slug}>
+      <Squircle radius={radius} className="thumb" border="currentColor" style={size ? { width: size, height: size } : null} data-thumb={game.slug}>
         {game.icon ? <IconImg game={game} lazy /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
         <span className="thumb-glare" aria-hidden="true" />
       </Squircle>
