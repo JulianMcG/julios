@@ -1,6 +1,9 @@
 // The rules for usernames.
 export const NAME_RULE = '3 to 20 characters: letters, numbers, dots, dashes or underscores.';
 export const MAX_NAME = 20;
+// how often a username can change: this many times in any this many days
+export const RENAMES = 2;
+export const RENAME_DAYS = 30;
 
 export const MIN_PASSWORD = 8;
 // what's wrong with a password, or ''

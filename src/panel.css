@@ -269,6 +269,10 @@
 .p-pass .p-field { background: rgb(var(--ink) / 0.06); }
 .p-pass .j-form { padding: 2px 0 14px; }
 .p-pass + .p-row { border-top: 1px solid rgb(var(--ink) / 0.07); }
+/* the username change: a field and Save in a row, under its own line */
+.p-pass > form { padding: 2px 0 14px; }
+.p-pass > form .p-btn.strong { height: 46px; }
+.p-pass + .p-pass { border-top: 1px solid rgb(var(--ink) / 0.07); }
 
 /* ---------- Friends (components/Friends.jsx) ---------- */
 .f-answer .p-btn, .n-row .p-btn { height: 36px; padding: 0 15px; }

@@ -16,8 +16,8 @@ import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
 import { useFriends } from '../friends.js';
 import { navigate } from '../router.js';
-import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, nameProblem, passwordProblem } from '../names.js';
-import { changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
+import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
+import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 
 const TABS = [
   { id: 'you', name: 'You', icon: UserIcon },
@@ -315,6 +315,35 @@ function SignForm({ have, name = '', ready, button }) {
       </p>
       <Button type="submit" radius={18} className="strong" disabled={busy || !ready}>{busy ? 'One moment…' : button}</Button>
     </form>
+  );
+}
+
+// in the Account tab: a new username, RENAMES times in any RENAME_DAYS days (the cloud
+// keeps count; this only shows it)
+const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function Username({ name }) {
+  const { renames } = useAccount();
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const checked = VERIFIED.includes(name.toLowerCase()) || DEVS.includes(name.toLowerCase());
+  const left = renames ? renames.left : RENAMES;
+  const note = checked ? 'Names with a blue check stay as they are'
+    : (done ? 'Saved. ' : '') + (!left && renames?.again ? `You can change it again on ${day(renames.again)}`
+      : `${left} ${left === 1 ? 'change' : 'changes'} left. You get ${RENAMES} every ${RENAME_DAYS} days.`);
+  return (
+    <div className="p-pass">
+      <div className="p-row">
+        <Words name="Username" note={note} />
+        {!checked && <Button disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
+      </div>
+      {open && (
+        <NameForm now={name} button="Save" placeholder="New username" focus onName={async (next) => {
+          const no = await changeName(next);
+          if (!no) { setOpen(false); setDone(true); }
+          return no;
+        }} />
+      )}
+    </div>
   );
 }
 
@@ -675,6 +704,7 @@ function Privacy({ st, onClose }) {
     <>
       {st.user && (
         <Group>
+          {!off && <Username name={st.user.username} />}
           {!off && <Password name={st.user.username} />}
           <Sure name={st.user.username} note={stuck ? 'Couldn’t sign out. Check your internet.' : 'Signed in'} button="Sign out" onSure={async () => {
             if (off) actions.signOut();

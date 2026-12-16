@@ -63,6 +63,7 @@ const DOCS = {
         <p>Signing in keeps a copy of all that in the cloud, so it follows you to other devices. We also keep:</p>
         <Rows items={[
           ['Your username and password', 'The password scrambled, so no one can read it back'],
+          ['When you changed your username', 'Only the last 30 days, so it can change twice a month'],
           ['Your picture and banner'],
           ['Your friends', 'Requests, who you’ve blocked, and your notifications'],
           ['Whether you’re online, and what you’re playing', 'So friends can see it, if you let them'],

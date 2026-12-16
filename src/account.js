@@ -8,7 +8,8 @@ let userId = null;
 // ready: we know who's signed in: id. off: there's no cloud here (`npm run dev` without
 // a database). claim: an account from when Julio's used Clerk, still to get a password
 // canGoogle: it's set up. google, hasPassword: the ways into this account. oops: what went wrong with Google
-let status = { ready: false, id: null, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '' };
+// renames: { left, again }: username changes left, and when the next one frees up
+let status = { ready: false, id: null, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '', renames: null };
 const listeners = new Set();
 const setStatus = (s) => { status = { ...status, ...s }; listeners.forEach((l) => l()); };
 export const useAccount = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => status);
@@ -104,6 +105,16 @@ export async function changePassword(current, next) {
     return r.ok ? '' : r.error;
   } catch { return 'Couldn’t reach Julio’s. Try again.'; }
 }
+// a new username, for an account that already has one (a few times a month)
+export async function changeName(username) {
+  try {
+    const r = await ask('account', 'POST', { do: 'rename', username });
+    if (r.renames) setStatus({ renames: r.renames });
+    if (!r.ok) return r.error || 'Something went wrong. Try again.';
+    if (r.id === userId) setState({ user: { username: r.username } });
+    return '';
+  } catch { return 'Couldn’t reach Julio’s. Try again.'; }
+}
 // for good. `proof`: your password, or your username if you don't have one
 export async function deleteAccount(proof) {
   try {
@@ -150,7 +161,7 @@ function arrive(id, r) {
     sync: { userId: id, version: r.version, base: marked(r.data), own: true },
   });
   lastPull = Date.now();
-  if ('hasPassword' in r) setStatus({ hasPassword: r.hasPassword, google: r.google });
+  if ('hasPassword' in r) setStatus({ hasPassword: r.hasPassword, google: r.google, ...(r.renames ? { renames: r.renames } : null) });
 }
 
 async function run({ pull, leaving }) {

@@ -3,7 +3,7 @@
 import { neon } from '@neondatabase/serverless';
 import { createHash, createPublicKey, randomBytes, randomUUID, scrypt, timingSafeEqual, verify } from 'node:crypto';
 import { promisify } from 'node:util';
-import { DEVS, nameProblem, passwordProblem } from '../src/names.js';
+import { DEVS, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../src/names.js';
 import { SAVED } from '../src/merge.js';
 import { Oops, publishGames, toGitHub } from './_publish.js';
 
@@ -193,6 +193,19 @@ async function makeTable(q) {
   )`;
 }
 
+// When someone last changed their username: kept with their things, under a key the
+// site itself can't write (it isn't in SAVED), so only the cloud ever changes it.
+// The limit is RENAMES in any RENAME_DAYS days, counted back from now.
+const RENAMED = 'nameChanges';
+const DAY = 864e5;
+function renamesOf(list) {
+  const recent = (Array.isArray(list) ? list : []).map((t) => Date.parse(t)).filter((t) => t > Date.now() - RENAME_DAYS * DAY).sort();
+  return { left: Math.max(0, RENAMES - recent.length), again: recent.length >= RENAMES ? new Date(recent[recent.length - RENAMES] + RENAME_DAYS * DAY).toISOString() : null };
+}
+// a name with a blue check, or one the developer panel goes by, never changes hands:
+// nobody takes one, and whoever has one keeps it
+const keptName = (key) => VERIFIED.includes(key) || DEVS.includes(key);
+
 // `who` and `getSql` can be swapped out, for tests
 export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, clerk = askClerk, unclerk = leaveClerk, before = earlierClerk, publish = toGitHub } = {}) {
   // `open`: for people who aren't signed in too
@@ -225,7 +238,9 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
 
   const read = async (q, id) => {
     const [row] = await q`select username, data, version, last_push as "lastPush", password is not null as "hasPassword", google is not null as google from players where user_id = ${id}`;
-    return { id: null, ...(row ? { id, ...row } : null), canGoogle: googleOn() || clerkOn() };
+    if (!row) return { id: null, canGoogle: googleOn() || clerkOn() };
+    const { [RENAMED]: was, ...data } = row.data || {};
+    return { id, ...row, data, renames: renamesOf(was), canGoogle: googleOn() || clerkOn() };
   };
 
   const session = async (q, id) => {
@@ -341,6 +356,42 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       } catch (e) {
         if (e.code === '23505') return reply({ error: 'That name is taken.' }, 409);
         throw e;
+      }
+      return reply(await read(q, me));
+    },
+
+    // a new username for an account that has one, at most RENAMES times in RENAME_DAYS
+    // days. The count and the change are one step, so two at once can't both get in.
+    async rename(q, req, me, { username }) {
+      if (!me) return reply({ error: 'Sign in first.' }, 401);
+      const wrong = typeof username === 'string' ? nameProblem(username) : 'Type a name first.';
+      if (wrong) return reply({ error: wrong }, 400);
+      if (await tries(q, `rename ${me}`) > 20) return reply(SLOW_DOWN, 429);
+      const name = username.trim(), key = name.toLowerCase();
+      const [row] = await q`select username, username_key as key, data->${RENAMED}::text as was from players where user_id = ${me}`;
+      if (!row?.username) return reply({ error: 'Pick a username first.' }, 400);
+      if (name === row.username) return reply({ error: 'That’s already your username.' }, 400);
+      if (keptName(row.key)) return reply({ error: 'This username has a blue check, so it can’t be changed.' }, 403);
+      if (keptName(key)) return reply({ error: 'That name is reserved. Try another.' }, 400);
+      const left = renamesOf(row.was);
+      if (!left.left) return reply({ error: 'You’ve used both username changes for now.', renames: left }, 429);
+      let done;
+      try {
+        [done] = await q`update players set username = ${name}, username_key = ${key}, updated_at = now(),
+            data = jsonb_set(data, array[${RENAMED}::text], coalesce((
+              select jsonb_agg(t) from jsonb_array_elements(case when jsonb_typeof(data->${RENAMED}::text) = 'array' then data->${RENAMED}::text else '[]'::jsonb end) t
+              where (t #>> '{}')::timestamptz > now() - make_interval(days => ${RENAME_DAYS}::int)), '[]'::jsonb) || jsonb_build_array(now()))
+          where user_id = ${me} and username is not null and (
+            select count(*) from jsonb_array_elements(case when jsonb_typeof(data->${RENAMED}::text) = 'array' then data->${RENAMED}::text else '[]'::jsonb end) t
+            where (t #>> '{}')::timestamptz > now() - make_interval(days => ${RENAME_DAYS}::int)) < ${RENAMES}::int
+          returning user_id`;
+      } catch (e) {
+        if (e.code === '23505') return reply({ error: 'That name is taken.' }, 409);
+        throw e;
+      }
+      if (!done) {
+        const [now] = await q`select data->${RENAMED}::text as was from players where user_id = ${me}`;
+        return reply({ error: 'You’ve used both username changes for now.', renames: renamesOf(now?.was) }, 429);
       }
       return reply(await read(q, me));
     },
