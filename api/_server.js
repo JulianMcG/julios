@@ -455,6 +455,38 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       count(distinct user_id) desc, sum(secs) desc, slug
     limit 40`;
 
+  // For Explore's rows: how each game did over the week before the current two-day
+  // stretch began. The stretch (and so the week) only moves every two UTC days, so
+  // everyone sees the same rows until then. Counted like Trending (accounts and
+  // guests, 20 games a day, 4 hours each). Only games played by two people or more
+  // come out, and only totals: [players, players in the last 2 days, before that, secs].
+  const PERIOD_DAYS = 2;
+  const week = (now = Date.now()) => {
+    const period = Math.floor(now / DAY / PERIOD_DAYS), start = period * PERIOD_DAYS;
+    const at = (n) => new Date((start + n) * DAY).toISOString().slice(0, 10);
+    return { period, from: at(-7), recent: at(-2), to: at(-1) };
+  };
+  const explored = async (q, { from, recent, to }) => q`
+    with plays as (
+      select p.user_id, d.key as day, g.key as slug,
+        case when jsonb_typeof(g.value) = 'number' then least((g.value)::numeric, 14400) else 0 end as secs
+      from players p
+      cross join lateral jsonb_each(case when jsonb_typeof(p.data->'days') = 'object' then p.data->'days' else '{}' end) d
+      cross join lateral jsonb_each(case when jsonb_typeof(d.value) = 'object' then d.value else '{}' end) g
+      where p.updated_at > now() - interval '10 days' and d.key between ${from} and ${to}
+      union all
+      select 'guest ' || guest, day, slug, least(secs, 14400)::numeric
+      from guest_plays where day between ${from} and ${to}
+    ), counted as (
+      select * from (select *, row_number() over (partition by user_id, day order by secs desc) as nth from plays where secs >= 30) x
+      where nth <= 20
+    )
+    select slug, count(distinct user_id)::int as players,
+      count(distinct user_id) filter (where day >= ${recent})::int as recent,
+      count(distinct user_id) filter (where day < ${recent})::int as earlier,
+      round(sum(secs))::int as secs
+    from counted group by slug having count(distinct user_id) >= 2`;
+
   // ---- friends. Other people only ever go by their username here: an id is as good
   // as a key to an account from when Julio's used Clerk, so it's never sent out. ----
   const circle = async (q, me) => {
@@ -617,6 +649,24 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         }
         // everyone shares one answer, worked out again at most once a minute
         return Response.json({ games: rows.map((r) => r.slug) }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=60' } });
+      } catch (e) {
+        console.error(e);
+        return reply({ error: 'Something went wrong.' }, 500);
+      }
+    },
+
+    explore: async () => {
+      const span = week();
+      try {
+        let rows = [];
+        const q = getSql();
+        try { rows = await explored(q, span); } catch (e) {
+          if (e.code !== '42P01') throw e;
+          try { await makeTable(q); rows = await explored(q, span); } catch (x) { console.warn(x); }
+        }
+        const games = Object.fromEntries(rows.filter((r) => slug(r.slug)).map((r) => [r.slug, [r.players, r.recent, r.earlier, r.secs]]));
+        // (it only changes every two days, so it can be kept a while)
+        return Response.json({ period: span.period, games }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=900, stale-while-revalidate=3600' } });
       } catch (e) {
         console.error(e);
         return reply({ error: 'Something went wrong.' }, 500);

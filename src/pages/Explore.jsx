@@ -7,6 +7,7 @@ import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
+import { planExplore, useExploreStats } from '../explore.js';
 import Hero from '../components/Hero.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
 
@@ -288,7 +289,15 @@ function Desc({ text, live, onMore }) {
 }
 
 export default function Explore({ data, category }) {
-  const trending = useTrending(data, useRoute().page === 'play');
+  const still = useRoute().page === 'play';
+  const trending = useTrending(data, still);
+  const [stats, ready] = useExploreStats();
+  // (laid out once the week's numbers are in, so the rows don't jump about; and kept
+  // as they are while a game is open over the page, for its card to shrink back into)
+  const planned = useRef(null);
+  if (ready && (!planned.current || (!still && planned.current.stats !== stats)))
+    planned.current = { stats, rows: planExplore(data, stats) };
+  const rows = planned.current?.rows || [];
   if (category) {
     const games = category === 'all' ? data.games : inCategory(data, category);
     return (
@@ -303,12 +312,6 @@ export default function Explore({ data, category }) {
     );
   }
 
-  const cats = data.categories
-    .filter((c) => c !== 'trending')
-    .map((c) => [c, inCategory(data, c)])
-    .filter(([, g]) => g.length >= 4)
-    .sort((a, b) => b[1].length - a[1].length);
-
   return (
     <div className="page-inner has-hero">
       <Hero data={data} />
@@ -317,10 +320,8 @@ export default function Explore({ data, category }) {
       </header>
       <Featured data={data} />
       <Row title="Trending" games={trending} />
-      {cats.map(([c, games]) => (
-        <Row key={c} title={label(c)} games={games.slice(0, 24)} seeAll={`/explore/${c}`} />
-      ))}
-      <Row title="All Games" games={data.games.slice(0, 24)} seeAll="/explore/all" />
+      {rows.map((r) => <Row key={r.key} title={r.title} games={r.games} seeAll={r.seeAll} />)}
+      {ready && <Row title="All Games" games={data.games.slice(0, 24)} seeAll="/explore/all" />}
     </div>
   );
 }
