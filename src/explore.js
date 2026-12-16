@@ -84,7 +84,7 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
   const ctx = { data, played, stat, players, secs, perPlayer, rand: seeded(`explore ${period} quiet`) };
 
   // Up and coming: more players lately than before, and not already among the most played
-  const top = new Set(played.slice(0, 10).map((g) => g.slug));
+  const top = new Set(played.slice(0, 6).map((g) => g.slug));
   const climb = (g) => { const [, lately, before] = stat(g); return (lately / 2 + 0.5) / (before / 5 + 0.5); };
   const rising = played.filter((g) => !top.has(g.slug) && stat(g)[1] >= 2 && climb(g) >= 1.25)
     .sort((a, b) => climb(b) - climb(a) || stat(b)[1] - stat(a)[1]);
@@ -110,7 +110,7 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
     .sort((a, b) => a.order - b.order);
 
   const rows = [];
-  if (rising.length >= 6) rows.push({ key: 'rising', title: 'Up and coming', games: rising });
+  if (rising.length >= 4) rows.push({ key: 'rising', title: 'Up and coming', games: rising });
   cats.forEach((c, k) => {
     // one after the second genre, the other after the fifth
     if (k === 2 && turns[0]) rows.push(turns[0]);
