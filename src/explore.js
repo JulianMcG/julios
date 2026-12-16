@@ -96,7 +96,6 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
   // the genres: each game's place in its row goes by how much it was played (the ones
   // nobody played, shuffled after), and the rows themselves are shuffled, leaning hard
   // towards the more played genres (one played twice as much is twice as likely to come next)
-  // towards the more played genres
   const rand = seeded(`explore ${period} genres`);
   const cats = data.categories
     .filter((c) => c !== 'trending')
