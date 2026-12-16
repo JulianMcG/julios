@@ -53,20 +53,22 @@ const shuffle = (list, rand) => {
 };
 
 const ROW = 24;
+// a row of its own only shows with at least this many games in it
+const ENOUGH = 10;
 
 // The rows that take turns. Each says what's in it, or too few to show.
 const TURNS = [
-  { key: 'week', title: 'Most played this week', min: 8,
+  { key: 'week', title: 'Most played this week',
     pick: ({ played, secs }) => [...played].sort((a, b) => secs(b) - secs(a)) },
-  { key: 'gems', title: 'Hidden gems', min: 6,
+  { key: 'gems', title: 'Hidden gems',
     // fewer players than most, but the ones who found them stayed
     pick: ({ played, players, perPlayer }) => {
       const cut = players(played[Math.floor(played.length / 4)]) || 2;
       return played.filter((g) => players(g) < cut).sort((a, b) => perPlayer(b) - perPlayer(a));
     } },
-  { key: 'hooked', title: 'Hard to put down', min: 6,
+  { key: 'hooked', title: 'Hard to put down',
     pick: ({ played, players, perPlayer }) => played.filter((g) => players(g) >= 4).sort((a, b) => perPlayer(b) - perPlayer(a)) },
-  { key: 'quiet', title: 'Waiting to be found', min: 8,
+  { key: 'quiet', title: 'Waiting to be found',
     pick: ({ data, stat, rand }) => shuffle(data.games.filter((g) => g.icon && !stat(g)), rand) },
 ];
 
@@ -91,7 +93,7 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
 
   // two of the rows that take turns, chosen afresh every two days
   const turns = shuffle(TURNS, seeded(`explore ${period} turns`)).map((t) => ({ ...t, games: stats ? t.pick(ctx) : [] }))
-    .filter((t) => t.games.length >= t.min).slice(0, 2);
+    .filter((t) => t.games.length >= ENOUGH).slice(0, 2);
 
   // the genres: each game's place in its row goes by how much it was played (the ones
   // nobody played, shuffled after), and the rows themselves are shuffled, leaning hard
@@ -110,7 +112,7 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
     .sort((a, b) => a.order - b.order);
 
   const rows = [];
-  if (rising.length >= 4) rows.push({ key: 'rising', title: 'Up and coming', games: rising });
+  if (rising.length >= ENOUGH) rows.push({ key: 'rising', title: 'Up and coming', games: rising });
   cats.forEach((c, k) => {
     // one after the second genre, the other after the fifth
     if (k === 2 && turns[0]) rows.push(turns[0]);
