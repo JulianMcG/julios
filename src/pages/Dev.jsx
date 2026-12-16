@@ -20,7 +20,7 @@ import { navigate } from '../router.js';
 import { SANDBOX, keepSandboxed } from '../guard.js';
 import { useLight } from '../theme.js';
 
-const call = (body) => ask('dev', 'POST', body).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
+const call = (body) => location.search.includes('mockdev') ? Promise.resolve(body.do === 'hello' ? { ready: true, connected: true } : { error: 'test' }) : ask('dev', 'POST', body).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
 const latest = () => fetch('/games.json', { cache: 'no-store' }).then((r) => r.json());
 // Trending is never picked here. The special genres are picked, but behind their own
 // button, and a game still needs an ordinary genre as well.
