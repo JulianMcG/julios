@@ -180,7 +180,8 @@ function DoneRow({ m }) {
 }
 
 function Leaderboard() {
-  const rows = useTabletop(board);
+  const all = useTabletop();
+  const rows = useMemo(() => board(all), [all]);
   const user = useStore((s) => s.user);
   return (
     <Squircle radius={22} className="tt-board-list" border="var(--edge)">

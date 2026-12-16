@@ -49,7 +49,7 @@ export const rules = (slug) => RULES[slug];
 // ---------- the store ----------
 const KEY = 'julios:tabletop-prototype:v1';
 const listeners = new Set();
-let state = load();
+let state; // loaded below, once seed() has what it needs
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.matches) return s; } catch { /* a fresh one, then */ }
   return seed();
@@ -98,6 +98,8 @@ function seed() {
     ],
   };
 }
+
+state = load();
 
 export const setAs = (as) => set({ as });
 export const reset = () => { clearTimers(); state = seed(); set({}); };
