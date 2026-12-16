@@ -39,7 +39,8 @@ export async function toGitHub(plan) {
   }
 }
 
-const UNPICKED = ['trending', 'julios-originals'];
+const UNPICKED = ['trending'];
+const SPECIAL = ['holiday', 'julios-originals'];     // picked, but a game needs an ordinary genre too
 const STOP = new Set('the and for with your you are his her its this that from into game games play player players online free unblocked can will'.split(' '));
 function tagsFor(name, description, categories) {
   const words = [...new Set(`${name} ${description}`.toLowerCase().match(/[a-z0-9]+/g) || [])].filter((w) => w.length > 2 && !STOP.has(w));
@@ -76,10 +77,10 @@ function saveGame({ slug: old, name: rawName, code, icon, color, clear, categori
     if (old === undefined && before) throw new Oops(`There’s already a game called ${before.name}.`);
     if (old !== undefined && !before) throw new Oops('That game isn’t here anymore.');
     const categories = was.categories.filter((c) => Array.isArray(rawCats) && rawCats.includes(c));
-    // (these two aren't for picking: a game keeps them if it has them)
+    // (trending isn't for picking: a game keeps it if it has it)
     const genres = categories.filter((c) => !UNPICKED.includes(c));
-    if (!genres.length) throw new Oops('Choose a genre first.');
-    const all = [...genres, ...UNPICKED.filter((c) => before?.categories.includes(c))];
+    if (!genres.some((c) => !SPECIAL.includes(c))) throw new Oops('Choose a genre first.');
+    const all = was.categories.filter((c) => genres.includes(c) || (UNPICKED.includes(c) && before?.categories.includes(c)));
     game = { ...before, slug, name, categories: all, description, tags: tagsFor(name, description, all) };
     if (!description) delete game.description;
     if (description !== (before?.description || '')) delete game.controls;       // (worked out from the old one)

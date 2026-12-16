@@ -576,6 +576,12 @@
 .dv-chip { height: 28px; padding: 0 11px; font-size: 13.5px; white-space: nowrap; color: var(--text-2); background: var(--surface); transition: background 0.12s, color 0.12s; }
 .dv-chip:hover { color: var(--text); background: var(--surface-2); }
 .dv-chip[aria-pressed='true'] { color: var(--panel); background: var(--text); }
+/* the button that opens the special genres (Holiday, Julio's Originals) */
+.dv-special { display: inline-flex; align-items: center; gap: 5px; padding: 0 9px 0 10px; }
+.dv-special .dv-special-arrow { opacity: 0.6; transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1); }
+.dv-special.open { color: var(--text); background: var(--surface-2); }
+.dv-special.open .dv-special-arrow { transform: rotate(180deg); }
+.dv-special.has:not(.open)::after { content: ''; width: 5px; height: 5px; margin-left: 1px; border-radius: 50%; background: currentColor; }
 .dv-about { height: 108px; padding: 9px 12px; }
 .dv-says { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .dv-link { display: flex; align-items: center; gap: 6px; color: var(--text-2); transition: color 0.15s; }

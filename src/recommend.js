@@ -79,7 +79,7 @@ function indexOf(data) {
   data.games.forEach((g, i) => {
     info[g.slug] = {
       g, kind: kindVecs[i], text: textVecs[i], series: seriesOf(g.name), hit: hits.has(g.slug),
-      cats: g.categories.filter((c) => c !== 'trending' && c !== 'julios-originals'),
+      cats: g.categories.filter((c) => !['trending', 'julios-originals', 'holiday'].includes(c)),
       trending: g.categories.includes('trending'),
     };
   });

@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import '@fontsource-variable/google-sans-code';
-import { Alert02Icon, ArrowDown01Icon, ArrowExpand01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Cancel01Icon, Delete02Icon, FilterIcon, ImageUpload01Icon, MoreHorizontalIcon, PlusSignIcon, Redo03Icon, Refresh01Icon, Search01Icon, Tick02Icon, Undo03Icon } from '@hugeicons/core-free-icons';
+import { Alert02Icon, ArrowDown01Icon, ArrowExpand01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Cancel01Icon, Delete02Icon, FilterIcon, ImageUpload01Icon, MoreHorizontalIcon, PlusSignIcon, Redo03Icon, Refresh01Icon, Search01Icon, SparklesIcon, Tick02Icon, Undo03Icon } from '@hugeicons/core-free-icons';
 import { shrink } from '../components/Panel.jsx';
 import { iconRadius, Thumb } from '../components/GameCard.jsx';
 import { ProfileButton } from '../components/Nav.jsx';
@@ -22,8 +22,11 @@ import { useLight } from '../theme.js';
 
 const call = (body) => ask('dev', 'POST', body).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
 const latest = () => fetch('/games.json', { cache: 'no-store' }).then((r) => r.json());
-const HIDDEN = ['trending', 'julios-originals'];       // genres that aren't picked here
-const genresOf = (cats) => cats.filter((c) => !HIDDEN.includes(c));
+// Trending is never picked here. The special genres are picked, but behind their own
+// button, and a game still needs an ordinary genre as well.
+const SPECIAL = ['holiday', 'julios-originals'];
+const genresOf = (cats) => cats.filter((c) => c !== 'trending' && !SPECIAL.includes(c));
+const specialOf = (cats) => SPECIAL.filter((c) => cats.includes(c));
 const MAX_SEND = 3_300_000;        // about as much as one request can carry
 
 // A draft: { id, slug (null if it's new), name, code, about, cats, pic, remove }
@@ -507,7 +510,7 @@ function Games({ list, drafts, at, menu, onPick, onAdd, onDelete, onMenu, find, 
   const [searching, setSearching] = useState(false);
   const wide = searching || !!text;
   const looking = !!text.trim() || filter.length > 0;
-  const genres = genresOf(list.categories);
+  const genres = genresOf(list.categories), specials = specialOf(list.categories);
   const test = useCallback((g) => {
     const lacks = FILTERS.filter((f) => filter.includes(f[0])), kinds = filter.filter((x) => !FILTERS.some((f) => f[0] === x));
     return (!lacks.length || lacks.some((f) => f[2](g))) && (!kinds.length || kinds.some((c) => g.categories.includes(c)));
@@ -539,6 +542,8 @@ function Games({ list, drafts, at, menu, onPick, onAdd, onDelete, onMenu, find, 
               {FILTERS.map(([k, name]) => tick(k, name))}
               <div className="m-line" />
               {genres.map((c) => tick(c, label(c)))}
+              {specials.length > 0 && <div className="m-line" />}
+              {specials.map((c) => tick(c, label(c)))}
               {filter.length > 0 && <div className="dv-clear"><MenuItem icon={Cancel01Icon} onClick={() => { setFilter([]); setChoosing(null); }}>Clear</MenuItem></div>}
             </Menu>
           )}
@@ -721,6 +726,9 @@ function Details({ d, game, list, wrong, onChange, onHold, onNote }) {
   const cats = genresOf(d.cats);
   const flip = (c) => onChange((x) => ({ cats: x.cats.includes(c) ? x.cats.filter((y) => y !== c) : [...x.cats, c] }));
   const [about, setAbout] = useState(!!d.about);
+  // the special genres stay tucked away unless this game has one
+  const [special, setSpecial] = useState(() => specialOf(d.cats).length > 0);
+  useEffect(() => { if (specialOf(d.cats).length) setSpecial(true); }, [d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hot, setHot] = useState(false);         // a picture's being held over the icon
   useEffect(() => { if (!d.slug && !d.name && window.matchMedia('(hover: hover)').matches) name.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const takeIcon = async (f) => { if (!f) return; try { onChange({ pic: await readIcon(f) }); } catch { onNote('That picture couldn’t be opened. Try a JPG or PNG.'); } };
@@ -742,6 +750,18 @@ function Details({ d, game, list, wrong, onChange, onHold, onNote }) {
               <Head name="Genre" />
               <div className="dv-chips">
                 {genresOf(list.categories).map((c) => <Squircle as="button" radius={14} type="button" key={c} aria-pressed={cats.includes(c)} className="dv-chip" onClick={() => flip(c)}><span className="lbl">{label(c)}</span></Squircle>)}
+                {specialOf(list.categories).length > 0 && (
+                  <Squircle as="button" radius={14} type="button" className={`dv-chip dv-special${special ? ' open' : ''}${specialOf(d.cats).length ? ' has' : ''}`} aria-expanded={special} title={special ? 'Hide special genres' : 'Special genres'}
+                    onClick={() => setSpecial(!special)}><Icon icon={SparklesIcon} size={14} /><span className="lbl">Special</span><Icon icon={ArrowDown01Icon} size={13} className="dv-special-arrow" /></Squircle>
+                )}
+                <AnimatePresence initial={false}>
+                  {special && specialOf(list.categories).map((c, k) => (
+                    <Squircle as={motion.button} radius={14} type="button" key={c} aria-pressed={d.cats.includes(c)} className="dv-chip dv-chip-special" onClick={() => flip(c)}
+                      initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 520, damping: 32, delay: k * 0.04 } }} exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.1 } }}>
+                      <span className="lbl">{label(c)}</span>
+                    </Squircle>
+                  ))}
+                </AnimatePresence>
               </div>
             </section>
             <section>
