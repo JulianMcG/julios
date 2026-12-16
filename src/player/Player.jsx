@@ -91,7 +91,10 @@ function cardRect(slug) {
   return rectOf(r);
 }
 
-export default function Player({ game, fromRect, swap, onClosed, onNavigate, onSwitch, closing }) {
+// `table`: something of our own to show in the frame in place of a game page (a
+// Tabletop match): it opens and closes the same way, with no game to load, time
+// or control.
+export default function Player({ game, fromRect, swap, onClosed, onNavigate, onSwitch, closing, table }) {
   const [spot, setSpot] = useState(false);       // spotlight search over the game
   const user = useStore((s) => s.user);
   const side = useStore((s) => s.navPosition) === 'left';
@@ -139,6 +142,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // first frame freezes the page briefly, which made the animation skip.
   const [src, setSrc] = useState(null);
   useEffect(() => {
+    if (table) { setLoaded(true); return undefined; }
     const t = setTimeout(() => setSrc(`/games/${encodeURIComponent(game.slug)}/index.html`), fromRect ? OPEN_MS - 120 : 0);
     return () => clearTimeout(t);
   }, [game.slug]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -151,7 +155,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const moreRef = useRef(null);
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
   const told = useRef(false);
-  const canControl = !game.external;
+  const canControl = !game.external && !table;
   const boxRef = useRef(box);
   boxRef.current = box;
 
@@ -176,7 +180,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
-    actions.played(game.slug);
+    if (!table) actions.played(game.slug);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -377,12 +381,13 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // with no sign of them and it stops, until they move again (see idle.js).
   const activity = useRef(null);
   useEffect(() => {
+    if (table) return undefined;
     const a = watchActivity(() => iframe.current);
     activity.current = a;
     return a.stop;
   }, []);
   useEffect(() => {
-    if (paused) return undefined;
+    if (paused || table) return undefined;
     let secs = 0, last = Date.now();
     const save = () => { const n = Math.floor(secs); if (n > 0) { actions.addTime(game.slug, n); secs -= n; } };
     const t = setInterval(() => {
@@ -409,7 +414,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     if (paused) b.pause();
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const again = useRef(null);
-  useEffect(() => keepSandboxed(iframe.current, () => again.current()), []);
+  useEffect(() => (table ? undefined : keepSandboxed(iframe.current, () => again.current())), []); // eslint-disable-line react-hooks/exhaustive-deps
   const restart = () => {
     setMenu(false);
     setPaused(false);
@@ -482,7 +487,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       {/* hide the card this game opened from (it reappears as the game shrinks back into it) */}
       <style>{`[data-card="${CSS.escape(game.slug)}"]{visibility:hidden}`}</style>
       {/* ambient light: a soft, live glow of the game picture */}
-      <Ambient bgRef={bgRef} iframe={iframe} box={box} radius={FRAME_RADIUS} ready={loaded && phase === 'open'} wanted={ambient} on={ambient && phase !== 'closing' && !immersive} onGlow={setGlow} />
+      <Ambient bgRef={bgRef} iframe={iframe} box={box} radius={FRAME_RADIUS} ready={!table && loaded && phase === 'open'} wanted={!table && ambient} on={!table && ambient && phase !== 'closing' && !immersive} onGlow={setGlow} />
 
       {/* bar */}
       {/* the nav pill, fading out where it was (and back in on close) */}
@@ -542,9 +547,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
               </Squircle>
+              {!table && (
               <Squircle as="button" radius={17} type="button" onClick={() => setMenu((v) => !v)} title="More" aria-label="More options" className={menu ? 'on' : ''}>
                 <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
               </Squircle>
+              )}
             </Squircle>
             <AnimatePresence>
               {menu && (
@@ -583,6 +590,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             and lays an outline over it, extra work on every frame the game draws,
             which makes clicks and drags feel late */}
         <div className={`frame-inner${paused ? ' held' : ''}`} style={{ borderRadius: immersive ? 0 : FRAME_RADIUS }}>
+          {table ? <div className="frame-table">{table}</div> : (
           <iframe
             ref={iframe}
             src={src || 'about:blank'}
@@ -594,6 +602,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             onMouseEnter={focusGame}
             style={{ pointerEvents: phase === 'open' ? 'auto' : 'none' }}
           />
+          )}
           {/* shown while the game loads, and again while shrinking back into the card */}
           <div className={`frame-cover${loaded && phase === 'open' ? ' gone' : ''}${phase === 'closing' ? ' back' : ''}`}>
             {game.icon && <img src={game.icon} alt="" className="cover-blur" />}
@@ -606,7 +615,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 <Squircle radius={THUMB_RADIUS} className="cover-icon-inner" border="#ffffff" borderOpacity={0.1}><IconImg game={game} /></Squircle>
               </div>
             )}
-            {phase === 'open' && <LoadingBar iframe={iframe} src={src} loaded={loaded} />}
+            {phase === 'open' && !table && <LoadingBar iframe={iframe} src={src} loaded={loaded} />}
           </div>
           {/* with a menu or panel open, a click on the game closes it (and gives the game the keyboard) */}
           {(menu || panel) && <div className="menu-catch" onPointerDown={() => setMenu(false)} />}

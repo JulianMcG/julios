@@ -40,7 +40,8 @@ export default function App() {
     || (page.page === 'explore' && page.category && page.category !== 'all' && data && !inCategory(data, page.category).length);
   const tab = missing ? 'missing' : page.page === 'dev' ? 'dev' : page.page === 'legal' ? 'legal' : page.page === 'search' ? 'search' : page.page === 'tabletop' ? 'tabletop' : page.page === 'explore' || !user ? 'explore' : 'foryou';
 
-  const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '') + (page.page === 'tabletop' && page.match ? `/${page.match}` : '');
+  // (a Tabletop match opens over the Tabletop page, so it isn't a page of its own)
+  const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '');
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [pageKey]);
 
   // Opening by URL (deep link / forward button) and closing by back button.

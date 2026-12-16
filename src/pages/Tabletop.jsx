@@ -1,22 +1,27 @@
 // Tabletop: turn-based board and card games with friends (a prototype; see
 // src/tabletop/store.js for what's pretend). /tabletop is the home of your
-// matches, /tabletop/<match> is one match.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// matches. /tabletop/<id> opens one over it in Julio's own game player, the same
+// way any game opens: <id> is a match, or new-<game> (pick who to play),
+// with-<friend> (pick a game) or invite-<invite>.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Add01Icon, ArrowLeft01Icon, Cancel01Icon, Flag02Icon, MoreHorizontalIcon, Robot01Icon, SentIcon, PlayIcon,
-  UserBlock01Icon, Alert02Icon, MessageBlockedIcon, Search01Icon, VolumeHighIcon, VolumeOffIcon, RefreshIcon,
+  Flag02Icon, MoreHorizontalIcon, Robot01Icon, SentIcon, PlayIcon,
+  UserBlock01Icon, Alert02Icon, MessageBlockedIcon, Search01Icon, RefreshIcon,
 } from '@hugeicons/core-free-icons';
 import { Thumb } from '../components/GameCard.jsx';
+import GradualBlur from '../components/GradualBlur.jsx';
 import { Avatar, AvatarImg, Icon, Name, Squircle } from '../components/ui.jsx';
 import { toast } from '../components/Toast.jsx';
 import { SIGN_UP } from '../components/Welcome.jsx';
-import { navigate } from '../router.js';
+import Player from '../player/Player.jsx';
+import { navigate, useRoute } from '../router.js';
 import { useStore } from '../store.js';
 import { useGames } from '../data.js';
 import {
   COMPUTER, FRIENDS, GAMES, PEOPLE, REACTIONS, STRANGERS, accept, ago, board, decline, filtered, gameBySlug, move, person,
-  rematch, reset, resign, rules, say, setAs, setMatch, setSound, start, useTabletop, whoseTurn,
+  rematch, reset, resign, rules, say, setAs, setMatch, start, useTabletop, whoseTurn,
 } from '../tabletop/store.js';
 import { BOARDS, Card, CheckersBoard, ChessBoard, Sea } from '../tabletop/Boards.jsx';
 import { ChessPiece, Disc } from '../tabletop/Pieces.jsx';
@@ -28,46 +33,187 @@ import '../tabletop/tabletop.css';
 export default function Tabletop({ match }) {
   const as = useTabletop((s) => s.as);
   return (
-    <div className={`page-inner tabletop${match ? ' in-match' : ''}`}>
-      {as === 'young' ? <Gate /> : match ? <Match key={match} id={match} as={as} /> : <Home as={as} />}
+    <>
+      <div className="page-inner has-hero tabletop">
+        <TableHero />
+        {as === 'young' ? <Gate /> : <Home as={as} />}
+      </div>
+      {as !== 'young' && <Room id={match} as={as} />}
       <ProtoBar as={as} />
-    </div>
+    </>
   );
 }
 
+// Each game's table, from the seamless textures: wood, leather and felt.
+const TABLE = { chess: 'wood', checkers: 'leather', 'sea-battle': 'wood', 'crazy-eights': 'felt' };
+
 // Someone's picture: a friend's is their Julio's picture; the computer has its own.
-export function Face({ p, size = 40, dot = false, ring = false }) {
-  if (p.you) return <span className={`tt-face${ring ? ' ring' : ''}`} style={{ width: size, height: size }}><Avatar size={size} /></span>;
-  if (p.computer) return <span className="tt-bot" style={{ width: size, height: size }}><Icon icon={Robot01Icon} size={size * 0.5} /></span>;
+export function Face({ p, size = 40, dot = false }) {
+  if (p.you) return <span className="tt-face" style={{ width: size, height: size }}><Avatar size={size} /></span>;
+  if (p.computer) return <span className="tt-bot" style={{ width: size, height: size }}><Icon icon={Robot01Icon} size={size * 0.48} /></span>;
   return (
-    <span className={`tt-face${ring && p.online ? ' ring' : ''}`} style={{ width: size, height: size }}>
+    <span className="tt-face" style={{ width: size, height: size }}>
       <AvatarImg avatar={p.avatar} size={size} />
       {dot && p.online && <span className="tt-online" />}
     </span>
   );
 }
 const ME = { you: true };
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// Apple TV-style tilt, the same as the game cards elsewhere on Julio's.
-function useTilt() {
-  const ref = useRef(null);
-  const wrap = () => ref.current?.querySelector('.tt-tilt');
-  return {
-    ref,
-    onPointerMove: (e) => {
-      const w = wrap();
-      if (e.pointerType === 'touch' || !w) return;
-      const b = w.getBoundingClientRect();
-      const x = Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1), y = Math.min(Math.max((e.clientY - b.top) / b.height, 0), 1);
-      w.style.setProperty('--ry', `${(x - 0.5) * 8}deg`);
-      w.style.setProperty('--rx', `${(0.5 - y) * 8}deg`);
-      w.style.setProperty('--gx', `${50 + (0.5 - x) * 40}%`);
-    },
-    onPointerLeave: () => { const w = wrap(); if (w) { w.style.setProperty('--rx', '0deg'); w.style.setProperty('--ry', '0deg'); } },
-  };
+// ---------- opening a match in the player ----------
+// The card it opens from, so the player can grow out of it (and shrink back in).
+let from = null;
+function openRoom(id, el) {
+  const card = el?.closest('[data-card]');
+  const thumb = card?.querySelector('[data-thumb]');
+  from = card ? { key: card.dataset.card, rect: thumb?.getBoundingClientRect() || null } : null;
+  navigate(`/tabletop/${id}`, { state: { fromTabletop: true } });
+}
+// from one thing in the player to the next (a lobby to its match, a rematch): the
+// back button still goes straight home
+const swapRoom = (id) => navigate(`/tabletop/${id}`, { replace: true, state: window.history.state });
+function closeRoom() {
+  if (window.history.state?.fromTabletop) window.history.back();
+  else navigate('/tabletop');
 }
 
-// ---------- Little live boards, for tiles and the featured row ----------
+// The player, over the Tabletop page, for as long as the address names something.
+function Room({ id, as }) {
+  const route = useRoute();
+  const data = useGames();
+  const [open, setOpen] = useState(null);      // { id, key, rect, closing, n }
+  const n = useRef(0);
+  useEffect(() => {
+    if (id && (!open || open.closing)) {
+      setOpen({ id, key: from?.key || `tt:${id}`, rect: from?.rect || null, n: ++n.current });
+      from = null;
+    } else if (id && open.id !== id) setOpen({ ...open, id });
+    else if (!id && open && !open.closing) setOpen({ ...open, closing: true });
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || open.closing) return undefined;
+    const key = (e) => {
+      if (e.key !== 'Escape' || document.fullscreenElement || e.defaultPrevented) return;
+      if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { document.activeElement.blur(); return; }
+      closeRoom();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open]);
+
+  const matches = useTabletop((s) => s.matches);
+  const invites = useTabletop((s) => s.invites);
+  const onClosed = useCallback(() => setOpen((o) => (o?.closing ? null : o)), []);
+  if (!open || route.page === 'play') return null;
+
+  // what the player shows as the "game": the card's picture while it opens
+  const what = open.id;
+  let g = null, texture = 'felt';
+  const m = matches.find((x) => x.id === what);
+  if (m) g = gameBySlug[m.game];
+  else if (what.startsWith('new-')) g = gameBySlug[what.slice(4)];
+  else if (what.startsWith('invite-')) g = gameBySlug[invites.find((i) => `invite-${i.id}` === what)?.game];
+  if (g) texture = TABLE[g.slug] || 'felt';
+  const friend = what.startsWith('with-') && PEOPLE[what.slice(5)];
+  const face = friend && data?.bySlug?.[friend.avatar.game];
+  const game = g ? { ...g, slug: open.key } : { slug: open.key, name: friend ? `Challenge ${friend.name}` : 'Tabletop', icon: face?.icon, color: face?.color };
+
+  return createPortal(
+    <Player
+      key={open.n}
+      game={game}
+      fromRect={open.rect}
+      closing={!!open.closing}
+      onClosed={onClosed}
+      onNavigate={(path) => navigate(path)}
+      onSwitch={(slug) => navigate(`/play/${encodeURIComponent(slug)}`)}
+      table={(
+        <div className={`tabletop tt-room ${texture}`} style={g ? { '--c1': g.color[0], '--c2': g.color[1] } : null}>
+          {m ? <Match m={m} as={as} />
+            : what.startsWith('new-') && g ? <Lobby key={what} as={as} game={g.slug} />
+              : friend ? <Lobby key={what} as={as} friend={friend.name} />
+                : what.startsWith('invite-') && g ? <Invite id={what.slice(7)} />
+                  : <Missing />}
+        </div>
+      )}
+    />,
+    document.body,
+  );
+}
+
+// ---------- the top: the table running off into the distance ----------
+// Pinned to the top of the screen, like the header on the home page and Explore:
+// as the page scrolls it rises a little, blurs and fades.
+function TableHero() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    let raf = 0;
+    const frame = () => {
+      raf = 0;
+      const t = Math.min(Math.max(window.scrollY, 0) / 420, 1);
+      el.style.setProperty('--t', t.toFixed(3));
+      el.style.visibility = t >= 1 ? 'hidden' : '';
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    frame();
+    window.addEventListener('scroll', kick, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', kick); };
+  }, []);
+  return (
+    <div className="hero tt-hero" ref={ref} aria-hidden="true">
+      <div className="tt-hero-move">
+        <div className="tt-floor" />
+        <div className="tt-lights" />
+      </div>
+      <GradualBlur target="parent" position="bottom" height="62%" strength={2} layers={8} curve="bezier" exponential tint="var(--bg)" zIndex={1} />
+      <div className="tt-hero-top" />
+    </div>
+  );
+}
+
+// Game Center's bubbles: flat, a little oval, leaning toward the pointer. Each
+// takes you to its part of the page.
+function Bubbles({ items }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || reduced()) return undefined;
+    let raf = 0, x = 0, y = 0;
+    const paint = () => {
+      raf = 0;
+      const b = box.getBoundingClientRect();
+      box.style.setProperty('--mx', ((x - (b.left + b.width / 2)) / window.innerWidth).toFixed(3));
+      box.style.setProperty('--my', ((y - (b.top + b.height / 2)) / window.innerHeight).toFixed(3));
+      box.querySelectorAll('.tt-bubble').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+        const near = Math.max(0, 1 - Math.hypot(dx, dy) / 260);
+        el.style.setProperty('--px', `${(dx * near * 0.14).toFixed(1)}px`);
+        el.style.setProperty('--py', `${(dy * near * 0.14).toFixed(1)}px`);
+        el.style.setProperty('--near', near.toFixed(3));
+      });
+    };
+    const moved = (e) => { x = e.clientX; y = e.clientY; if (!raf) raf = requestAnimationFrame(paint); };
+    window.addEventListener('pointermove', moved, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('pointermove', moved); };
+  }, []);
+  const go = (target) => document.getElementById(target)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  return (
+    <div className="tt-bubbles" ref={ref}>
+      {items.map((it, k) => (
+        <button key={it.label} type="button" className={`tt-bubble b${k}`} onClick={() => go(it.target)} aria-label={`${it.n} ${it.label}`}>
+          <motion.span key={it.n} className="tt-bubble-n" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 24 }}>{it.n}</motion.span>
+          <span className="tt-bubble-l">{it.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Little live boards, for cards ----------
 function Mini({ game, state }) {
   const none = () => {};
   if (game === 'chess') return <div className="tt-mini"><ChessBoard state={state} mine={false} onMove={none} still /></div>;
@@ -106,7 +252,7 @@ function useAutoplay(slug, every = 1500) {
   });
   const calm = useStore((st) => st.calm);
   useEffect(() => {
-    if (calm || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (calm || reduced()) return undefined;
     const t = setInterval(() => setS((x) => (rules(slug).winner(x) || (x.board && x.board.filter(Boolean).length < 6) ? fresh() : rules(slug).step(x))), every);
     return () => clearInterval(t);
   }, [slug, every, calm]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,7 +263,6 @@ function useAutoplay(slug, every = 1500) {
 function Home({ as }) {
   const { matches, invites } = useTabletop();
   const user = useStore((s) => s.user);
-  const [picking, setPicking] = useState(null);      // null, or { game, friend } for the new match sheet
   const guest = as === 'guest';
   const shown = guest ? matches.filter((m) => m.kind === 'computer') : matches;
   const yours = shown.filter((m) => whoseTurn(m) === 'me').sort((a, b) => a.updated - b.updated);
@@ -129,76 +274,70 @@ function Home({ as }) {
 
   return (
     <>
-      <section className="tt-stage">
-        <div className="tt-floor" aria-hidden="true" />
-        <div className="tt-stage-words">
+      <header className="tt-head">
+        <div className="tt-head-words">
           {guest ? (
-            <h1 className="tt-hello">Tabletop</h1>
+            <h1 className="hero-title">Tabletop</h1>
           ) : (
             <div className="welcome tt-welcome">
               <Avatar size={52} />
               <h1>Welcome back{user?.username && <>, <Name name={user.username} /></>}</h1>
             </div>
           )}
-          <p className="tt-lede">{guest ? 'Board and card games, one turn at a time. Play the computer now, or sign up to play your friends.' : waiting ? `${waiting === 1 ? 'One game is' : `${waiting} games are`} waiting on you.` : 'Nothing’s waiting on you. Start something.'}</p>
-          <div className="tt-stage-acts">
-            <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => setPicking({})}><Icon icon={Add01Icon} size={17} stroke={2.2} /><span className="lbl">New match</span></Squircle>
-            {guest && <button type="button" className="tt-ghost" onClick={() => window.dispatchEvent(new Event(SIGN_UP))}><span className="lbl">Sign up to play friends</span></button>}
-          </div>
+          <p className="tt-lede">
+            {guest ? 'Board and card games, one turn at a time. Play the computer now, or sign up to play your friends.'
+              : waiting ? `${waiting === 1 ? 'One game is' : `${waiting} games are`} waiting on you.` : 'Nothing’s waiting on you.'}
+          </p>
+          {guest && <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => window.dispatchEvent(new Event(SIGN_UP))}><span className="lbl">Sign up to play friends</span></Squircle>}
         </div>
         {!guest && (
-          <div className="tt-bubbles" aria-label="Your Tabletop">
-            <Bubble n={waiting} label="Your turn" tone="a" k={0} />
-            <Bubble n={online} label="Friends on" tone="b" k={1} />
-            <Bubble n={wins} label="Wins" tone="c" k={2} />
-          </div>
+          <Bubbles items={[
+            { n: waiting, label: 'Your turn', target: 'tt-your-turn' },
+            { n: online, label: 'Friends on', target: 'tt-friends' },
+            { n: wins, label: 'Wins', target: 'tt-week' },
+          ]} />
         )}
-      </section>
+      </header>
 
-      <Featured onPlay={(game) => setPicking({ game })} guest={guest} />
+      <Featured guest={guest} />
 
-      {!guest && (invites.length > 0 || yours.length > 0) && (
-        <Section title="Your turn" count={waiting}>
-          <div className="row-scroll tt-tiles">
-            {invites.map((inv) => <InviteTile key={inv.id} inv={inv} />)}
-            {yours.map((m) => <MatchTile key={m.id} m={m} />)}
+      {(guest ? yours.length > 0 : invites.length + yours.length > 0) && (
+        <Section id="tt-your-turn" title="Your turn">
+          <div className="row-scroll tt-cards">
+            {!guest && invites.map((inv) => <InviteCard key={inv.id} inv={inv} />)}
+            {yours.map((m) => <MatchCard key={m.id} m={m} />)}
           </div>
         </Section>
       )}
-      {guest && yours.length > 0 && (
-        <Section title="Your turn"><div className="row-scroll tt-tiles">{yours.map((m) => <MatchTile key={m.id} m={m} />)}</div></Section>
-      )}
       {theirs.length > 0 && (
         <Section title="Waiting on them">
-          <div className="row-scroll tt-tiles">{theirs.map((m) => <MatchTile key={m.id} m={m} />)}</div>
+          <div className="row-scroll tt-cards">{theirs.map((m) => <MatchCard key={m.id} m={m} />)}</div>
         </Section>
       )}
 
       {!guest && (
-        <Section title="Friends">
+        <Section id="tt-friends" title="Friends">
           <div className="row-scroll tt-friends">
-            {[...FRIENDS].sort((a, b) => b.online - a.online).map((p) => <FriendBubble key={p.name} p={p} onPlay={() => setPicking({ friend: p.name })} />)}
+            {[...FRIENDS].sort((a, b) => b.online - a.online).map((p) => <Friend key={p.name} p={p} />)}
           </div>
         </Section>
       )}
 
       <Section title="Games">
-        <div className="row-scroll">
-          {GAMES.map((g) => <GameTile key={g.slug} g={g} onPlay={() => setPicking({ game: g.slug })} />)}
-        </div>
+        <div className="row-scroll">{GAMES.map((g) => <GameCard key={g.slug} g={g} />)}</div>
       </Section>
 
       {!guest ? (
-        <div className="tt-two">
+        <div className="tt-two" id="tt-week">
           <Section title="This week"><Podium /></Section>
           <Section title="Around your friends"><Activity /></Section>
         </div>
       ) : (
-        <Squircle radius={28} className="tt-join">
-          <div className="tt-join-faces">{FRIENDS.slice(0, 4).map((p, k) => <span key={p.name} style={{ '--k': k }}><Face p={p} size={44} /></span>)}</div>
+        <Squircle radius={24} className="tt-join">
+          <div className="tt-join-faces">{FRIENDS.slice(0, 4).map((p) => <Face key={p.name} p={p} size={40} />)}</div>
           <div className="tt-join-words">
             <h2>Your friends are already playing</h2>
-            <p className="muted">With an account you can challenge them, chat in matches and climb your friends’ leaderboard.</p>
+            <p className="muted">With an account you can challenge them, chat in matches and see where you rank.</p>
           </div>
           <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => window.dispatchEvent(new Event(SIGN_UP))}><span className="lbl">Sign up</span></Squircle>
         </Squircle>
@@ -209,141 +348,114 @@ function Home({ as }) {
           <div className="tt-done-list">{done.map((m) => <DoneRow key={m.id} m={m} />)}</div>
         </Section>
       )}
-
-      <AnimatePresence>{picking && <NewMatch key="new" as={as} first={picking.game} friend={picking.friend} onClose={() => setPicking(null)} />}</AnimatePresence>
     </>
   );
 }
 
-function Bubble({ n, label, tone, k }) {
+function Section({ id, title, children }) {
   return (
-    <span className={`tt-bubble-stat ${tone}`} style={{ '--k': k }}>
-      <motion.b key={n} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }}>{n}</motion.b>
-      <span>{label}</span>
-    </span>
-  );
-}
-
-function Section({ title, count, children }) {
-  return (
-    <section className="row tt-section">
-      <header className="row-head"><h2>{title}{count ? <span className="tt-count">{count}</span> : null}</h2></header>
+    <section className="row tt-section" id={id}>
+      <header className="row-head"><h2>{title}</h2></header>
       {children}
     </section>
   );
 }
 
-// Apple Arcade-style: big cards, each with its game playing itself.
-function Featured({ onPlay, guest }) {
-  const ready = GAMES.filter((g) => g.ready);
+// Like Explore's featured cards, with each game playing itself on its own table.
+function Featured({ guest }) {
   const playing = { checkers: ['mia', 'leo'], chess: ['kai', 'zoe'], 'sea-battle': ['kai'], 'crazy-eights': ['ava', 'mia'] };
   return (
     <div className="row-scroll tt-featured">
-      {ready.map((g, k) => <FeatureCard key={g.slug} g={g} k={k} who={guest ? [] : playing[g.slug] || []} onPlay={() => onPlay(g.slug)} />)}
+      {GAMES.filter((g) => g.ready).map((g, k) => <Feature key={g.slug} g={g} k={k} who={guest ? [] : playing[g.slug] || []} />)}
     </div>
   );
 }
-function FeatureCard({ g, k, who, onPlay }) {
+function Feature({ g, k, who }) {
   const s = useAutoplay(g.slug, 1300 + k * 170);
-  const tilt = useTilt();
   return (
-    <div className="tt-feature" style={{ '--c1': g.color[0], '--c2': g.color[1] }} {...tilt}>
-      <Squircle radius={30} className="tt-feature-card tt-tilt">
-        <div className="tt-feature-art"><div className="tt-feature-board"><Mini game={g.slug} state={s} /></div></div>
-        <div className="tt-feature-shade" />
-        <span className="tt-feature-glare" />
-        <div className="tt-feature-copy">
-          <span className="tt-feature-icon"><Thumb game={g} size={52} /></span>
-          <span className="tt-feature-words">
-            <span className="tt-kicker">{who.length ? `${who.length} ${who.length === 1 ? 'friend' : 'friends'} playing` : 'Tabletop'}</span>
-            <h3>{g.name}</h3>
-            <span className="tt-feature-blurb">{g.blurb}</span>
-          </span>
-          {who.length > 0 && <span className="tt-feature-faces">{who.map((n) => <Face key={n} p={PEOPLE[n]} size={26} />)}</span>}
-          <Squircle as="button" radius={18} type="button" className="btn-play small" onClick={onPlay}><Icon icon={PlayIcon} size={15} stroke={2.4} /><span className="lbl">Play</span></Squircle>
+    <div className="tt-feature" data-card={`tt:feature:${g.slug}`}>
+      <Squircle radius={14} className="flow-panel tt-feature-panel" border="#ffffff" borderOpacity={0.1} data-thumb="" style={{ '--tint': g.color[1] }}>
+        <div className={`tt-felt ${TABLE[g.slug]}`} />
+        <div className="tt-feature-board"><Mini game={g.slug} state={s} /></div>
+        <div className="flow-shade" />
+        <div className="flow-kicker lbl">{who.length ? `${who.length} ${who.length === 1 ? 'friend' : 'friends'} playing` : 'Tabletop'}</div>
+        <div className="flow-copy">
+          <div className="flow-words">
+            <h2 className="flow-title">{g.name}</h2>
+            <div className="flow-desc">{g.blurb}</div>
+          </div>
+          <Squircle as="button" radius={10} type="button" className="btn-play" onClick={(e) => openRoom(`new-${g.slug}`, e.currentTarget)}>
+            <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /><span className="lbl">Play</span>
+          </Squircle>
         </div>
       </Squircle>
     </div>
   );
 }
 
-// A match as a tile: its board as it stands, who it's with, where it's at.
-function MatchTile({ m }) {
-  const p = person(m), g = gameBySlug[m.game], mine = whoseTurn(m) === 'me';
+// A match, as a card: its board as it stands on its table, who it's with, where it's at.
+function MatchCard({ m }) {
+  const p = person(m), mine = whoseTurn(m) === 'me';
   const placing = m.game === 'sea-battle' && !m.state.ready.a;
   const last = m.feed.filter((f) => f.by === 'them').pop();
   const said = last?.react ? REACTIONS.find((r) => r.id === last.react)?.text : last?.text;
-  const lastMove = m.log?.[m.log.length - 1];
-  const tilt = useTilt();
+  const who = p.computer ? 'Computer' : p.name;
   return (
-    <button type="button" className={`tt-tile${mine ? ' mine' : ''}`} style={{ '--c1': g.color[0], '--c2': g.color[1] }} onClick={() => navigate(`/tabletop/${m.id}`)} {...tilt}>
-      <Squircle radius={24} className="tt-tile-art tt-tilt">
-        <div className="tt-tile-board"><Mini game={m.game} state={m.state} /></div>
-        <span className="tt-tile-game"><Thumb game={g} size={30} /></span>
-        {said && <span className="tt-said">“{said}”</span>}
-        <span className="tt-feature-glare" />
+    <button type="button" className="tt-card-btn" data-card={`tt:${m.id}`} onClick={(e) => openRoom(m.id, e.currentTarget)}>
+      <Squircle radius={14} className={`tt-art ${m.game}`} border="#ffffff" borderOpacity={0.08} data-thumb="">
+        <span className={`tt-felt ${TABLE[m.game]}`} />
+        <span className="tt-art-board"><Mini game={m.game} state={m.state} /></span>
+        {said && <span className="tt-said">{said}</span>}
       </Squircle>
-      <span className="tt-tile-who">
-        <Face p={p} size={34} dot />
-        <span className="tt-tile-words">
-          <b><Name name={p.computer ? 'Computer' : p.name} /></b>
-          <span className="tt-tile-note">
-            {mine ? <span className="tt-yours">{placing ? 'Place your fleet' : 'Your move'}</span>
-              : m.hold ? `${p.name} hasn’t looked yet` : <><span className="tt-typing"><i /><i /><i /></span>{p.computer ? 'Computer' : p.name} is thinking</>}
-            <span className="muted"> · {ago(m.updated)}</span>
-          </span>
-          {lastMove && <span className="tt-tile-last muted">{lastMove.by === 'me' ? 'You' : p.computer ? 'Computer' : p.name}: {lastMove.text}</span>}
-        </span>
+      <span className="tt-card-who">
+        <Face p={p} size={22} dot />
+        <span className="card-name"><Name name={who} /></span>
+      </span>
+      <span className="tt-card-note">
+        {mine ? <span className="tt-yours">{placing ? 'Place your fleet' : 'Your move'}</span>
+          : m.hold ? 'Hasn’t looked yet' : <><span className="tt-typing"><i /><i /><i /></span>Thinking</>}
+        <span className="muted"> · {ago(m.updated)}</span>
       </span>
     </button>
   );
 }
 
-function InviteTile({ inv }) {
+function InviteCard({ inv }) {
   const p = PEOPLE[inv.from], g = gameBySlug[inv.game];
   return (
-    <div className="tt-tile invite" style={{ '--c1': g.color[0], '--c2': g.color[1] }}>
-      <Squircle radius={24} className="tt-tile-art invite-art">
-        <span className="tt-invite-face"><Face p={p} size={64} ring /></span>
-        <span className="tt-invite-vs">challenged you to</span>
-        <span className="tt-invite-game"><Thumb game={g} size={34} /><b>{g.name}</b></span>
+    <button type="button" className="tt-card-btn" data-card={`tt:invite-${inv.id}`} onClick={(e) => openRoom(`invite-${inv.id}`, e.currentTarget)}>
+      <Squircle radius={14} className="tt-art invite" border="#ffffff" borderOpacity={0.08} data-thumb="" style={{ '--c1': g.color[0], '--c2': g.color[1] }}>
+        <span className={`tt-felt ${TABLE[g.slug]}`} />
+        <span className="tt-invite"><Face p={p} size={64} /><span className="tt-invite-icon"><Thumb game={g} size={30} /></span></span>
       </Squircle>
-      <span className="tt-tile-who">
-        <span className="tt-tile-words">
-          <b><Name name={p.name} /></b>
-          <span className="tt-tile-note muted">Invite · {ago(inv.at)}</span>
-        </span>
-        <span className="tt-invite-acts">
-          <button type="button" className="tt-round" onClick={() => decline(inv.id)} aria-label={`Decline ${p.name}’s invite`}><Icon icon={Cancel01Icon} size={16} /></button>
-          <Squircle as="button" radius={16} type="button" className="btn-play small" onClick={() => navigate(`/tabletop/${accept(inv.id)}`)}><span className="lbl">Accept</span></Squircle>
-        </span>
+      <span className="tt-card-who">
+        <span className="card-name"><Name name={p.name} /> challenged you</span>
       </span>
-    </div>
-  );
-}
-
-// Game Center's friend bubbles: who's around, and what they're playing on Julio's.
-function FriendBubble({ p, onPlay }) {
-  const data = useGames();
-  const playing = p.playing && data?.bySlug[p.playing];
-  const [w, l] = p.record;
-  return (
-    <button type="button" className={`tt-friend${p.online ? ' on' : ''}`} onClick={onPlay}>
-      <span className="tt-friend-face"><Face p={p} size={76} ring dot /></span>
-      <b><Name name={p.name} /></b>
-      <span className="tt-friend-note">{playing ? <>Playing {playing.name}</> : p.online ? 'Online' : `On ${ago(Date.now() - p.seen)} ago`}</span>
-      <span className="tt-friend-rec muted">You {l}–{w}</span>
+      <span className="tt-card-note"><span className="tt-yours">{g.name}</span><span className="muted"> · {ago(inv.at)}</span></span>
     </button>
   );
 }
 
-function GameTile({ g, onPlay }) {
-  const tilt = useTilt();
+// Game Center's friends: who's around, and what they're playing on Julio's.
+function Friend({ p }) {
+  const data = useGames();
+  const playing = p.playing && data?.bySlug?.[p.playing];
   return (
-    <button type="button" className="card tt-game" disabled={!g.ready} onClick={onPlay} {...tilt}>
-      <span className="tt-tilt"><Thumb game={g} /></span>
+    <button type="button" className={`tt-friend${p.online ? ' on' : ''}`} data-card={`tt:with-${p.name}`} onClick={(e) => openRoom(`with-${p.name}`, e.currentTarget)}>
+      <span className="tt-friend-face" data-thumb=""><Face p={p} size={72} dot /></span>
+      <span className="tt-friend-name"><Name name={p.name} /></span>
+      <span className="tt-friend-note">{playing ? `Playing ${playing.name}` : p.online ? 'Online' : `On ${ago(Date.now() - p.seen)} ago`}</span>
+    </button>
+  );
+}
+
+// The same as a game card on Explore, without the tilt.
+function GameCard({ g }) {
+  return (
+    <button type="button" className="card tt-game" data-card={`tt:game:${g.slug}`} disabled={!g.ready} onClick={(e) => openRoom(`new-${g.slug}`, e.currentTarget)}>
+      <Thumb game={g} />
       <span className="card-name">{g.name}</span>
-      <span className="tt-game-blurb muted">{g.ready ? g.blurb : 'Coming soon'}</span>
+      {!g.ready && <span className="tt-soon">Coming soon</span>}
     </button>
   );
 }
@@ -353,11 +465,13 @@ function DoneRow({ m }) {
   const them = p.computer ? 'the computer' : p.name;
   const words = m.status === 'won' ? `You beat ${them}` : m.status === 'lost' ? (m.resigned ? `You resigned to ${them}` : `${p.computer ? 'The computer' : p.name} won`) : `Drew with ${them}`;
   return (
-    <div className={`tt-done ${m.status}`}>
-      <Thumb game={g} size={40} />
-      <span className="tt-row-words"><span>{words}</span><span className="muted small">{g.name} · {ago(m.updated)} ago</span></span>
+    <div className="tt-done" data-card={`tt:${m.id}`}>
+      <button type="button" className="tt-done-open" onClick={(e) => openRoom(m.id, e.currentTarget)}>
+        <Thumb game={g} size={44} />
+        <span className="tt-row-words"><span>{words}</span><span className="muted small">{g.name} · {ago(m.updated)} ago</span></span>
+      </button>
       <span className={`tt-result ${m.status}`}>{m.status === 'won' ? 'Won' : m.status === 'lost' ? 'Lost' : 'Draw'}</span>
-      <button type="button" className="tt-ghost small" onClick={() => navigate(`/tabletop/${rematch(m.id)}`)}><Icon icon={RefreshIcon} size={15} /><span className="lbl">Rematch</span></button>
+      <button type="button" className="see-all" onClick={(e) => openRoom(rematch(m.id), e.currentTarget)}>Rematch</button>
     </div>
   );
 }
@@ -370,12 +484,12 @@ function Podium() {
   const top = [rows[1], rows[0], rows[2]];
   const label = (r) => (r.you ? (user?.username ? <Name name={user.username} /> : 'You') : <Name name={r.name} />);
   return (
-    <Squircle radius={28} className="tt-podium">
+    <Squircle radius={20} className="tt-panel tt-podium">
       <div className="tt-steps">
         {top.map((r, k) => r && (
           <div key={r.name} className={`tt-step s${[2, 1, 3][k]}${r.you ? ' you' : ''}`}>
-            <Face p={r.you ? ME : r.person} size={[50, 62, 46][k]} />
-            <b>{label(r)}</b>
+            <Face p={r.you ? ME : r.person} size={[46, 56, 42][k]} />
+            <span className="tt-step-name">{label(r)}</span>
             <span className="tt-step-block"><span className="tt-step-n">{[2, 1, 3][k]}</span><span className="tt-step-wins">{r.wins} wins</span></span>
           </div>
         ))}
@@ -383,7 +497,7 @@ function Podium() {
       <div className="tt-rest">
         {rows.slice(3).map((r, k) => (
           <div key={r.name} className={`tt-rank${r.you ? ' you' : ''}`}>
-            <span className="tt-rank-n">{k + 4}</span><Face p={r.you ? ME : r.person} size={28} /><span className="tt-rank-name">{label(r)}</span><span className="muted">{r.wins} wins</span>
+            <span className="tt-rank-n">{k + 4}</span><Face p={r.you ? ME : r.person} size={26} /><span className="tt-rank-name">{label(r)}</span><span className="muted">{r.wins} wins</span>
           </div>
         ))}
       </div>
@@ -415,13 +529,13 @@ function Activity() {
     return () => clearInterval(t);
   }, []);
   return (
-    <Squircle radius={28} className="tt-activity">
+    <Squircle radius={20} className="tt-panel tt-activity">
       <AnimatePresence initial={false}>
         {items.map((it) => (
-          <motion.div key={it.id} className="tt-act" layout initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
-            <Face p={it.p} size={34} dot />
-            <span className="tt-act-words"><span><b><Name name={it.p.name} /></b> {it.text}</span><span className="muted small">{ago(it.at) === 'now' ? 'Just now' : `${ago(it.at)} ago`}</span></span>
-            {it.game && <Thumb game={gameBySlug[it.game]} size={30} />}
+          <motion.div key={it.id} className="tt-act" layout initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
+            <Face p={it.p} size={32} dot />
+            <span className="tt-act-words"><span><span className="tt-strong"><Name name={it.p.name} /></span> {it.text}</span><span className="muted small">{ago(it.at) === 'now' ? 'Just now' : `${ago(it.at)} ago`}</span></span>
+            {it.game && <Thumb game={gameBySlug[it.game]} size={28} />}
           </motion.div>
         ))}
       </AnimatePresence>
@@ -429,87 +543,116 @@ function Activity() {
   );
 }
 
-// ---------- New match ----------
-function NewMatch({ as, first, friend, onClose }) {
+// ---------- In the player: picking who (or what) to play ----------
+function Lobby({ as, game, friend }) {
   const guest = as === 'guest';
-  const [game, setGame] = useState(first || null);
   const [finding, setFinding] = useState(false);
   const g = game && gameBySlug[game];
-  useEffect(() => {
-    const key = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
-  const go = (opp, kind, slug = game) => { const id = start(slug, opp, kind); onClose(); navigate(`/tabletop/${id}`); };
-  const find = () => {
-    setFinding(true);
-    setTimeout(() => { const s = STRANGERS[Math.floor(Math.random() * STRANGERS.length)]; go(s.name, 'random'); }, 1800);
-  };
   const f = friend && PEOPLE[friend];
+  useEffect(() => {
+    if (!finding) return undefined;
+    const t = setTimeout(() => { const s = STRANGERS[Math.floor(Math.random() * STRANGERS.length)]; swapRoom(start(game, s.name, 'random')); }, 1800);
+    return () => clearTimeout(t);
+  }, [finding, game]);
+  const go = (opp, kind, slug = game) => swapRoom(start(slug, opp, kind));
+
+  if (f) {
+    return (
+      <div className="tt-lobby">
+        <div className="tt-lobby-head">
+          <Face p={f} size={88} dot />
+          <h1>Challenge <Name name={f.name} /></h1>
+          <p>{f.online ? 'Online now. Pick a game and make the first move.' : 'They’ll get a notification. You can make the first move.'}</p>
+        </div>
+        <div className="tt-lobby-games">
+          {GAMES.map((x) => (
+            <button key={x.slug} type="button" className="card tt-game" disabled={!x.ready} onClick={() => go(f.name, 'friend', x.slug)}>
+              <Thumb game={x} />
+              <span className="card-name">{x.name}</span>
+              {!x.ready && <span className="tt-soon">Coming soon</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (finding) {
+    return (
+      <div className="tt-lobby">
+        <div className="tt-lobby-head">
+          <span className="tt-radar"><Face p={ME} size={80} /><i /><i /><i /></span>
+          <h1>Finding a player</h1>
+          <p>Someone new near your level. Anyone you’ve blocked is skipped.</p>
+          <button type="button" className="tt-ghost" onClick={() => setFinding(false)}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <motion.div className="tt-sheet-dim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div initial={{ opacity: 0, y: 24, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 480, damping: 38 }} onClick={(e) => e.stopPropagation()}>
-        <Squircle radius={32} className="tt-sheet" role="dialog" aria-label="New match" style={g ? { '--c1': g.color[0], '--c2': g.color[1] } : null}>
-          <header className="tt-sheet-head">
-            {game && !first ? <button type="button" className="tt-round" onClick={() => setGame(null)} aria-label="Back"><Icon icon={ArrowLeft01Icon} size={18} /></button> : <span />}
-            <h2>{f && !game ? <>Challenge <Name name={f.name} /></> : !game ? 'Pick a game' : guest ? g.name : 'Who are you playing?'}</h2>
-            <button type="button" className="tt-round" onClick={onClose} aria-label="Close"><Icon icon={Cancel01Icon} size={18} /></button>
-          </header>
-          {!game ? (
-            <div className="tt-pick-games">
-              {GAMES.map((x) => (
-                <button key={x.slug} type="button" className="tt-pick-game" disabled={!x.ready} onClick={() => (f ? go(f.name, 'friend', x.slug) : setGame(x.slug))}>
-                  <Thumb game={x} size={72} />
-                  <span>{x.name}</span>
-                  <span className="muted tiny">{x.ready ? x.blurb : 'Coming soon'}</span>
-                </button>
-              ))}
-            </div>
-          ) : finding ? (
-            <div className="tt-finding">
-              <span className="tt-radar"><Face p={ME} size={56} /><i /><i /><i /></span>
-              <b>Finding a {g.name} player near your level</b>
-              <span className="muted small">Anyone you’ve blocked is skipped.</span>
-            </div>
-          ) : (
-            <div className="tt-pick-who">
-              <div className="tt-pick-game-head"><Thumb game={g} size={56} /><span><b>{g.name}</b><span className="muted small">{g.blurb}</span></span></div>
-              {!guest && (
-                <>
-                  <div className="tt-pick-label">Friends</div>
-                  {[...FRIENDS].sort((a, b) => b.online - a.online).map((p) => (
-                    <button key={p.name} type="button" className="tt-who" onClick={() => go(p.name, 'friend')}>
-                      <Face p={p} size={42} dot />
-                      <span className="tt-row-words"><b><Name name={p.name} /></b><span className="muted small">{p.online ? 'Online now' : 'They’ll get a notification'}</span></span>
-                      <span className="tt-who-go">Invite</span>
-                    </button>
-                  ))}
-                </>
-              )}
-              <div className="tt-pick-label">{guest ? 'Play now' : 'Or'}</div>
-              <button type="button" className="tt-who" onClick={() => go('computer', 'computer')}>
-                <Face p={COMPUTER} size={42} />
-                <span className="tt-row-words"><b>The computer</b><span className="muted small">Practice. It moves right away.</span></span>
-                <span className="tt-who-go">Play</span>
-              </button>
-              {!guest && g.random && (
-                <button type="button" className="tt-who" onClick={find}>
-                  <span className="tt-bot find" style={{ width: 42, height: 42 }}><Icon icon={Search01Icon} size={19} /></span>
-                  <span className="tt-row-words"><b>Someone new</b><span className="muted small">A player near your level. Chat starts off.</span></span>
-                  <span className="tt-who-go">Find</span>
-                </button>
-              )}
-              {guest && <p className="muted small tt-pick-foot">Want to play a friend? <button type="button" className="tt-link" onClick={() => { onClose(); window.dispatchEvent(new Event(SIGN_UP)); }}>Sign up</button></p>}
-            </div>
-          )}
-        </Squircle>
-      </motion.div>
-    </motion.div>
+    <div className="tt-lobby">
+      <div className="tt-lobby-head">
+        <Thumb game={g} size={96} />
+        <h1>{g.name}</h1>
+        <p>{guest ? 'Play the computer now. Sign up to play your friends.' : 'Who are you playing?'}</p>
+      </div>
+      <div className="tt-who-list">
+        {!guest && [...FRIENDS].sort((a, b) => b.online - a.online).map((p) => (
+          <button key={p.name} type="button" className="tt-who" onClick={() => go(p.name, 'friend')}>
+            <Face p={p} size={56} dot />
+            <span className="tt-who-name"><Name name={p.name} /></span>
+            <span className="tt-who-note">{p.online ? 'Online' : 'Invite'}</span>
+          </button>
+        ))}
+        <button type="button" className="tt-who" onClick={() => go('computer', 'computer')}>
+          <Face p={COMPUTER} size={56} />
+          <span className="tt-who-name">Computer</span>
+          <span className="tt-who-note">Practice</span>
+        </button>
+        {!guest && g.random && (
+          <button type="button" className="tt-who" onClick={() => setFinding(true)}>
+            <span className="tt-bot find" style={{ width: 56, height: 56 }}><Icon icon={Search01Icon} size={24} /></span>
+            <span className="tt-who-name">Someone new</span>
+            <span className="tt-who-note">Chat starts off</span>
+          </button>
+        )}
+      </div>
+      {guest && <button type="button" className="tt-link" onClick={() => { closeRoom(); window.dispatchEvent(new Event(SIGN_UP)); }}>Sign up to play friends</button>}
+    </div>
   );
 }
 
-// ---------- One match ----------
+function Invite({ id }) {
+  const inv = useTabletop((s) => s.invites.find((i) => i.id === id));
+  if (!inv) return <Missing />;
+  const p = PEOPLE[inv.from], g = gameBySlug[inv.game];
+  return (
+    <div className="tt-lobby">
+      <div className="tt-lobby-head">
+        <span className="tt-invite big"><Face p={p} size={96} dot /><span className="tt-invite-icon"><Thumb game={g} size={40} /></span></span>
+        <h1><Name name={p.name} /> challenged you to {g.name}</h1>
+        <p>{ago(inv.at) === 'now' ? 'Just now' : `${ago(inv.at)} ago`} · You’re {p.record[1]}–{p.record[0]} against them</p>
+        <div className="tt-lobby-acts">
+          <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => swapRoom(accept(inv.id))}><span className="lbl">Accept</span></Squircle>
+          <button type="button" className="tt-ghost" onClick={() => { decline(inv.id); closeRoom(); }}>Not now</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Missing() {
+  return (
+    <div className="tt-lobby">
+      <div className="tt-lobby-head">
+        <h1>That match isn’t here</h1>
+        <p>It may have been on another device.</p>
+        <button type="button" className="tt-ghost" onClick={closeRoom}>Back to Tabletop</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- In the player: one match ----------
 const START_MEN = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
 // what each side has taken from the other, for the player bars
 function taken(m, side) {
@@ -531,23 +674,21 @@ function taken(m, side) {
 function Taken({ t }) {
   if (!t) return null;
   if (t.kind === 'chess') return <span className="tt-taken">{t.list.map((p, k) => <span key={k} className="tt-taken-man"><ChessPiece p={p} /></span>)}</span>;
-  if (t.kind === 'checkers') return t.n ? <span className="tt-taken"><span className="tt-taken-disc"><Disc side={t.side} /></span>× {t.n}</span> : null;
-  if (t.kind === 'sea') return <span className="tt-taken muted">{t.n} sunk</span>;
-  return <span className="tt-taken muted">{t.n} {t.n === 1 ? 'card' : 'cards'}</span>;
+  if (t.kind === 'checkers') return t.n ? <span className="tt-taken"><span className="tt-taken-disc"><Disc side={t.side} /></span>× {t.n}</span> : <span className="tt-taken" />;
+  if (t.kind === 'sea') return <span className="tt-taken">{t.n} sunk</span>;
+  return <span className="tt-taken">{t.n} {t.n === 1 ? 'card' : 'cards'}</span>;
 }
 
 function PlayerBar({ m, who, side, active, thinking, note }) {
   return (
     <div className={`tt-player${active ? ' active' : ''}`}>
-      <Face p={who} size={40} dot={!who.you} />
+      <Face p={who} size={36} dot={!who.you} />
       <span className="tt-player-words">
-        <b>{who.you ? <YouName /> : <Name name={who.computer ? 'Computer' : who.name} />}</b>
-        <span className="muted small">{note}</span>
+        <span className="tt-player-name">{who.you ? <YouName /> : <Name name={who.computer ? 'Computer' : who.name} />}</span>
+        <span className="tt-player-note">{note}</span>
       </span>
       <Taken t={taken(m, side)} />
-      <span className="tt-player-turn">
-        {thinking ? <><span className="tt-typing"><i /><i /><i /></span>Thinking</> : active ? 'To move' : null}
-      </span>
+      <span className="tt-player-turn">{thinking ? <><span className="tt-typing"><i /><i /><i /></span>Thinking</> : active ? 'To move' : null}</span>
     </div>
   );
 }
@@ -556,56 +697,38 @@ function YouName() {
   return user?.username ? <Name name={user.username} /> : 'You';
 }
 
-function Match({ id, as }) {
-  const m = useTabletop((s) => s.matches.find((x) => x.id === id));
-  const soundOn = useTabletop((s) => s.sound);
+function Match({ m, as }) {
   const [tab, setTab] = useState('moves');
-  if (!m) {
-    return (
-      <div className="tt-missing">
-        <button type="button" className="back-link" onClick={() => navigate('/tabletop')}><Icon icon={ArrowLeft01Icon} size={16} />Tabletop</button>
-        <h1 className="page-title">That match isn’t here</h1>
-        <p className="muted">It may have been on another device.</p>
-      </div>
-    );
-  }
   const p = person(m), g = gameBySlug[m.game], turn = whoseTurn(m);
   const Board = BOARDS[m.game];
   const over = m.status !== 'play';
   const themNote = p.computer ? 'Practice' : m.kind === 'random' ? `Level ${p.rating}` : `${p.record?.[0] ?? 0}–${p.record?.[1] ?? 0} against you`;
-  const youNote = m.kind === 'random' ? 'Level 1004' : 'You';
   const unread = m.feed.filter((f) => f.by === 'them').length;
   return (
-    <div className="tt-match-page" style={{ '--c1': g.color[0], '--c2': g.color[1] }}>
-      <div className="tt-match-top">
-        <button type="button" className="back-link" onClick={() => navigate('/tabletop')}><Icon icon={ArrowLeft01Icon} size={16} />Tabletop</button>
-        <span className="tt-match-game"><Thumb game={g} size={26} />{g.name}{m.kind === 'random' ? <span className="muted"> · Someone new</span> : null}</span>
-        <span className="tt-match-tools">
-          <button type="button" className="tt-round" onClick={() => setSound(!soundOn)} aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'} title={soundOn ? 'Sound on' : 'Sound off'}>
-            <Icon icon={soundOn ? VolumeHighIcon : VolumeOffIcon} size={18} />
-          </button>
-          <MatchMenu m={m} p={p} />
-        </span>
-      </div>
-      <div className="tt-match-body">
-        <div className="tt-play">
+    <div className="tt-match">
+      <div className="tt-main">
+        <div className={`tt-col ${m.game}`}>
           <PlayerBar m={m} who={p} side="b" active={turn === 'them'} thinking={turn === 'them' && !m.hold} note={turn === 'them' && m.hold ? `Hasn’t seen your move yet · ${ago(m.updated)}` : themNote} />
           <div className={`tt-board-wrap ${m.game}`}>
-            <div className="tt-glow" aria-hidden="true" />
             <Board state={m.state} mine={turn === 'me'} onMove={(next) => move(m.id, next)} />
             <AnimatePresence>{over && <Over key="over" m={m} p={p} />}</AnimatePresence>
           </div>
-          <PlayerBar m={m} who={ME} side="a" active={turn === 'me'} note={youNote} />
+          <PlayerBar m={m} who={ME} side="a" active={turn === 'me'} note={m.kind === 'random' ? 'Level 1004' : 'You'} />
         </div>
-        <Squircle radius={28} className="tt-side">
-          <div className="seg tt-side-tabs">
-            <button type="button" className={`seg-btn${tab === 'moves' ? ' on' : ''}`} onClick={() => setTab('moves')}>Moves</button>
-            <button type="button" className={`seg-btn${tab === 'chat' ? ' on' : ''}`} onClick={() => setTab('chat')}>Chat{unread ? <span className="tt-count">{unread}</span> : null}</button>
-          </div>
-          {tab === 'moves' ? <Moves m={m} p={p} /> : <Talk m={m} p={p} as={as} />}
-          <Quick m={m} p={p} />
-        </Squircle>
       </div>
+      <aside className="tt-side">
+        <header className="tt-side-head">
+          <Thumb game={g} size={34} />
+          <span className="tt-side-title"><span>{g.name}</span><span className="muted small">{m.kind === 'random' ? 'Someone new' : p.computer ? 'Practice' : 'With a friend'}</span></span>
+          <MatchMenu m={m} p={p} />
+        </header>
+        <div className="seg tt-side-tabs">
+          <button type="button" className={`seg-btn${tab === 'moves' ? ' on' : ''}`} onClick={() => setTab('moves')}>Moves</button>
+          <button type="button" className={`seg-btn${tab === 'chat' ? ' on' : ''}`} onClick={() => setTab('chat')}>Chat{unread ? <span className="tt-count">{unread}</span> : null}</button>
+        </div>
+        {tab === 'moves' ? <Moves m={m} p={p} /> : <Talk m={m} p={p} as={as} />}
+        <Quick m={m} p={p} />
+      </aside>
     </div>
   );
 }
@@ -620,14 +743,14 @@ function Over({ m, p }) {
   return (
     <motion.div className="tt-over" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       {m.status === 'won' && !calm && <Confetti />}
-      <motion.div initial={{ scale: 0.85, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 24, delay: 0.1 }}>
-        <Squircle radius={30} className={`tt-over-card ${m.status}`}>
-          <span className="tt-over-faces"><Face p={ME} size={52} /><span className="tt-over-vs">vs</span><Face p={p} size={52} /></span>
+      <motion.div initial={{ scale: 0.9, y: 16 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 26, delay: 0.1 }}>
+        <Squircle radius={22} className={`tt-over-card ${m.status}`}>
+          <span className="tt-over-faces"><Face p={ME} size={48} /><span className="tt-over-vs">vs</span><Face p={p} size={48} /></span>
           <h2>{head}</h2>
-          <p className="muted">{sub} {g.name} · {m.log?.length || 0} moves</p>
+          <p>{sub} {g.name} · {m.log?.length || 0} moves</p>
           <div className="tt-over-acts">
-            <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => navigate(`/tabletop/${rematch(m.id)}`)}><Icon icon={RefreshIcon} size={16} /><span className="lbl">Rematch</span></Squircle>
-            <button type="button" className="tt-ghost" onClick={() => navigate('/tabletop')}><span className="lbl">Back to Tabletop</span></button>
+            <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => swapRoom(rematch(m.id))}><Icon icon={RefreshIcon} size={16} /><span className="lbl">Rematch</span></Squircle>
+            <button type="button" className="tt-ghost" onClick={closeRoom}>Back to Tabletop</button>
           </div>
         </Squircle>
       </motion.div>
@@ -671,7 +794,7 @@ function Moves({ m, p }) {
       {paired ? rows.map((r) => (
         <div key={r.n} className="tt-move-row"><span className="tt-move-n">{r.n}.</span><span className="tt-move me">{r.me || '…'}</span><span className="tt-move them">{r.them || ''}</span></div>
       )) : log.map((e, k) => (
-        <div key={k} className={`tt-move-line ${e.by}`}><b>{e.by === 'me' ? 'You' : p.computer ? 'Computer' : p.name}</b><span>{e.text}</span></div>
+        <div key={k} className={`tt-move-line ${e.by}`}><span className="tt-move-by">{e.by === 'me' ? 'You' : p.computer ? 'Computer' : p.name}</span><span>{e.text}</span></div>
       ))}
     </div>
   );
@@ -685,7 +808,7 @@ function Quick({ m, p }) {
     <div className="tt-quick">
       <AnimatePresence mode="popLayout">
         {lastText && (
-          <motion.div key={last.at} className={`tt-quick-last ${last.by}`} initial={{ opacity: 0, y: 8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }}>
+          <motion.div key={last.at} className={`tt-quick-last ${last.by}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <Face p={last.by === 'them' ? p : ME} size={22} /><span>{lastText}</span>
           </motion.div>
         )}
@@ -703,8 +826,10 @@ function MatchMenu({ m, p }) {
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } };
     window.addEventListener('pointerdown', away);
-    return () => window.removeEventListener('pointerdown', away);
+    window.addEventListener('keydown', esc, true);
+    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', esc, true); };
   }, [open]);
   const items = [
     ...(m.status === 'play' ? [{ icon: Flag02Icon, label: 'Resign', run: () => resign(m.id) }] : []),
@@ -713,6 +838,7 @@ function MatchMenu({ m, p }) {
       { icon: UserBlock01Icon, label: `Block ${p.name}`, run: () => toast(UserBlock01Icon, `${p.name} is blocked`, { note: 'They can’t invite or match with you.', look: 'bad' }) },
     ]),
   ];
+  if (!items.length) return null;
   return (
     <div className="tt-menu-wrap" ref={ref}>
       <button type="button" className="tt-round" onClick={() => setOpen((o) => !o)} aria-label="More" aria-expanded={open}><Icon icon={MoreHorizontalIcon} size={18} /></button>
@@ -757,7 +883,7 @@ function Talk({ m, p, as }) {
           return (
             <div key={k} className={`tt-msg ${f.by}`}>
               {f.by === 'them' && <Face p={p} size={24} />}
-              <span className={`tt-msg-text${r ? ' quick' : ''}`}>{r ? r.text : f.text}</span>
+              <span className="tt-msg-text">{r ? r.text : f.text}</span>
             </div>
           );
         })}
@@ -787,8 +913,8 @@ function Talk({ m, p, as }) {
 function Gate() {
   return (
     <div className="tt-gate">
-      <div className="tt-gate-art">{GAMES.slice(0, 4).map((g, k) => <span key={g.slug} style={{ '--k': k }}><Thumb game={g} size={76} /></span>)}</div>
-      <h1 className="tt-hello">Tabletop opens at 13</h1>
+      <div className="tt-gate-art">{GAMES.slice(0, 4).map((g) => <Thumb key={g.slug} game={g} size={72} />)}</div>
+      <h1 className="hero-title">Tabletop opens at 13</h1>
       <p className="muted">It has chat and matches with other players, so it unlocks on your 13th birthday. Every other game on Julio’s is still yours to play.</p>
       <Squircle as="button" radius={20} type="button" className="btn-play" onClick={() => navigate('/explore')}><span className="lbl">Explore games</span></Squircle>
     </div>

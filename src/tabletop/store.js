@@ -10,7 +10,6 @@ import * as chess from './chess.js';
 import { toast } from '../components/Toast.jsx';
 import { navigate } from '../router.js';
 import { entries } from './log.js';
-import { play as sound } from './sound.js';
 
 // The six games. `ready`: playable in this prototype.
 export const GAMES = [
@@ -108,7 +107,6 @@ function seed() {
       match('checkers', 'ava', finished('checkers', 'a'), 30 * HOUR, { status: 'won' }),
       match('sea-battle', 'mia', finished('sea-battle', 'b', () => ({ ...seabattle.start(), ready: { a: true, b: true } })), 52 * HOUR, { status: 'lost' }),
     ],
-    sound: true,
     invites: [
       { id: newId(), game: 'chess', from: 'kai', at: now - 12 * MIN },
       { id: newId(), game: 'sea-battle', from: 'leo', at: now - 3 * HOUR },
@@ -119,7 +117,6 @@ function seed() {
 state = load();
 
 export const setAs = (as) => set({ as });
-export const setSound = (on) => set({ sound: on });
 export const reset = () => { clearTimers(); state = seed(); set({}); };
 
 export const whoseTurn = (m) => (m.status !== 'play' ? null : m.game === 'sea-battle' && !m.state.ready.a ? 'me' : m.state.turn === 'a' ? 'me' : 'them');
@@ -136,7 +133,6 @@ export function move(id, next) {
   if (!m) return;
   const after = advance(m, next);
   set((s) => ({ matches: s.matches.map((x) => (x.id === id ? after : x)) }));
-  noise(m, after);
   wake(id);
 }
 
@@ -144,18 +140,6 @@ export function move(id, next) {
 function advance(m, next) {
   const log = [...(m.log || []), ...entries(m.game, m.state, next)].slice(-200);
   return finish({ ...m, state: next, log, updated: Date.now() });
-}
-
-// what the move sounded like, if you're looking at it
-function noise(m, after) {
-  if (!state.sound || window.location.pathname !== `/tabletop/${m.id}`) return;
-  const l = after.state.last || {};
-  if (after.status !== 'play') sound(after.status === 'won' ? 'win' : after.status === 'lost' ? 'lose' : 'move');
-  else if (m.game === 'sea-battle') sound(l.hit ? 'hit' : l.i != null ? 'splash' : 'move');
-  else if (m.game === 'crazy-eights') sound(l.drew ? 'draw' : 'card');
-  else if (l.took || l.cap != null) sound('capture');
-  else if (m.game === 'chess' && chess.inCheck(after.state)) sound('check');
-  else sound('move');
 }
 
 export function say(id, entry) {
@@ -211,7 +195,6 @@ function wake(id) {
     if (!now || whoseTurn(now) !== 'them') return;
     const next = advance(now, rules(now.game).step(now.state));
     set((s) => ({ matches: s.matches.map((x) => (x.id === id ? next : x)) }));
-    noise(now, next);
     if (whoseTurn(next) === 'them') return go(next.game === 'sea-battle' ? 650 : 500);
     if (now.kind !== 'computer') heard(next);
   }, wait));
