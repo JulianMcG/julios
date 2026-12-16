@@ -9,6 +9,8 @@ import * as eights from './eights.js';
 import * as chess from './chess.js';
 import { toast } from '../components/Toast.jsx';
 import { navigate } from '../router.js';
+import { entries } from './log.js';
+import { play as sound } from './sound.js';
 
 // The six games. `ready`: playable in this prototype.
 export const GAMES = [
@@ -23,11 +25,12 @@ export const gameBySlug = Object.fromEntries(GAMES.map((g) => [g.slug, g]));
 
 // Pretend friends, wearing real Julio's games as their pictures.
 export const PEOPLE = {
-  mia: { name: 'mia', avatar: { game: '2048' }, online: true },
-  kai: { name: 'kai', avatar: { game: 'geometry-dash' }, online: true },
-  leo: { name: 'leo', avatar: { game: 'granny' }, online: false },
-  zoe: { name: 'zoe', avatar: { game: 'bloxorz' }, online: false },
-  ava: { name: 'ava', avatar: { game: 'slope' }, online: true },
+  // playing: the Julio's game they're in right now. record: wins–losses against you.
+  mia: { name: 'mia', avatar: { game: '2048' }, online: true, playing: 'retro-bowl', record: [6, 4], seen: 0 },
+  kai: { name: 'kai', avatar: { game: 'geometry-dash' }, online: true, playing: 'chess', record: [9, 7], seen: 0 },
+  ava: { name: 'ava', avatar: { game: 'slope' }, online: true, playing: null, record: [3, 5], seen: 0 },
+  leo: { name: 'leo', avatar: { game: 'granny' }, online: false, record: [2, 4], seen: 3 * 3600e3 },
+  zoe: { name: 'zoe', avatar: { game: 'bloxorz' }, online: false, record: [1, 1], seen: 26 * 3600e3 },
 };
 export const FRIENDS = Object.values(PEOPLE);
 export const COMPUTER = { name: 'Computer', computer: true };
@@ -47,7 +50,7 @@ const RULES = {
 export const rules = (slug) => RULES[slug];
 
 // ---------- the store ----------
-const KEY = 'julios:tabletop-prototype:v1';
+const KEY = 'julios:tabletop-prototype:v2';
 const listeners = new Set();
 let state; // loaded below, once seed() has what it needs
 function load() {
@@ -59,7 +62,8 @@ function set(update) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* until the tab closes */ }
   listeners.forEach((l) => l());
 }
-export const useTabletop = (select = (s) => s) => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => select(state));
+export const subscribeTabletop = (l) => { listeners.add(l); return () => listeners.delete(l); };
+export const useTabletop = (select = (s) => s) => useSyncExternalStore(subscribeTabletop, () => select(state));
 export const getTabletop = () => state;
 
 const MIN = 60000, HOUR = 60 * MIN;
@@ -69,29 +73,42 @@ const newId = () => `${Date.now().toString(36)}${(n++).toString(36)}${Math.rando
 // A few matches already going, so the tab looks lived in.
 function seed() {
   const now = Date.now();
-  const played = (slug, plies, mine = true) => {
-    let s = RULES[slug].start();
-    for (let i = 0; i < plies; i++) s = RULES[slug].step(s);
+  const logs = new Map();
+  const played = (slug, plies, mine = true, s = RULES[slug].start()) => {
+    const log = [];
+    const step = () => { const next = RULES[slug].step(s); log.push(...entries(slug, s, next)); s = next; };
+    for (let i = 0; i < plies; i++) step();
     // (land on the right side's turn)
-    while ((s.turn === 'a') !== mine && !RULES[slug].winner(s)) s = RULES[slug].step(s);
+    while ((s.turn === 'a') !== mine && !RULES[slug].winner(s)) step();
+    logs.set(s, log);
     return s;
   };
-  let sea = seabattle.start();
-  sea.ready = { a: true, b: true };
-  for (let i = 0; i < 9; i++) sea = RULES['sea-battle'].step(sea);
-  while (sea.turn !== 'a') sea = RULES['sea-battle'].step(sea);
-  const match = (game, opp, s, ago, more = {}) => ({ id: newId(), game, opp, kind: 'friend', state: s, status: 'play', updated: now - ago, feed: [], ...more });
+  // a whole game played out, ending the way we want it to
+  const finished = (slug, want, base = () => RULES[slug].start()) => {
+    for (let tries = 0; tries < 60; tries++) {
+      let s = base();
+      const log = [];
+      for (let i = 0; i < 800 && !RULES[slug].winner(s); i++) { const next = RULES[slug].step(s); log.push(...entries(slug, s, next)); s = next; }
+      if (RULES[slug].winner(s) === want) { logs.set(s, log); return s; }
+    }
+    return { ...base(), done: true };
+  };
+  const sea = played('sea-battle', 9, true, { ...seabattle.start(), ready: { a: true, b: true } });
+  const zoeChess = chess.play(chess.start(), { from: 52, to: 36, double: true });
+  logs.set(zoeChess, [{ by: 'me', text: 'e4' }]);
+  const match = (game, opp, s, ago, more = {}) => ({ id: newId(), game, opp, kind: 'friend', state: s, status: 'play', updated: now - ago, feed: [], log: logs.get(s) || [], ...more });
   return {
     as: 'member',          // who the prototype shows you as: 'member', 'guest' or 'young'
     matches: [
       match('checkers', 'mia', played('checkers', 8), 4 * MIN, { feed: [{ by: 'them', react: 'nice', at: now - 4 * MIN }] }),
-      match('sea-battle', 'kai', sea, 38 * MIN),
-      match('crazy-eights', 'ava', played('crazy-eights', 0), 2 * HOUR, { feed: [{ by: 'them', text: 'rematch from yesterday 😤', at: now - 2 * HOUR }] }),
-      match('chess', 'zoe', chess.play(chess.start(), { from: 52, to: 36, double: true }), 5 * HOUR, { hold: true }),
+      match('sea-battle', 'kai', sea, 38 * MIN, { feed: [{ by: 'them', text: 'how did you find my flagship', at: now - 40 * MIN }] }),
+      match('crazy-eights', 'ava', played('crazy-eights', 0), 2 * HOUR, { feed: [{ by: 'them', text: 'rematch from yesterday. you’re going down', at: now - 2 * HOUR }] }),
+      match('chess', 'zoe', zoeChess, 5 * HOUR, { hold: true }),
       match('checkers', 'leo', played('checkers', 12, false), 26 * HOUR, { hold: true }),
-      match('checkers', 'ava', { ...checkers.start(), done: true }, 30 * HOUR, { status: 'won' }),
-      match('sea-battle', 'mia', { ...seabattle.start(), done: true }, 52 * HOUR, { status: 'lost' }),
+      match('checkers', 'ava', finished('checkers', 'a'), 30 * HOUR, { status: 'won' }),
+      match('sea-battle', 'mia', finished('sea-battle', 'b', () => ({ ...seabattle.start(), ready: { a: true, b: true } })), 52 * HOUR, { status: 'lost' }),
     ],
+    sound: true,
     invites: [
       { id: newId(), game: 'chess', from: 'kai', at: now - 12 * MIN },
       { id: newId(), game: 'sea-battle', from: 'leo', at: now - 3 * HOUR },
@@ -102,6 +119,7 @@ function seed() {
 state = load();
 
 export const setAs = (as) => set({ as });
+export const setSound = (on) => set({ sound: on });
 export const reset = () => { clearTimers(); state = seed(); set({}); };
 
 export const whoseTurn = (m) => (m.status !== 'play' ? null : m.game === 'sea-battle' && !m.state.ready.a ? 'me' : m.state.turn === 'a' ? 'me' : 'them');
@@ -114,10 +132,30 @@ function finish(m) {
 
 // your move in match `id`: `next` is the game's state after it
 export function move(id, next) {
-  set((s) => ({
-    matches: s.matches.map((m) => (m.id === id ? finish({ ...m, state: next, updated: Date.now() }) : m)),
-  }));
+  const m = state.matches.find((x) => x.id === id);
+  if (!m) return;
+  const after = advance(m, next);
+  set((s) => ({ matches: s.matches.map((x) => (x.id === id ? after : x)) }));
+  noise(m, after);
   wake(id);
+}
+
+// the match after a move: its state, its log, and whether it's over
+function advance(m, next) {
+  const log = [...(m.log || []), ...entries(m.game, m.state, next)].slice(-200);
+  return finish({ ...m, state: next, log, updated: Date.now() });
+}
+
+// what the move sounded like, if you're looking at it
+function noise(m, after) {
+  if (!state.sound || window.location.pathname !== `/tabletop/${m.id}`) return;
+  const l = after.state.last || {};
+  if (after.status !== 'play') sound(after.status === 'won' ? 'win' : after.status === 'lost' ? 'lose' : 'move');
+  else if (m.game === 'sea-battle') sound(l.hit ? 'hit' : l.i != null ? 'splash' : 'move');
+  else if (m.game === 'crazy-eights') sound(l.drew ? 'draw' : 'card');
+  else if (l.took || l.cap != null) sound('capture');
+  else if (m.game === 'chess' && chess.inCheck(after.state)) sound('check');
+  else sound('move');
 }
 
 export function say(id, entry) {
@@ -129,7 +167,7 @@ export const setMatch = (id, patch) => set((s) => ({ matches: s.matches.map((m) 
 export function start(game, opp, kind) {
   const s = rules(game).start();
   if (game === 'sea-battle') s.ready = { a: false, b: true };
-  const m = { id: newId(), game, opp, kind, state: s, status: 'play', updated: Date.now(), feed: [], ...(kind === 'random' ? { chatOff: true } : null) };
+  const m = { id: newId(), game, opp, kind, state: s, status: 'play', updated: Date.now(), feed: [], log: [], ...(kind === 'random' ? { chatOff: true } : null) };
   if (kind === 'friend') m.feed.push({ by: 'system', text: `Invite sent to ${opp}. You can make the first move.`, at: Date.now() });
   if (kind === 'random') m.feed.push({ by: 'system', text: `Matched with ${opp}. Chat is off until one of you turns it on.`, at: Date.now() });
   set((st) => ({ matches: [m, ...st.matches] }));
@@ -171,8 +209,9 @@ function wake(id) {
     timers.delete(id);
     const now = state.matches.find((x) => x.id === id);
     if (!now || whoseTurn(now) !== 'them') return;
-    const next = finish({ ...now, state: rules(now.game).step(now.state), updated: Date.now() });
+    const next = advance(now, rules(now.game).step(now.state));
     set((s) => ({ matches: s.matches.map((x) => (x.id === id ? next : x)) }));
+    noise(now, next);
     if (whoseTurn(next) === 'them') return go(next.game === 'sea-battle' ? 650 : 500);
     if (now.kind !== 'computer') heard(next);
   }, wait));
@@ -187,7 +226,7 @@ function heard(m) {
   toast(null, p.name, { note, face: p, game: g, long: true, onClick: () => navigate(`/tabletop/${m.id}`) });
 }
 
-const BACK = ['nice', 'gg', 'whoa', 'oops', 'fire'];
+const BACK = ['nice', 'gg', 'whoa', 'oops', 'gl'];
 function answerBack(id) {
   const m = state.matches.find((x) => x.id === id);
   if (!m || m.hold || Math.random() < 0.4) return;
@@ -198,14 +237,15 @@ function answerBack(id) {
 state.matches.forEach((m) => wake(m.id));
 
 // ---------- chat ----------
-// Preset reactions for everyone; typed chat only for signed-in players 13 and up.
+// Quick chat for everyone (a few set phrases, like Game Center's); typed chat
+// only for signed-in players 13 and up, and only with friends.
 export const REACTIONS = [
-  { id: 'hi', emoji: '👋', text: 'Hi' },
-  { id: 'nice', emoji: '👏', text: 'Nice move' },
-  { id: 'whoa', emoji: '😮', text: 'Whoa' },
-  { id: 'oops', emoji: '😅', text: 'Oops' },
-  { id: 'fire', emoji: '🔥', text: 'On fire' },
-  { id: 'gg', emoji: '🤝', text: 'Good game' },
+  { id: 'hi', text: 'Hey!' },
+  { id: 'gl', text: 'Good luck' },
+  { id: 'nice', text: 'Nice move' },
+  { id: 'whoa', text: 'Didn’t see that coming' },
+  { id: 'oops', text: 'Oops' },
+  { id: 'gg', text: 'Good game' },
 ];
 // A stand-in for the real filter, which would run on the server before a message is sent.
 const BLOCKED = ['stupid', 'idiot', 'loser', 'hate you', 'shut up', 'snap', 'insta', 'discord', 'phone', 'address'];

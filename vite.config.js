@@ -49,6 +49,8 @@ const api = () => ({
 export default defineConfig({
   envPrefix: ['VITE_', 'NEXT_PUBLIC_CLERK_'],     // (the second is what Vercel's Clerk connection calls it)
   plugins: [react(), api()],
+  // Tabletop's preview shows a signed-in player (src/tabletop/demo.js); never on the live site.
+  define: { __TABLETOP_DEMO__: JSON.stringify(process.env.VERCEL_ENV !== 'production') },
   build: { rolldownOptions: { input: ['index.html', 'google.html'] } },
   server: { port: 5173, watch: { ignored: ['**/.localdb/**'] } },
 });
