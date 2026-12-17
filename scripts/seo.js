@@ -27,11 +27,24 @@ function clip(s, n = 160) {
   return s.slice(0, s.lastIndexOf(' ', n - 1)).replace(/[,;:.!?-]+$/, '') + '…';
 }
 
-function describe(g) {
+// "<Game> unblocked: play free online, no download." then as much of the
+// game's own description as fits in whole sentences (Google shows ~160 chars)
+function describe(g, n = 160) {
+  const lead = `${g.name} unblocked: play free online, no download.`;
   const genre = g.categories.map((c) => GENRES[c]).find(Boolean);
-  const about = g.description
-    || `${g.name} is ${genre ? `a ${genre} game` : 'a game'} you can play right in your browser, with no download and no sign-up.`;
-  return clip(`Play ${g.name} unblocked for free on Julio's. ${about}`);
+  const about = (g.description || '').replace(/\s+/g, ' ').trim();
+  if (!about) {
+    return clip(`${lead} ${genre ? `${/^[aeiou]/.test(genre) ? 'An' : 'A'} ${genre}` : 'A'} game you can play right in your browser on Julio's, with no sign-up.`, n);
+  }
+  let out = lead;
+  for (const sentence of about.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || []) {
+    const next = `${out} ${sentence.trim()}`;
+    if (next.length > n) break;
+    out = next;
+  }
+  if (out === lead) out = clip(`${lead} ${about}`, n);
+  else if (out.length + 18 <= n) out += ' Play on Julio\'s.';
+  return out;
 }
 
 function head(g) {
