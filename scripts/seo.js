@@ -38,7 +38,7 @@ function head(g) {
   const title = `${g.name} Unblocked - Play Free on Julio's`;
   const desc = describe(g);
   const link = url(`/play/${g.slug}`);
-  const image = SITE + (g.banner || g.icon);
+  const image = SITE + encodeURI(g.banner || g.icon);
   const ld = {
     '@context': 'https://schema.org', '@type': 'VideoGame', name: g.name, url: link, image,
     description: g.description || desc, genre: g.categories.map((c) => GENRES[c]).filter(Boolean),
