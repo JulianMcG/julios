@@ -14,7 +14,18 @@ import { useSyncExternalStore } from 'react';
 
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
-window.addEventListener('popstate', emit);
+
+// Google Analytics: the page load counts itself; each page change in the app is sent
+// here, once (the search box rewriting its words into the address isn't a new page)
+let counted = window.location.pathname + window.location.search;
+function count() {
+  const path = window.location.pathname + window.location.search;
+  if (path === counted) return;
+  counted = path;
+  const href = window.location.href;
+  setTimeout(() => window.gtag?.('event', 'page_view', { page_location: href, page_title: document.title }), 300);   // (after the tab title catches up)
+}
+window.addEventListener('popstate', () => { emit(); count(); });
 
 // (an address with a stray % in it can't be decoded)
 const decode = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
@@ -47,7 +58,7 @@ export function useRoute() {
 export function navigate(path, { replace = false, state = null, quiet = false } = {}) {
   if (path === window.location.pathname + window.location.search) return;
   history[replace ? 'replaceState' : 'pushState'](state, '', path);
-  if (!quiet) emit();
+  if (!quiet) { emit(); count(); }
 }
 
 export const back = () => history.back();
