@@ -92,7 +92,7 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
     .sort((a, b) => climb(b) - climb(a) || stat(b)[1] - stat(a)[1]);
 
   // two of the rows that take turns, chosen afresh every two days
-  const turns = shuffle(TURNS, seeded(`explore ${period} turns`)).map((t) => ({ ...t, games: stats ? t.pick(ctx) : [] }))
+  const turns = shuffle(TURNS, seeded(`explore ${period} turns`)).map((t) => ({ ...t, games: stats ? t.pick(ctx) : [], least: ENOUGH }))
     .filter((t) => t.games.length >= ENOUGH).slice(0, 2);
 
   // the genres: each game's place in its row goes by how much it was played (the ones
@@ -106,13 +106,13 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
       const tried = games.filter(stat).sort(byPlay);
       const rest = shuffle(games.filter((g) => !stat(g)), rand);
       const weight = tried.slice(0, 12).reduce((n, g) => n + players(g), 0) + 1;
-      return { key: c, title: label(c), games: [...tried, ...rest], seeAll: `/explore/${c}`, order: -Math.log(1 - rand()) / weight };
+      return { key: c, title: label(c), games: [...tried, ...rest], seeAll: `/explore/${c}`, least: 4, order: -Math.log(1 - rand()) / weight };
     })
     .filter((c) => c.games.length >= 4)
     .sort((a, b) => a.order - b.order);
 
   const rows = [];
-  if (rising.length >= ENOUGH) rows.push({ key: 'rising', title: 'Up and coming', games: rising });
+  if (rising.length >= ENOUGH) rows.push({ key: 'rising', title: 'Up and coming', games: rising, least: ENOUGH });
   cats.forEach((c, k) => {
     // one after the second genre, the other after the fifth
     if (k === 2 && turns[0]) rows.push(turns[0]);
@@ -120,5 +120,22 @@ export function planExplore(data, stats, period = stats?.period ?? periodNow()) 
     rows.push(c);
   });
   turns.forEach((t) => { if (!rows.includes(t)) rows.push(t); });
-  return rows.map(({ key, title, games, seeAll }) => ({ key, title, games: games.slice(0, ROW), seeAll }));
+  // (each with all its games: `apart` trims them, once it knows what's above)
+  return rows.map(({ key, title, games, seeAll, least }) => ({ key, title, games, seeAll, least }));
+}
+
+// The rows as they're shown, top to bottom: no game in a row that's also in the row
+// just above it (one can still turn up further down). A row left with fewer than its
+// `least` games isn't shown, and the next row goes by the one above that instead.
+// A row marked `fixed` is shown as it is.
+export function apart(rows) {
+  const shown = [];
+  let above = new Set();
+  for (const r of rows) {
+    const games = (r.fixed ? r.games : r.games.filter((g) => !above.has(g.slug))).slice(0, ROW);
+    if (!games.length || games.length < (r.least || 0)) continue;
+    shown.push({ ...r, games });
+    above = new Set(games.map((g) => g.slug));
+  }
+  return shown;
 }

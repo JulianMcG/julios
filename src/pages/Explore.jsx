@@ -7,7 +7,7 @@ import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
-import { planExplore, useExploreStats } from '../explore.js';
+import { apart, planExplore, useExploreStats } from '../explore.js';
 import Hero from '../components/Hero.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
 
@@ -298,7 +298,13 @@ export default function Explore({ data, category }) {
   const planned = useRef(null);
   if (ready && (!planned.current || (!still && planned.current.stats !== stats)))
     planned.current = { stats, rows: planExplore(data, stats) };
-  const rows = planned.current?.rows || [];
+  const rows = planned.current?.rows;
+  // (Trending moves every minute, so the rows under it are trimmed again when it does)
+  const shown = useMemo(() => apart([
+    { key: 'trending', title: 'Trending', games: trending, fixed: true },
+    ...(rows || []),
+    ...(ready ? [{ key: 'all', title: 'All Games', games: data.games, seeAll: '/explore/all' }] : []),
+  ]), [trending, rows, ready, data]);
   if (category) {
     const games = category === 'all' ? data.games : inCategory(data, category);
     return (
@@ -320,9 +326,7 @@ export default function Explore({ data, category }) {
         <h1 className="hero-title">Explore</h1>
       </header>
       <Featured data={data} />
-      <Row title="Trending" games={trending} />
-      {rows.map((r) => <Row key={r.key} title={r.title} games={r.games} seeAll={r.seeAll} />)}
-      {ready && <Row title="All Games" games={data.games.slice(0, 24)} seeAll="/explore/all" />}
+      {shown.map((r) => <Row key={r.key} title={r.title} games={r.games} seeAll={r.seeAll} />)}
     </div>
   );
 }
