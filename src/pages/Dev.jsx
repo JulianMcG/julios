@@ -792,8 +792,8 @@ function Banner({ d, game, onChange, onHold, onNote }) {
   const take = async (f) => { if (!f) return; try { onChange({ banner: await readBanner(f) }); } catch { onNote('That picture couldn’t be opened. Try a JPG or PNG.'); } };
   const choose = () => file.current.click();
   const drag = {
-    onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); onHold(); setHot(true); },
-    onDragLeave: () => setHot(false),
+    onDragOver: (e) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); e.stopPropagation(); onHold(); setHot(true); },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHot(false); },
     onDrop: (e) => { e.preventDefault(); e.stopPropagation(); onHold(); setHot(false); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/')); if (f) take(f); else onNote('Drop a picture here for the banner'); },
   };
   return (
@@ -808,7 +808,6 @@ function Banner({ d, game, onChange, onHold, onNote }) {
           <button type="button" className="dv-banner-x" aria-label="Remove the banner" title="Remove" onClick={() => onChange({ banner: game?.banner ? false : null })}><Icon icon={Cancel01Icon} size={14} /></button>
         </div>
       ) : hot && <Squircle radius={10} className="dv-banner-pic dv-banner-drop"><span className="lbl">Drop for the banner</span></Squircle>}
-      <p className="dv-says">{src ? 'Shown on the Featured card when it’s featured.' : 'Shown on the Featured card instead of the icon. Wide, 16:9.'}</p>
     </section>
   );
 }
