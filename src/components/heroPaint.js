@@ -32,6 +32,19 @@ function softBlur(makeCanvas, src, px) {
   return out;
 }
 
+// the same sum as CSS saturate(), done by hand where canvas filters don't work
+function saturatePixels(o, w, h, s) {
+  const im = o.getImageData(0, 0, w, h), d = im.data;
+  const a = 0.213 * (1 - s), b = 0.715 * (1 - s), c = 0.072 * (1 - s);
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], bl = d[i + 2];
+    d[i] = r * (a + s) + g * b + bl * c;
+    d[i + 1] = r * a + g * (b + s) + bl * c;
+    d[i + 2] = r * a + g * b + bl * (c + s);
+  }
+  o.putImageData(im, 0, 0);
+}
+
 export const loadIcon = async (src, size) => {
   try {
     const res = await fetch(src);
@@ -88,5 +101,6 @@ export async function paintWall(wall, makeCanvas, toBlob) {
   if (wall.saturate != null && canFilter(makeCanvas)) filters.push(`saturate(${wall.saturate})`);
   if (filters.length) o.filter = filters.join(' ');
   o.drawImage(blurred, -pad * k, -pad * k);
+  if (wall.saturate != null && !canFilter(makeCanvas)) saturatePixels(o, out.width, out.height, wall.saturate);
   return toBlob(out);
 }

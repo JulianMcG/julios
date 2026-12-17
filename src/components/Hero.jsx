@@ -21,6 +21,10 @@ import { inCategory } from '../data.js';
 // header sits a little faded
 const SOFT = 1.3;
 const BASE_OPACITY = 0.75;
+// light mode: the pale page colour washes the icons out, so the walls there get
+// a thinner veil and their colour turned back up (dark mode is left as it is)
+const LIGHT_VEIL = 0.75;
+const LIGHT_SATURATE = 1.6;
 
 // one pass of the pattern is a bit wider than this screen's widest view of the
 // tilted wall (not a fixed 2600px), so the pictures are no bigger than needed
@@ -125,9 +129,10 @@ async function toBitmap(blob) {
 async function picture(L, light) {
   const wall = {
     period: L.period, height: L.height, step: L.step, tile: L.tile, gap: L.gap,
-    blur: L.blur + SOFT, veil: L.veil, scale: L.scale,
+    blur: L.blur + SOFT, veil: light ? L.veil * LIGHT_VEIL : L.veil, scale: L.scale,
     tiles: L.tiles.map((t) => ({ r: t.r, c: t.c, src: t.game.icon })),
-    ...(light ? { light } : null),       // fades to the light page instead of the dark one
+    // fades to the light page instead of the dark one, in full colour
+    ...(light ? { light, saturate: LIGHT_SATURATE } : null),
   };
   const key = `/__header/${hash(JSON.stringify(wall))}.webp`;
   let store = null;
