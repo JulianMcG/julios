@@ -21,10 +21,12 @@ import { inCategory } from '../data.js';
 // header sits a little faded
 const SOFT = 1.3;
 const BASE_OPACITY = 0.75;
-// light mode: the pale page colour washes the icons out, so the walls there get
-// a thinner veil and their colour turned back up (dark mode is left as it is)
-const LIGHT_VEIL = 0.75;
-const LIGHT_SATURATE = 1.6;
+// light mode: the pale page colour washes the icons out, so there the walls get
+// a thinner veil, their colour turned back up, and a little less fading
+// (dark mode is left as it is)
+const LIGHT_VEIL = 0.55;
+const LIGHT_SATURATE = 2;
+const LIGHT_OPACITY = 0.85;
 
 // one pass of the pattern is a bit wider than this screen's widest view of the
 // tilted wall (not a fixed 2600px), so the pictures are no bigger than needed
@@ -227,7 +229,7 @@ export default function Hero({ data }) {
       const covered = document.documentElement.classList.contains('player-open');
       el.style.visibility = gone ? 'hidden' : '';
       if (!gone) {
-        el.style.opacity = (BASE_OPACITY * (1 - t)).toFixed(3);
+        el.style.opacity = ((light ? LIGHT_OPACITY : BASE_OPACITY) * (1 - t)).toFixed(3);
         el.style.filter = t > 0.02 ? `blur(${(t * 10).toFixed(1)}px)` : '';
         // redraw when the page scrolled, or when the drift is due another step
         if (y !== lastY || (!still && now - lastDraw > 1000 / DRIFT_FPS)) {
@@ -255,7 +257,7 @@ export default function Hero({ data }) {
       cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); mo.disconnect();
       window.removeEventListener('scroll', kick);
     };
-  }, [walls, calm]);
+  }, [walls, calm, light]);
 
   return (
     <div className={`hero${walls ? ' hero-ready' : ''}`} ref={ref} aria-hidden="true">
