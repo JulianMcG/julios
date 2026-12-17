@@ -129,7 +129,7 @@ async function picture(L, light) {
     tiles: L.tiles.map((t) => ({ r: t.r, c: t.c, src: t.game.icon })),
     // fades to the light page instead of the dark one, keeping the games' colour
     // (vivid: the pale veil would otherwise wash it out)
-    ...(light ? { light, vivid: true } : null),
+    ...(light ? { light, ...(/before/.test(location.search) ? null : { vivid: true }) } : null),   // TEST ONLY ?before
   };
   const key = `/__header/${hash(JSON.stringify(wall))}.webp`;
   let store = null;

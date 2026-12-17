@@ -8,6 +8,7 @@ const listen = (l) => { media.addEventListener('change', l); return () => media.
 export function useLight() {
   const theme = useStore((s) => s.theme);
   const device = useSyncExternalStore(listen, () => media.matches);
+  if (/forcelight/.test(location.search)) return true;   // TEST ONLY, never merge
   return theme === 'light' || (theme === 'auto' && device);
 }
 
