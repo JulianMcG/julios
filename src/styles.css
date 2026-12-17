@@ -283,6 +283,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* Rows */
 .row { margin-top: 26px; }
 .row-head { display: flex; align-items: center; justify-content: space-between; padding-right: var(--gutter); margin-bottom: 15px; }
+/* above the row below it, whose padding (room for the hover shadow) reaches up behind
+   this header: See all stays clickable. A lifted card (also z-index 1, later) still
+   casts its shadow over it */
+.row-head { position: relative; z-index: 1; }
 .row-head h2 { font-size: 20px; display: flex; align-items: center; }
 .row-head h2 { isolation: isolate; }
 /* a tilted icon tucked behind the end of the title, whose letters are edged in
@@ -301,7 +305,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .see-all svg { opacity: 0.7; }
 .row-scroll {
   display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity;
-  padding: 12px var(--gutter) 18px 0; margin-top: -12px; margin-bottom: -10px; scrollbar-width: none;
+  /* a scroller clips whatever leaves its padding box, so the padding is the room the
+     lifted card's shadow gets (about 22px above and 24px below the card); the negative
+     margins give that room back, so the rows sit exactly where they did */
+  padding: 30px var(--gutter) 40px 0; margin-top: -30px; margin-bottom: -32px; scrollbar-width: none;
   /* reach the screen's left edge (under the sidebar and its blur) while the
      first card still rests where the page content starts */
   margin-left: calc(-1 * var(--lead)); padding-left: var(--lead); scroll-padding-left: var(--lead);
