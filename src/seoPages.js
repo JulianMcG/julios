@@ -1,6 +1,7 @@
-// What Google reads for the home page and Explore: the page's own title and the
-// description under it. (Once the app runs, the tab says just "Julio's".) scripts/seo.js writes
-// Explore's into dist/explore/index.html; the home page's are in index.html.
+// What Google reads for the home page and Explore: the title and the description under it.
+// The home page's own <title> is just "Julio's" (its title here goes on the share tags);
+// Explore's page title is this one until the app runs and the tab switches to "Julio's".
+// scripts/seo.js writes Explore's into dist/explore/index.html; the home page's are in index.html.
 export const SEO_PAGES = {
   home: {
     title: 'Unblocked Games - Play Free Games Online | Julio\'s',

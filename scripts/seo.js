@@ -112,7 +112,8 @@ function homeHead() {
       },
     ],
   };
-  return { title, tags: [...tags({ title, desc, link: `${SITE}/`, image: LOGO, card: 'summary' }), ldTag(ld)] };
+  // the tab says just "Julio's" from the first moment (no switch on load); the longer title stays on the share tags
+  return { title: 'Julio\'s', tags: [...tags({ title, desc, link: `${SITE}/`, image: LOGO, card: 'summary' }), ldTag(ld)] };
 }
 function exploreHead() {
   const { title, description: desc } = SEO_PAGES.explore;
