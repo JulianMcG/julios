@@ -506,6 +506,7 @@ const FILTERS = [
   ['cats', 'No genre', (g) => !genresOf(g.categories).length],
   ['about', 'No description', (g) => !g.description],
   ['icon', 'No icon', (g) => !g.icon],
+  ['banner', 'No banner', (g) => !g.banner],
 ];
 function Games({ list, drafts, at, menu, onPick, onAdd, onDelete, onMenu, find, me, onLet }) {
   const [text, setText] = useState('');
@@ -524,7 +525,7 @@ function Games({ list, drafts, at, menu, onPick, onAdd, onDelete, onMenu, find, 
   }, [filter]);
   const found = useMemo(() => (text.trim() ? search(list, text) : list.games).filter(test), [list, text, test]);
   const bySlug = useMemo(() => Object.fromEntries(list.games.map((g) => [g.slug, g])), [list]);
-  const mine = drafts.filter((d) => d.name.toLowerCase().includes(text.trim().toLowerCase()) && test({ categories: d.cats, description: d.about, icon: d.pic || bySlug[d.slug]?.icon }));
+  const mine = drafts.filter((d) => d.name.toLowerCase().includes(text.trim().toLowerCase()) && test({ categories: d.cats, description: d.about, icon: d.pic || bySlug[d.slug]?.icon, banner: bannerOf(d, bySlug[d.slug]) }));
   const rest = useMemo(() => found.filter((g) => !drafts.some((d) => d.slug === g.slug)), [found, drafts]);
   const tick = (k, name) => <MenuItem key={k} on={filter.includes(k)} onClick={() => setFilter(filter.includes(k) ? filter.filter((x) => x !== k) : [...filter, k])}>{name}</MenuItem>;
   useEffect(() => {
