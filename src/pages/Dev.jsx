@@ -20,7 +20,8 @@ import { navigate } from '../router.js';
 import { SANDBOX, keepSandboxed } from '../guard.js';
 import { useLight } from '../theme.js';
 
-const call = (body) => ask('dev', 'POST', body).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
+// TEST ONLY: ?mockdev fakes the panel's sign-in; Publish sends nothing and says what it would have sent
+const call = (body) => location.search.includes('mockdev') ? Promise.resolve(body.do === 'hello' ? { ready: true, connected: true } : { error: `Test, nothing sent. Would send: ${(body.changes || []).map((c) => `${c.name}: ${c.banner === false ? 'banner off' : typeof c.banner === 'string' ? `new banner (${c.banner.slice(5, c.banner.indexOf(';'))}, ${Math.round(c.banner.length * 0.75 / 1024)} KB)` : 'banner unchanged'}`).join('; ')}` }) : ask('dev', 'POST', body).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
 const latest = () => fetch('/games.json', { cache: 'no-store' }).then((r) => r.json());
 // Trending is never picked here. The special genres are picked, but behind their own
 // button, and a game still needs an ordinary genre as well.

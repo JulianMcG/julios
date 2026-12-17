@@ -41,7 +41,8 @@ function flowWidth(vw) {
 
 function Featured({ data }) {
   const { openGame } = useContext(PlayerContext);
-  const picks = useMemo(() => dailyPicks(data, 5), [data]);
+  // TEST ONLY: ?mockbanner gives today's first pick a test banner
+  const picks = useMemo(() => dailyPicks(data, 5).map((g, k) => (k === 0 && location.search.includes('mockbanner') ? { ...g, banner: '/banners/games/test-banner.webp' } : g)), [data]);
   const [i, setI] = useState(0);             // the card in the middle (a place in `cards`)
   const [hold, setHold] = useState(false);
   const [moving, setMoving] = useState(false);   // being scrolled or dragged

@@ -25,7 +25,11 @@ import './panel.css';
 export default function App() {
   const data = useGames();
   const route = useRoute();
-  const { user, navPosition, calm } = useStore((s) => s);
+  const store = useStore((s) => s);
+  // TEST ONLY: ?mockdev opens the developer panel without signing in
+  const mock = location.search.includes('mockdev');
+  const { navPosition, calm } = store;
+  const user = mock ? { username: 'julian' } : store.user;
   useSettings();
   const [player, setPlayer] = useState(null); // { slug, rect, closing }
 
