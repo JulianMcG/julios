@@ -4,11 +4,15 @@
 // tags), so Google can tell the games apart before any script runs. Vercel serves
 // these files before the catch-all rewrite in vercel.json, so nothing changes for
 // people: the app starts exactly as it does now.
-// Also writes dist/sitemap.xml and dist/robots.txt.
+// The home page gets its own title, description and share tags too, plus who's behind
+// the site (Organization and WebSite structured data: the name, address and logo
+// Google can use for the site name and a knowledge panel), and Explore gets a page
+// like the games'. Also writes dist/sitemap.xml and dist/robots.txt.
 // (Games published from the developer panel are a commit to main, which rebuilds
 // the site, so new games get their page with no extra step.)
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { SEO_PAGES } from '../src/seoPages.js';
 
 const SITE = 'https://julios.games';
 const GENRES = {
@@ -60,23 +64,61 @@ function head(g) {
   };
   return {
     title,
-    tags: [
-      `<meta name="description" content="${esc(desc)}" />`,
-      `<link rel="canonical" href="${esc(link)}" />`,
-      `<meta property="og:type" content="website" />`,
-      `<meta property="og:site_name" content="Julio's" />`,
-      `<meta property="og:title" content="${esc(title)}" />`,
-      `<meta property="og:description" content="${esc(desc)}" />`,
-      `<meta property="og:url" content="${esc(link)}" />`,
-      `<meta property="og:image" content="${esc(image)}" />`,
-      `<meta name="twitter:card" content="${g.banner ? 'summary_large_image' : 'summary'}" />`,
-      `<meta name="twitter:title" content="${esc(title)}" />`,
-      `<meta name="twitter:description" content="${esc(desc)}" />`,
-      `<meta name="twitter:image" content="${esc(image)}" />`,
-      `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
-    ],
+    tags: [...tags({ title, desc, link, image, card: g.banner ? 'summary_large_image' : 'summary' }), ldTag(ld)],
   };
 }
+
+// the head tags every page has: description, canonical address and share tags
+function tags({ title, desc, link, image, card = 'summary_large_image' }) {
+  return [
+    `<meta name="description" content="${esc(desc)}" />`,
+    `<link rel="canonical" href="${esc(link)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:site_name" content="Julio's" />`,
+    `<meta property="og:title" content="${esc(title)}" />`,
+    `<meta property="og:description" content="${esc(desc)}" />`,
+    `<meta property="og:url" content="${esc(link)}" />`,
+    `<meta property="og:image" content="${esc(image)}" />`,
+    `<meta name="twitter:card" content="${card}" />`,
+    `<meta name="twitter:title" content="${esc(title)}" />`,
+    `<meta name="twitter:description" content="${esc(desc)}" />`,
+    `<meta name="twitter:image" content="${esc(image)}" />`,
+  ];
+}
+const ldTag = (ld) => `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+
+// The square logo (at least 112px, readable on white) is the one Google can show
+// beside the name.
+const LOGO = `${SITE}/favicon.png`;
+function homeHead() {
+  const { title, description: desc } = SEO_PAGES.home;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Julio\'s', alternateName: ['Julios', 'julios.games'],
+        url: `${SITE}/`, publisher: { '@id': `${SITE}/#organization` },
+      },
+      {
+        '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Julio\'s', alternateName: 'Julios', url: `${SITE}/`,
+        logo: { '@type': 'ImageObject', url: LOGO, width: 256, height: 256 },
+        description: desc,
+        // sameAs: [ ...the official Julio's profiles, once there are some to list ],
+      },
+    ],
+  };
+  return { title, tags: [...tags({ title, desc, link: `${SITE}/`, image: LOGO, card: 'summary' }), ldTag(ld)] };
+}
+function exploreHead() {
+  const { title, description: desc } = SEO_PAGES.explore;
+  return { title, tags: tags({ title, desc, link: `${SITE}/explore`, image: LOGO, card: 'summary' }) };
+}
+
+// the shell with its <title> and head tags swapped for a page's own
+const SHELL_TAGS = /\s*<(meta (name="description"|property="og:[^"]+"|name="twitter:[^"]+") [^>]*|link rel="canonical" [^>]*)>|\s*<script type="application\/ld\+json">.*?<\/script>/g;
+const withHead = (shell, { title, tags: t }) => shell
+  .replace(SHELL_TAGS, '')
+  .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>\n    ${t.join('\n    ')}`);
 
 export default function seo() {
   let out = 'dist';
@@ -87,17 +129,15 @@ export default function seo() {
     async closeBundle() {
       const shell = await fs.readFile(path.join(out, 'index.html'), 'utf8');
       const { games } = JSON.parse(await fs.readFile(path.join(out, 'games.json'), 'utf8'));
-      if (!shell.includes('<title>Julio\'s</title>')) throw new Error('seo: index.html has no <title>Julio\'s</title> to replace');
-      for (const g of games) {
-        const { title, tags } = head(g);
-        // (the page's own description and share tags make way for the game's)
-        const html = shell
-          .replace(/\s*<meta (name="description"|property="og:[^"]+"|name="twitter:[^"]+") [^>]*>/g, '')
-          .replace('<title>Julio\'s</title>', `<title>${esc(title)}</title>\n    ${tags.join('\n    ')}`);
-        const dir = path.join(out, 'play', g.slug);
-        await fs.mkdir(dir, { recursive: true });
-        await fs.writeFile(path.join(dir, 'index.html'), html);
-      }
+      if (!/<title>[^<]*<\/title>/.test(shell)) throw new Error('seo: index.html has no <title> to replace');
+      const write = async (dir, html) => {
+        await fs.mkdir(path.join(out, dir), { recursive: true });
+        await fs.writeFile(path.join(out, dir, 'index.html'), html);
+      };
+      for (const g of games) await write(path.join('play', g.slug), withHead(shell, head(g)));
+      await write('explore', withHead(shell, exploreHead()));
+      // (last: index.html is also what every other address gets)
+      await fs.writeFile(path.join(out, 'index.html'), withHead(shell, homeHead()));
       const today = new Date().toISOString().slice(0, 10);
       const pages = ['/', '/explore', ...games.map((g) => `/play/${g.slug}`)];
       await fs.writeFile(path.join(out, 'sitemap.xml'), [
@@ -114,7 +154,7 @@ export default function seo() {
         '',
         `Sitemap: ${SITE}/sitemap.xml`, '',
       ].join('\n'));
-      console.log(`seo: ${games.length} game pages, sitemap.xml, robots.txt`);
+      console.log(`seo: home page, Explore, ${games.length} game pages, sitemap.xml, robots.txt`);
     },
   };
 }

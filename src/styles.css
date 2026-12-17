@@ -319,6 +319,9 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 
 .card {
   flex: none; width: var(--card); text-align: left; scroll-snap-align: start;
+  /* (a link, so it looks and behaves like the button it was: no link colour or
+     underline, no dragging it out, no link preview on a long press) */
+  color: inherit; text-decoration: none; -webkit-user-drag: none; -webkit-touch-callout: none;
   /* a button centres its contents: pin icon and name to the top so a two-line
      name grows downwards and never pushes the icon out of line */
   display: flex; flex-direction: column; justify-content: flex-start; align-self: flex-start;

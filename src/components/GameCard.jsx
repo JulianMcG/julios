@@ -50,7 +50,12 @@ export function Thumb({ game, size }) {
 export const GameCard = memo(function GameCard({ game }) {
   const { openGame } = useContext(PlayerContext);
   const ref = useRef(null);
-  const open = () => {
+  // A real link to the game's page, so search engines can follow it from here (and
+  // a middle-click or Cmd-click opens it in a new tab); a plain click opens the
+  // player in place, as it always has.
+  const open = (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     const el = ref.current?.querySelector('[data-thumb]');
     openGame(game.slug, el?.getBoundingClientRect());
   };
@@ -78,9 +83,10 @@ export const GameCard = memo(function GameCard({ game }) {
     wrap.style.setProperty('--ry', '0deg');
   };
   return (
-    <button
+    <a
       ref={ref}
-      type="button"
+      href={`/play/${encodeURIComponent(game.slug)}`}
+      draggable={false}
       className="card"
       onClick={open}
       onPointerMove={tilt}
@@ -89,7 +95,7 @@ export const GameCard = memo(function GameCard({ game }) {
     >
       <Thumb game={game} />
       <span className="card-name">{game.name}</span>
-    </button>
+    </a>
   );
 });
 
