@@ -204,7 +204,7 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, o
   );
 }
 
-// The game's picture fills the card. Along the bottom, on a fade of its own colour:
+// The game's picture fills the card: its banner, or its icon blown up. Along the bottom, on a fade of its own colour:
 // its name and a line about it, with Play across from them. More opens it up: the
 // picture blurs where it is, the name rises to the top and the whole description
 // comes up under it.
@@ -227,10 +227,11 @@ function FlowPanel({ game: g, onPlay, live, onTurn }) {
   }, [more]);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
   return (
-    <Squircle ref={panel} radius={14} className={`flow-panel${more ? ' more' : ''}`} border="#ffffff" borderOpacity={0.1}
+    <Squircle ref={panel} radius={14} className={`flow-panel${more ? ' more' : ''}${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, '--tint': c0 }}>
-      <img src={g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <img src={g.icon} alt="" className="flow-blur" decoding="async" draggable={false} aria-hidden="true" />
+      {/* its banner if it has one, or else its icon, blown up */}
+      <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
+      <img src={g.banner || g.icon} alt="" className="flow-blur" decoding="async" draggable={false} aria-hidden="true" />
       <div className="flow-shade" />
       <div className="flow-deep" />
       <div className="flow-kicker lbl">Featured today</div>

@@ -587,6 +587,19 @@
 .dv-special.open .dv-special-arrow { transform: rotate(180deg); }
 .dv-special.has:not(.open)::after { content: ''; width: 5px; height: 5px; margin-left: 1px; border-radius: 50%; background: currentColor; }
 .dv-about { height: 108px; padding: 9px 12px; }
+/* a game's banner: as wide as the Featured card, with an x to take it off */
+.dv-head:has(+ .dv-banner, + .dv-banner-drop) { margin-bottom: 8px; }
+.dv-banner { position: relative; transition: transform 0.15s; }
+.dv-banner.hot { transform: scale(1.03); }
+.dv-banner-pic { display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; padding: 0; border: 0; background: var(--surface); }
+.dv-banner-pic img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.15s; }
+.dv-banner-pic:hover img { opacity: 0.85; }
+.dv-banner-drop { display: grid; place-items: center; font-size: 13px; color: var(--text-2); background: var(--surface-2); }
+.dv-banner-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  color: #fff; background: rgba(12, 12, 15, 0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.15s, background 0.15s; cursor: pointer; }
+.dv-banner:hover .dv-banner-x, .dv-banner-x:focus-visible { opacity: 1; }
+.dv-banner-x:hover { background: rgba(12, 12, 15, 0.8); }
+@media (hover: none) { .dv-banner-x { opacity: 1; } }
 .dv-says { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .dv-link { display: flex; align-items: center; gap: 6px; color: var(--text-2); transition: color 0.15s; }
 .dv-link:hover { color: var(--text); }

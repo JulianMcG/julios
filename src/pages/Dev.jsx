@@ -29,11 +29,17 @@ const genresOf = (cats) => cats.filter((c) => c !== 'trending' && !SPECIAL.inclu
 const specialOf = (cats) => SPECIAL.filter((c) => cats.includes(c));
 const MAX_SEND = 3_300_000;        // about as much as one request can carry
 
-// A draft: { id, slug (null if it's new), name, code, about, cats, pic, remove }
-const blank = () => ({ id: `new:${crypto.randomUUID()}`, slug: null, name: '', code: '', about: '', cats: [], pic: null, remove: false });
-const fromGame = (g) => ({ id: `game:${g.slug}`, slug: g.slug, name: g.name, code: '', about: g.description || '', cats: g.categories, pic: null, remove: false });
-const sameAs = (d, g) => !d.remove && !d.code.trim() && !d.pic && d.name === g.name && d.about === (g.description || '') && [...d.cats].sort().join() === [...g.categories].sort().join();
-const empty = (d) => !d.slug && !d.name && !d.code && !d.about && !d.pic && !d.cats.length;
+// A draft: { id, slug (null if it's new), name, code, about, cats, pic, banner, remove }
+// (banner: a new picture, false to take the old one off, null to leave it as it is)
+const blank = () => ({ id: `new:${crypto.randomUUID()}`, slug: null, name: '', code: '', about: '', cats: [], pic: null, banner: null, remove: false });
+const fromGame = (g) => ({ id: `game:${g.slug}`, slug: g.slug, name: g.name, code: '', about: g.description || '', cats: g.categories, pic: null, banner: null, remove: false });
+const sameAs = (d, g) => !d.remove && !d.code.trim() && !d.pic && d.banner == null && d.name === g.name && d.about === (g.description || '') && [...d.cats].sort().join() === [...g.categories].sort().join();
+const empty = (d) => !d.slug && !d.name && !d.code && !d.about && !d.pic && !d.banner && !d.cats.length;
+// the banner it has, counting what's not published yet
+const bannerOf = (d, game) => (typeof d.banner === 'string' ? d.banner : d.banner === false ? null : game?.banner || null);
+// banners are wide, like the Featured card on a big screen (a phone shows the middle of it)
+const BANNER = [1280, 720];
+const readBanner = (file) => shrink(file, ...BANNER);
 
 // everything that's stopping it being published, or null
 const checked = new Map();        // (checking a big game's code takes a moment, so only once)
@@ -157,7 +163,7 @@ export default function Dev({ who }) {
     if (typeof what === 'function') what = what(d);       // (worked out from the very latest)
     const next = { ...d, ...what };
     const g = next.slug && list.games.find((x) => x.slug === next.slug);
-    const key = what.cats || what.pic || what.remove ? null : id + Object.keys(what);
+    const key = what.cats || what.pic || what.remove || 'banner' in what ? null : id + Object.keys(what);
     if (g && sameAs(next, g)) type(now.current.filter((x) => x.id !== id), key);
     else type(now.current.some((x) => x.id === id) ? now.current.map((x) => (x.id === id ? next : x)) : [next, ...now.current], key);
   }, [get, list, type]);
@@ -259,7 +265,7 @@ export default function Dev({ who }) {
   useEffect(() => {
     if (!waiting) return undefined;
     let stop = false;
-    const same = (a, b) => a && ['name', 'description', 'icon', 'external'].every((k) => a[k] === b[k]) && String(a.categories) === String(b.categories);
+    const same = (a, b) => a && ['name', 'description', 'icon', 'banner', 'external'].every((k) => a[k] === b[k]) && String(a.categories) === String(b.categories);
     const look = async () => {
       const live = await latest().catch(() => null);
       if (stop || !live) return;
@@ -276,7 +282,7 @@ export default function Dev({ who }) {
     try { return await send(going); } finally { working.current = false; }
   };
   const send = async (going) => {
-    const changes = going.map((d) => (d.remove ? { slug: d.slug, name: d.name, remove: true } : { ...(d.slug ? { slug: d.slug } : null), name: d.name, code: d.code, categories: d.cats, description: d.about, ...d.pic }));
+    const changes = going.map((d) => (d.remove ? { slug: d.slug, name: d.name, remove: true } : { ...(d.slug ? { slug: d.slug } : null), name: d.name, code: d.code, categories: d.cats, description: d.about, ...d.pic, ...(d.banner != null && { banner: d.banner }) }));
     // a really big batch goes in a few goes
     const loads = [[]];
     let size = 0;
@@ -295,7 +301,8 @@ export default function Dev({ who }) {
       // (its picture and code aren't on the site for a couple of minutes: show the ones from here till then)
       const here = (g, was) => {
         const d = load.find((x) => (x[0].slug || slugOf(x[0].name)) === g.slug)?.[1], old = was.games.find((x) => x.slug === g.slug);
-        return { ...g, code: d?.code.trim() ? d.code : old?.code, isNew: !old || old.isNew, ...(d?.pic || (old?.icon?.startsWith('data:') ? { icon: old.icon } : null)) };
+        const banner = typeof d?.banner === 'string' ? d.banner : d?.banner === false ? null : old?.banner?.startsWith('data:') && old.banner;
+        return { ...g, code: d?.code.trim() ? d.code : old?.code, isNew: !old || old.isNew, ...(d?.pic || (old?.icon?.startsWith('data:') ? { icon: old.icon } : null)), ...(banner && { banner }) };
       };
       setList((was) => ({ ...was, games: [...was.games.filter((g) => !gone.includes(g.slug) && !r.games.some((x) => x.slug === g.slug)), ...r.games.map((g) => here(g, was))].sort((a, b) => a.name.localeCompare(b.name)) }));
       setSent((x) => { const touched = [...gone, ...r.games.map((g) => g.slug)], old = x && !x.live ? x : { games: [], gone: [] }; return { games: [...old.games.filter((g) => !touched.includes(g.slug)), ...r.games], gone: [...old.gone.filter((s) => !touched.includes(s)), ...gone], live: false, at: Date.now() }; });
@@ -764,6 +771,7 @@ function Details({ d, game, list, wrong, onChange, onHold, onNote }) {
                 </AnimatePresence>
               </div>
             </section>
+            <Banner d={d} game={game} onChange={onChange} onHold={onHold} onNote={onNote} />
             <section>
               <Head name="Description" label="Add description" onAdd={about ? null : () => { setAbout(true); requestAnimationFrame(() => words.current?.focus()); }} />
               {about && <Squircle as="textarea" ref={words} radius={6} className="dv-input dv-about" value={d.about} maxLength={1000} placeholder="What it is and how to play" aria-label="Description" onChange={(e) => onChange({ about: e.target.value })} />}
@@ -772,6 +780,36 @@ function Details({ d, game, list, wrong, onChange, onHold, onNote }) {
         )}
       </div>
     </aside>
+  );
+}
+
+// The wide picture the Featured card shows when this game is featured (without one,
+// the card blows up its icon). Click it or drop a picture on it to change it.
+function Banner({ d, game, onChange, onHold, onNote }) {
+  const file = useRef(null);
+  const [hot, setHot] = useState(false);
+  const src = bannerOf(d, game);
+  const take = async (f) => { if (!f) return; try { onChange({ banner: await readBanner(f) }); } catch { onNote('That picture couldn’t be opened. Try a JPG or PNG.'); } };
+  const choose = () => file.current.click();
+  const drag = {
+    onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); onHold(); setHot(true); },
+    onDragLeave: () => setHot(false),
+    onDrop: (e) => { e.preventDefault(); e.stopPropagation(); onHold(); setHot(false); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/')); if (f) take(f); else onNote('Drop a picture here for the banner'); },
+  };
+  return (
+    <section className="dv-banner-sec" {...drag}>
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files[0]); e.target.value = ''; }} />
+      <Head name="Banner" label="Add banner" onAdd={src ? null : choose} />
+      {src ? (
+        <div className={`dv-banner${hot ? ' hot' : ''}`}>
+          <Squircle as="button" type="button" radius={10} className="dv-banner-pic" aria-label="Change the banner" title="Click, or drop a picture here" onClick={choose}>
+            <img src={src} alt="" draggable={false} />
+          </Squircle>
+          <button type="button" className="dv-banner-x" aria-label="Remove the banner" title="Remove" onClick={() => onChange({ banner: game?.banner ? false : null })}><Icon icon={Cancel01Icon} size={14} /></button>
+        </div>
+      ) : hot && <Squircle radius={10} className="dv-banner-pic dv-banner-drop"><span className="lbl">Drop for the banner</span></Squircle>}
+      <p className="dv-says">{src ? 'Shown on the Featured card when it’s featured.' : 'Shown on the Featured card instead of the icon. Wide, 16:9.'}</p>
+    </section>
   );
 }
 

@@ -59,8 +59,18 @@ function picture(icon, slug) {
   return { path: `icons/${slug}-${createHash('md5').update(data).digest('hex').slice(0, 6)}.${m[1]}`, data };
 }
 
-// Adds a game, or changes the one with this slug.
-function saveGame({ slug: old, name: rawName, code, icon, color, clear, categories: rawCats, description: rawDesc }) {
+// A game's banner: the wide picture its Featured card shows instead of the icon.
+const KINDS = { webp: (b) => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP', png: (b) => b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a', jpeg: (b) => b.subarray(0, 3).toString('hex') === 'ffd8ff' };
+function wide(banner, slug) {
+  const m = /^data:image\/(webp|png|jpeg);base64,([A-Za-z0-9+/]+=*)$/.exec(banner);
+  const data = m && Buffer.from(m[2], 'base64');
+  if (!data || !KINDS[m[1]](data) || data.length > 1_500_000) throw new Oops('That banner couldn’t be used. Try a different picture.');
+  return { path: `banners/games/${slug}-${createHash('md5').update(data).digest('hex').slice(0, 6)}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`, data };
+}
+
+// Adds a game, or changes the one with this slug. `banner`: a new picture, false to
+// take it off, or left out to keep what's there.
+function saveGame({ slug: old, name: rawName, code, icon, color, clear, banner, categories: rawCats, description: rawDesc }) {
   const name = text(rawName, 60), description = text(rawDesc, 1000);
   if (!name) throw new Oops('Type the game’s name first.');
   const slug = old ?? slugOf(name);
@@ -69,6 +79,7 @@ function saveGame({ slug: old, name: rawName, code, icon, color, clear, categori
   if (made?.error) throw new Oops(made.error);
   if (old === undefined && typeof icon !== 'string') throw new Oops('Add an icon first.');
   const pic = typeof icon === 'string' ? picture(icon, slug) : null;
+  const ban = typeof banner === 'string' ? wide(banner, slug) : null;
   const colors = Array.isArray(color) && color.length === 2 && color.every((c) => /^#[0-9a-f]{6}$/.test(c)) ? color : ['#2c2d35', '#1a1a20'];
   let game;
   const plan = (was) => {
@@ -86,6 +97,8 @@ function saveGame({ slug: old, name: rawName, code, icon, color, clear, categori
     if (description !== (before?.description || '')) delete game.controls;       // (worked out from the old one)
     if (made) game.external = made.external;
     if (pic) { game.icon = `/${pic.path}`; game.color = colors; if (clear) game.clear = true; else delete game.clear; }
+    if (ban) game.banner = `/${ban.path}`;
+    else if (banner === false) delete game.banner;
     const games = [...was.games];
     if (before) games[at] = game;
     else {
@@ -96,6 +109,8 @@ function saveGame({ slug: old, name: rawName, code, icon, color, clear, categori
     if (made) files[pagePath(slug)] = made.html;
     if (pic) files[`public/${pic.path}`] = pic.data;
     if (pic && before?.icon && before.icon !== game.icon && !games.some((g) => g.icon === before.icon)) files[`public${before.icon}`] = null;
+    if (ban) files[`public/${ban.path}`] = ban.data;
+    if (before?.banner && before.banner !== game.banner && !games.some((g) => g.banner === before.banner)) files[`public${before.banner}`] = null;
     return { message: `${before ? 'Change' : 'Add'} ${name}`, list: { ...was, games }, files };
   };
   return { plan, done: () => ({ game }) };
@@ -108,6 +123,7 @@ function removeGame({ slug }) {
     const games = was.games.filter((g) => g !== game);
     const files = { [pagePath(game.slug)]: null };
     if (game.icon && !games.some((g) => g.icon === game.icon)) files[`public${game.icon}`] = null;
+    if (game.banner && !games.some((g) => g.banner === game.banner)) files[`public${game.banner}`] = null;
     return { message: `Remove ${game.name}`, list: { ...was, games }, files };
   };
   return { plan, done: () => ({}) };
