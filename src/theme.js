@@ -8,6 +8,7 @@ const listen = (l) => { media.addEventListener('change', l); return () => media.
 export function useLight() {
   const theme = useStore((s) => s.theme);
   const device = useSyncExternalStore(listen, () => media.matches);
+  if (/forcelight/.test(location.search)) return true;   // TEST BRANCH ONLY, never merge
   return theme === 'light' || (theme === 'auto' && device);
 }
 
@@ -17,6 +18,7 @@ export function useSettings() {
   useLayoutEffect(() => {
     const el = document.documentElement;
     el.dataset.theme = light ? 'light' : 'dark';
+    el.classList.toggle('fade-opt', /fade=opt/.test(location.search));   // TEST BRANCH ONLY
     el.classList.toggle('big-text', st.bigText);
     el.classList.toggle('contrast', st.contrast);
     el.classList.toggle('calm', st.calm);
