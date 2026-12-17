@@ -68,6 +68,15 @@ export async function paintWall(wall, makeCanvas, toBlob) {
       if (im) g.drawImage(im, x, y, wall.tile, wall.tile);
       g.fillStyle = `rgba(${wall.light ? '245, 245, 247' : '16, 17, 21'}, ${wall.veil})`;   // depth: a veil of the page colour
       g.fillRect(x, y, wall.tile, wall.tile);
+      if (wall.vivid && im) {
+        // a pale veil washes colour out. Keep the veil's lightness (the depth,
+        // and the calm), but take the hue and saturation back from the icon
+        g.globalCompositeOperation = 'color';
+        if (canFilter(makeCanvas)) g.filter = 'saturate(1.5)';
+        g.drawImage(im, x, y, wall.tile, wall.tile);
+        g.filter = 'none';
+        g.globalCompositeOperation = 'source-over';
+      }
       g.restore();
       // the same 10% white inner stroke as the game cards
       g.beginPath();

@@ -127,7 +127,9 @@ async function picture(L, light) {
     period: L.period, height: L.height, step: L.step, tile: L.tile, gap: L.gap,
     blur: L.blur + SOFT, veil: L.veil, scale: L.scale,
     tiles: L.tiles.map((t) => ({ r: t.r, c: t.c, src: t.game.icon })),
-    ...(light ? { light } : null),       // fades to the light page instead of the dark one
+    // fades to the light page instead of the dark one, keeping the games' colour
+    // (vivid: the pale veil would otherwise wash it out)
+    ...(light ? { light, vivid: true } : null),
   };
   const key = `/__header/${hash(JSON.stringify(wall))}.webp`;
   let store = null;
