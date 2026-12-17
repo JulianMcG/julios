@@ -1,5 +1,5 @@
-// What Google shows for the home page and Explore: the tab title (App.jsx keeps it
-// once the app is running) and the description under it. scripts/seo.js writes
+// What Google reads for the home page and Explore: the page's own title and the
+// description under it. (Once the app runs, the tab says just "Julio's".) scripts/seo.js writes
 // Explore's into dist/explore/index.html; the home page's are in index.html.
 export const SEO_PAGES = {
   home: {

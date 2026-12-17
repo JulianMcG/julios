@@ -18,7 +18,6 @@ import { navigate, useRoute } from './router.js';
 import { useStore } from './store.js';
 import { setPlaying, unseen, useFriends } from './friends.js';
 import { DEVS } from './names.js';
-import { SEO_PAGES } from './seoPages.js';
 import { useSettings } from './theme.js';
 import './panel.css';
 
@@ -81,14 +80,12 @@ export default function App() {
   const on = game && !player.closing ? game.slug : null;
   useEffect(() => { setPlaying(on); }, [on]);
 
-  // tab title: "(3) <game> - Julio's" while playing, otherwise the page's own title
-  // (the home page and Explore have the ones Google shows, see seoPages.js) or
-  // "(3) Julio's"; the number is unread notifications
+  // tab title: "(3) <game> - Julio's" while playing, otherwise "(3) Julio's"; the number is unread notifications
+  // (the page's own <title>, the one search engines read, is set in scripts/seo.js; the tab switches to these once the app runs, as on game pages)
   const friends = useFriends();
   const unread = friends.ready ? unseen(friends) : 0;
   const gameName = on ? game.name : null;
-  const pageTitle = (page.page === 'home' ? SEO_PAGES.home : page.page === 'explore' && !page.category ? SEO_PAGES.explore : null)?.title || 'Julio\'s';
-  useEffect(() => { document.title = `${unread ? `(${unread}) ` : ''}${gameName ? `${gameName} - Julio's` : pageTitle}`; }, [unread, gameName, pageTitle]);
+  useEffect(() => { document.title = `${unread ? `(${unread}) ` : ''}${gameName ? `${gameName} - ` : ''}Julio's`; }, [unread, gameName]);
 
   if (!data) return <div className="boot" />;
   if (route.page === 'header') return <HeaderLab data={data} />;
