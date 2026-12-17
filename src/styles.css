@@ -696,6 +696,9 @@ img.icon-img { position: relative; }
   color: var(--text); color-scheme: dark;
 }
 [data-theme='light'] .flow-dim { background: rgba(245, 245, 247, 0.55); }
+/* the fade under a featured card's words lightens toward the page instead of darkening */
+[data-theme='light'] .flow-shade { --deep: color-mix(in srgb, var(--tint, #f5f5f7) 22%, #f5f5f7); }
+[data-theme='light'] .flow-deep { background: linear-gradient(180deg, rgba(245, 245, 247, 0.5) 0%, rgba(245, 245, 247, 0.32) 45%, rgba(245, 245, 247, 0.58) 100%); }
 [data-theme='light'] .dot-fill { background: var(--text); }
 [data-theme='light'] .card:hover .thumb-wrap { filter: drop-shadow(0 12px 18px rgba(20, 21, 26, 0.22)); }
 [data-theme='light'] .panel-dim { background: rgba(20, 21, 26, 0.32); }
