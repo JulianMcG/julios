@@ -103,7 +103,12 @@ function homeHead() {
         '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Julio\'s', alternateName: 'Julios', url: `${SITE}/`,
         logo: { '@type': 'ImageObject', url: LOGO, width: 256, height: 256 },
         description: desc,
-        // sameAs: [ ...the official Julio's profiles, once there are some to list ],
+        // Julio's own accounts elsewhere, which tell Google they're all the same Julio's
+        sameAs: [
+          'https://www.instagram.com/julios.games',
+          'https://www.tiktok.com/@julios.games',
+          'https://www.wikidata.org/wiki/Q142711678',
+        ],
       },
     ],
   };
