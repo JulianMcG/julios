@@ -6,12 +6,15 @@
 <title>Julio's Emulator</title>
 <link rel="stylesheet" href="https://use.typekit.net/kco0hmq.css" />
 <!--
-  Julio's Emulator. Drop a game file (a ROM) in and it's kept in this browser
-  (IndexedDB, plus a short list in localStorage that the Julio's page reads for the
-  My Emulations row). Nothing is uploaded to Julio's. Games play in EmulatorJS
-  (https://github.com/EmulatorJS/EmulatorJS, GPL-3.0), loaded unchanged from its own CDN.
-  Its own bar over the game is hidden: Save, Load and Controls are buttons in the
-  Julio's player bar, which reaches them through window.__juliosEmu below.
+  Julio's Emulator. Drop a game file (a ROM) in and it turns into a cartridge for
+  its console, with its box art on the label when the public libretro-thumbnails
+  library has it (only the game's name is looked up there; the file never leaves
+  this browser). Name and picture can be changed before it's added. Added games are
+  kept in this browser (IndexedDB, plus a short list in localStorage that the Julio's
+  page reads for the My Emulations row). Games play in EmulatorJS
+  (https://github.com/EmulatorJS/EmulatorJS, GPL-3.0), loaded unchanged from its CDN.
+  Its own bar over the game is hidden: saves and controls are menus in the Julio's
+  player bar, which reaches them through window.__juliosEmu below.
   Opened as /games/julios-emulator/index.html          the drop screen and your list
           or /games/julios-emulator/index.html?rom=<id> that game, playing
 -->
@@ -19,21 +22,36 @@
   :root { color-scheme: dark; --bg: #101115; --surface: #1a1a20; --line: #26272d; --text: #f0f0f1; --text-2: #c4c5cc; --muted: #8d8e96; --accent: #8b7dff; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'pacaembu', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { overflow-x: hidden; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-  .home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 48px 24px; gap: 28px; }
+  .home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 56px 24px; gap: 28px; transition: opacity .35s, filter .35s, transform .35s; }
+  body.staging .home { opacity: 0; filter: blur(8px); transform: scale(.97); pointer-events: none; }
   h1 { margin: 0; font-weight: 400; font-size: 28px; letter-spacing: -0.02em; }
   .muted { color: var(--muted); }
   .drop {
-    width: min(560px, 100%); padding: 44px 28px; border-radius: 22px; text-align: center;
-    border: 1.5px dashed rgb(255 255 255 / 0.18); background: var(--surface);
-    display: flex; flex-direction: column; align-items: center; gap: 12px; transition: border-color .15s, background .15s, transform .15s;
+    position: relative; width: min(560px, 100%); padding: 46px 28px 40px; border-radius: 24px; text-align: center; cursor: pointer;
+    background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; flex-direction: column; align-items: center; gap: 12px; transition: box-shadow .2s, background .2s, transform .2s;
   }
-  body.over .drop { border-color: var(--accent); background: #1f1c33; transform: scale(1.01); }
+  .drop:hover { background: #1d1d24; }
+  body.over .drop { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .5); background: #202028; transform: scale(1.015); }
+  .ghosts { position: relative; width: 150px; height: 92px; margin-bottom: 6px; }
+  .ghosts span { position: absolute; bottom: 0; border-radius: 6px 6px 4px 4px; background: linear-gradient(#34353d, #24252b); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 10px 20px rgb(0 0 0 / .35); transition: transform .35s cubic-bezier(.2,.9,.3,1.2); }
+  .ghosts span::after { content: ''; position: absolute; left: 14%; right: 14%; top: 26%; bottom: 22%; border-radius: 3px; background: rgb(255 255 255 / .07); }
+  .ghosts span:nth-child(1) { left: 8px; width: 52px; height: 70px; transform: rotate(-12deg); }
+  .ghosts span:nth-child(2) { left: 47px; width: 58px; height: 84px; z-index: 1; background: linear-gradient(#45464f, #2c2d34); }
+  .ghosts span:nth-child(3) { right: 8px; width: 50px; height: 62px; transform: rotate(11deg); }
+  .drop:hover .ghosts span:nth-child(1), body.over .ghosts span:nth-child(1) { transform: rotate(-18deg) translate(-6px, -4px); }
+  .drop:hover .ghosts span:nth-child(2), body.over .ghosts span:nth-child(2) { transform: translateY(-8px); }
+  .drop:hover .ghosts span:nth-child(3), body.over .ghosts span:nth-child(3) { transform: rotate(17deg) translate(6px, -4px); }
   .drop .big { font-size: 20px; }
   .drop p { margin: 0; line-height: 1.45; }
-  .pill { padding: 9px 16px; border-radius: 999px; background: #fff; color: #111; font-size: 14px; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 999px; background: #fff; color: #111; font-size: 14.5px; transition: filter .15s, transform .15s, background .15s; white-space: nowrap; }
   .pill.ghost { background: rgb(255 255 255 / 0.08); color: var(--text); }
-  .pill:hover { filter: brightness(0.92); }
+  .pill.ghost:hover { background: rgb(255 255 255 / 0.13); }
+  .pill:not(.ghost):hover { filter: brightness(0.92); }
+  .pill:active { transform: scale(.97); }
+  .pill.small { height: 32px; padding: 0 14px; font-size: 13.5px; }
   .small { font-size: 13px; line-height: 1.45; }
   .ask { width: min(560px, 100%); display: none; flex-direction: column; gap: 12px; }
   .ask.on { display: flex; }
@@ -41,7 +59,7 @@
   .list { width: min(560px, 100%); display: flex; flex-direction: column; gap: 2px; }
   .list h2 { font-weight: 400; font-size: 17px; margin: 0 0 8px; }
   .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .item .ic { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+  .item .ic { width: 44px; height: 44px; border-radius: 6px; flex: none; object-fit: cover; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
   .item .nm { flex: 1; min-width: 0; }
   .item .nm b { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .acts { display: flex; gap: 6px; }
@@ -53,6 +71,35 @@
   body.missing .gone { display: grid; }
   body.missing .home, body.missing #game { display: none; }
   input[type=file] { display: none; }
+
+  /* ---- the cartridge stage: a dropped game, in 3D, before it's added ---- */
+  .stage { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 24px;
+    background: radial-gradient(ellipse at 50% 38%, rgb(var(--tint, 90 90 110) / .32), transparent 62%), rgb(10 10 13 / .82); opacity: 0; transition: opacity .35s; }
+  body.staging .stage { display: flex; }
+  .stage.in { opacity: 1; }
+  .scene { position: relative; perspective: 1300px; perspective-origin: 50% 40%; display: grid; place-items: center; }
+  .float { animation: float 5.5s ease-in-out infinite; transform-style: preserve-3d; }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  .cart { position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.8,.25,1); will-change: transform; }
+  .cart img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; user-select: none; backface-visibility: visible; }
+  .cart .art { opacity: 0; transition: opacity .7s; }
+  .cart.has-art .art { opacity: 1; }
+  .cart .sheen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: var(--mask) center / 100% 100% no-repeat; mask: var(--mask) center / 100% 100% no-repeat; }
+  .cart .sheen::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .42), transparent); transform: skewX(-12deg); }
+  .cart.shine .sheen::before { animation: shine 1.1s cubic-bezier(.4,0,.2,1); }
+  @keyframes shine { to { left: 130%; } }
+  .shadow { position: absolute; left: 50%; bottom: -46px; width: 74%; height: 34px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .6), transparent); filter: blur(4px); animation: shadow 5.5s ease-in-out infinite; }
+  @keyframes shadow { 50% { transform: translateX(-50%) scale(.9); opacity: .75; } }
+  .meta { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(460px, 100%); transition: opacity .3s, transform .3s; }
+  .name { width: 100%; text-align: center; font: inherit; font-size: 28px; letter-spacing: -0.02em; color: var(--text); background: none; border: 0; outline: none; padding: 4px 10px; border-radius: 12px; transition: background .15s; }
+  .name:hover { background: rgb(255 255 255 / .05); }
+  .name:focus { background: rgb(255 255 255 / .08); }
+  .sys { font-size: 14px; color: var(--muted); }
+  .status { font-size: 13px; color: var(--muted); min-height: 18px; display: flex; align-items: center; gap: 8px; }
+  .status .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+  .stage.leaving .meta { opacity: 0; transform: translateY(14px); }
 
   /* ---- EmulatorJS, in Julio's clothes ---- */
   /* nothing of its own over the game: the buttons are in the Julio's bar */
@@ -93,9 +140,10 @@
 <div class="home">
   <h1>Julio's Emulator</h1>
   <label class="drop" id="drop">
+    <span class="ghosts" aria-hidden="true"><span></span><span></span><span></span></span>
     <span class="big">Drag a game file here</span>
     <p class="muted small">NES, SNES, N64, Game Boy, GBA, DS, Virtual Boy, Sega, PlayStation, Atari and more.<br>Your games stay in this browser. Nothing is uploaded.</p>
-    <span class="pill">Choose a file</span>
+    <span class="pill small" style="margin-top:6px">Choose a file</span>
     <input type="file" id="file">
   </label>
   <div class="ask" id="ask">
@@ -105,15 +153,33 @@
   <p class="error small" id="error"></p>
   <div class="list" id="list"></div>
 </div>
+
+<div class="stage" id="stage" aria-modal="true" role="dialog" aria-labelledby="cname">
+  <div class="scene" id="scene">
+    <div class="float"><div class="cart" id="cart"></div></div>
+    <div class="shadow"></div>
+  </div>
+  <div class="meta">
+    <input class="name" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
+    <span class="sys" id="csys"></span>
+    <span class="status" id="cstatus"></span>
+    <div class="actions">
+      <button type="button" class="pill ghost" id="cpic">Change picture</button>
+      <button type="button" class="pill ghost" id="ccancel">Cancel</button>
+      <button type="button" class="pill" id="cadd">Add to My Emulations</button>
+    </div>
+    <input type="file" id="picfile" accept="image/*">
+  </div>
+</div>
+
 <div id="game"></div>
 <div class="gone"><p>That game isn't on this computer anymore.<br><span class="muted small">Games you add stay in the browser you added them in.</span></p></div>
-
 <script>
 (function () {
   // ---- systems: EmulatorJS core names, and the file endings that tell us which ----
   var SYSTEMS = [
     ['nes', 'NES', 'NES', ['nes', 'fds', 'unif', 'unf']],
-    ['snes', 'SNES', 'SNES', ['smc', 'sfc', 'fig', 'swc', 'bs', 'gd3', 'gd7', 'dx2', 'bsx']],
+    ['snes', 'Super Nintendo', 'SNES', ['smc', 'sfc', 'fig', 'swc', 'bs', 'gd3', 'gd7', 'dx2', 'bsx']],
     ['n64', 'Nintendo 64', 'N64', ['n64', 'z64', 'v64']],
     ['gb', 'Game Boy / Color', 'GB', ['gb', 'gbc']],
     ['gba', 'Game Boy Advance', 'GBA', ['gba']],
@@ -133,27 +199,45 @@
     ['coleco', 'ColecoVision', 'CV', ['col']],
   ];
   var byCore = {}; SYSTEMS.forEach(function (s) { byCore[s[0]] = s; });
+  var ext = function (name) { return (name.split('.').pop() || '').toLowerCase(); };
   function coreFor(name) {
-    var ext = (name.split('.').pop() || '').toLowerCase();
-    for (var i = 0; i < SYSTEMS.length; i++) if (SYSTEMS[i][3].indexOf(ext) >= 0) return SYSTEMS[i][0];
+    var e = ext(name);
+    for (var i = 0; i < SYSTEMS.length; i++) if (SYSTEMS[i][3].indexOf(e) >= 0) return SYSTEMS[i][0];
     return null;      // .zip, .7z, .bin, .iso...: we ask
   }
+  // a few consoles had a colour model with carts (and box art) of their own
+  function variantFor(core, name, cgb) {
+    var e = ext(name);
+    if (core === 'gb' && (e === 'gbc' || cgb)) return 'gbc';
+    if (core === 'ngp' && e === 'ngc') return 'ngpc';
+    if (core === 'ws' && e === 'wsc') return 'wsc';
+    return core;
+  }
+  var CART_NAME = { gb: 'Game Boy', gbc: 'Game Boy Color', ngpc: 'Neo Geo Pocket Color', wsc: 'WonderSwan Color', psx: 'PlayStation', pce: 'PC Engine' };
+  var cartLabel = function (v, core) {
+    var n = CART_NAME[v] || (byCore[core] || [0, core])[1];
+    return v === 'psx' ? n + ' disc' : v === 'pce' ? n + ' HuCard' : n + ' cartridge';
+  };
 
   // ---- where games are kept: the files in IndexedDB, a short list in localStorage ----
   var LIST = 'julios:emulations';
   function list() { try { return JSON.parse(localStorage.getItem(LIST)) || []; } catch (e) { return []; } }
   function setList(l) { localStorage.setItem(LIST, JSON.stringify(l)); }
+  var dbp = null;
   function db() {
-    return new Promise(function (ok, no) {
-      var r = indexedDB.open('julios-emulator', 2);
+    if (dbp) return dbp;
+    dbp = new Promise(function (ok, no) {
+      var r = indexedDB.open('julios-emulator', 3);
       r.onupgradeneeded = function () {
         var d = r.result;
         if (!d.objectStoreNames.contains('roms')) d.createObjectStore('roms');
-        if (!d.objectStoreNames.contains('states')) d.createObjectStore('states');   // one save per game, by its id
+        if (!d.objectStoreNames.contains('states')) d.createObjectStore('states');   // saves: "<game id>:<time>"
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');       // box art name lists, kept a week
       };
       r.onsuccess = function () { ok(r.result); };
-      r.onerror = function () { no(r.error); };
+      r.onerror = function () { dbp = null; no(r.error); };
     });
+    return dbp;
   }
   function idb(mode, fn, store) {
     store = store || 'roms';
@@ -169,9 +253,9 @@
   var get = function (id) { return idb('readonly', function (s) { return s.get(id); }); };
   var del = function (id) { return idb('readwrite', function (s) { return s.delete(id); }); };
 
-  // a colour of its own for each game's tile, from its name
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; }
-  var tidy = function (name) { return name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '').trim() || name; };
+  var tidy = function (name) { return name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '').replace(/\s+/g, ' ').trim() || name; };
+  var titleCase = function (s) { return s.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); };
 
   // Inside Julio's, the page around us opens games and shows the row
   var inJulios = window.parent !== window;
@@ -179,33 +263,421 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var err = function (t) { $('error').textContent = t || ''; };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 
-  function add(file, core) {
-    err('');
-    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    var entry = { id: id, name: tidy(file.name), file: file.name, core: core, size: file.size, added: Date.now(), hue: hue(file.name) };
-    return put(id, file).then(function () {
-      var l = list(); l.unshift(entry);
-      setList(l);
-      $('ask').classList.remove('on');
-      if (inJulios) tell({ type: 'emulation-added', id: id });
-      else draw();
-    }).catch(function () { err('That game couldn’t be saved in this browser. It may be out of space.'); });
+  // ---- what the file says about itself: the title in its header, where there is one ----
+  function header(file, core) {
+    var size = file.size;
+    var want = core === 'snes' ? 0x10200 : core === 'segaMD' ? 0x200 : core === 'gb' || core === 'gba' || core === 'n64' || core === 'nds' ? 0x200 : 0;
+    if (!want) return Promise.resolve({});
+    return file.slice(0, want).arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf);
+      var str = function (from, to) {
+        var s = '';
+        for (var i = from; i < to && i < b.length; i++) s += (b[i] >= 32 && b[i] < 127) ? String.fromCharCode(b[i]) : ' ';
+        return s.replace(/\s+/g, ' ').trim();
+      };
+      if (core === 'gba') return { title: str(0xA0, 0xAC) };
+      if (core === 'nds') return { title: str(0, 12) };
+      if (core === 'gb') return { title: str(0x134, 0x143), cgb: (b[0x143] & 0x80) === 0x80 };
+      if (core === 'segaMD') return { title: str(0x100, 0x104) === 'SEGA' ? (str(0x150, 0x180) || str(0x120, 0x150)) : '' };
+      if (core === 'n64') {
+        var m = (b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]) >>> 0, t = b.slice(0x20, 0x34);
+        if (m === 0x37804012) for (var i = 0; i < t.length; i += 2) { var x = t[i]; t[i] = t[i + 1]; t[i + 1] = x; }
+        else if (m !== 0x80371240) return {};
+        b = t; return { title: str(0, 20) };
+      }
+      if (core === 'snes') {
+        var base = size % 1024 === 512 ? 512 : 0;
+        var at = [0x7FC0, 0xFFC0];
+        for (var k = 0; k < at.length; k++) {
+          var o = base + at[k];
+          if (o + 0x20 > b.length) continue;
+          var comp = b[o + 0x1C] | b[o + 0x1D] << 8, sum = b[o + 0x1E] | b[o + 0x1F] << 8;
+          if ((comp + sum) === 0xFFFF) return { title: str(o, o + 21) };
+        }
+      }
+      return {};
+    }).catch(function () { return {}; });
   }
 
+  // ---- cartridges: one shape for each console, drawn as SVG ----
+  // w, h: the front face; t: how thick it is; c: plastic; e: its edges; r: corner radii
+  // (top-left, top-right, bottom-right, bottom-left); cut: a clipped top-right corner;
+  // arch: a curved top; L: the label [x, y, w, h, radius]; deco: its moulded details
+  var SHAPES = {
+    nes: { w: 120, h: 136, t: 17, c: '#ababb0', e: '#7c7c82', r: [4, 4, 3, 3], L: [12, 30, 96, 72, 2], deco: 'nes' },
+    snes: { w: 128, h: 100, t: 15, c: '#c8c8ce', e: '#93939a', r: [22, 22, 4, 4], L: [24, 24, 80, 56, 3], deco: 'snes' },
+    n64: { w: 116, h: 80, t: 16, c: '#4c4d54', e: '#2c2d32', r: [6, 6, 4, 4], arch: 7, L: [18, 14, 80, 46, 3], deco: 'n64' },
+    gb: { w: 57, h: 65, t: 8, c: '#bdbdc2', e: '#8c8c92', r: [2, 0, 3, 3], cut: 8, L: [6, 15, 45, 37, 2], deco: 'gb' },
+    gbc: { w: 57, h: 65, t: 8, c: '#3c3d44', e: '#212226', r: [2, 0, 3, 3], cut: 8, L: [6, 15, 45, 37, 2], deco: 'gb' },
+    gba: { w: 57, h: 35, t: 6, c: '#585961', e: '#35363b', r: [3, 3, 3, 3], L: [7, 8, 43, 23, 2], deco: 'gba' },
+    nds: { w: 35, h: 33, t: 4, c: '#42434a', e: '#25262a', r: [2, 2, 2, 2], cut: 5, L: [4, 4, 27, 21, 1.5], deco: 'nds' },
+    segaMD: { w: 105, h: 125, t: 16, c: '#202024', e: '#0c0c0f', r: [5, 5, 3, 3], L: [10, 30, 85, 86, 2], deco: 'md' },
+    sega32x: { w: 105, h: 112, t: 16, c: '#202024', e: '#0c0c0f', r: [5, 5, 3, 3], L: [10, 28, 85, 74, 2], deco: 'md' },
+    segaMS: { w: 100, h: 132, t: 12, c: '#202024', e: '#0c0c0f', r: [3, 3, 3, 3], L: [10, 10, 80, 94, 2], deco: 'grip' },
+    segaGG: { w: 68, h: 54, t: 9, c: '#232327', e: '#0e0e11', r: [4, 4, 3, 3], L: [8, 6, 52, 34, 2], deco: 'grip' },
+    psx: { w: 130, h: 115, t: 10, c: '#1b1b1f', e: '#0a0a0c', r: [2, 2, 2, 2], L: [13, 4, 113, 107, 1], deco: 'case' },
+    atari2600: { w: 80, h: 98, t: 20, c: '#202024', e: '#0c0c0f', r: [4, 4, 3, 3], L: [8, 8, 64, 50, 2], deco: 'grip' },
+    atari7800: { w: 80, h: 98, t: 20, c: '#2d2d32', e: '#141417', r: [4, 4, 3, 3], L: [8, 8, 64, 50, 2], deco: 'grip' },
+    lynx: { w: 58, h: 46, t: 5, c: '#9e9ea4', e: '#74747a', r: [6, 6, 2, 2], arch: 4, L: [7, 10, 44, 28, 2] },
+    pce: { w: 85, h: 54, t: 2.5, c: '#dadbdf', e: '#a7a8ad', r: [3, 3, 3, 3], L: [8, 6, 69, 36, 2], deco: 'pce' },
+    ngp: { w: 46, h: 40, t: 6, c: '#242428', e: '#0e0e11', r: [3, 3, 3, 3], L: [5, 5, 36, 26, 2] },
+    ngpc: { w: 46, h: 40, t: 6, c: '#242428', e: '#0e0e11', r: [3, 3, 3, 3], L: [5, 5, 36, 26, 2] },
+    ws: { w: 50, h: 45, t: 6, c: '#2c2d32', e: '#131316', r: [3, 3, 3, 3], L: [5, 5, 40, 30, 2] },
+    wsc: { w: 50, h: 45, t: 6, c: '#2c2d32', e: '#131316', r: [3, 3, 3, 3], L: [5, 5, 40, 30, 2] },
+    coleco: { w: 80, h: 88, t: 16, c: '#1e1e22', e: '#0b0b0d', r: [4, 4, 3, 3], L: [8, 8, 64, 52, 2], deco: 'grip' },
+    vb: { w: 80, h: 66, t: 12, c: '#1e1e22', e: '#0b0b0d', r: [4, 4, 3, 3], L: [8, 6, 64, 44, 2], deco: 'vb' },
+    other: { w: 100, h: 110, t: 14, c: '#9c9ca2', e: '#6d6d73', r: [4, 4, 3, 3], L: [10, 12, 80, 70, 2], deco: 'grip' },
+  };
+  var shapeFor = function (v) { return SHAPES[v] || SHAPES.other; };
+  var light = function (hex) { var n = parseInt(hex.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) > 110; };
+
+  // the outline of the front face
+  function outline(s) {
+    var w = s.w, h = s.h, r = s.r, a = s.arch || 0, cut = s.cut || 0;
+    var d = 'M0 ' + (a + r[0]);
+    if (r[0]) d += 'Q0 ' + a + ' ' + r[0] + ' ' + a;
+    var right = w - (cut || r[1]);
+    d += a ? 'Q' + w / 2 + ' ' + (-a) + ' ' + right + ' ' + a : 'L' + right + ' 0';
+    if (cut) d += 'L' + w + ' ' + (a + cut);
+    else if (r[1]) d += 'Q' + w + ' ' + a + ' ' + w + ' ' + (a + r[1]);
+    d += 'L' + w + ' ' + (h - r[2]);
+    if (r[2]) d += 'Q' + w + ' ' + h + ' ' + (w - r[2]) + ' ' + h;
+    d += 'L' + r[3] + ' ' + h;
+    if (r[3]) d += 'Q0 ' + h + ' 0 ' + (h - r[3]);
+    return d + 'Z';
+  }
+  // moulded grooves: a dark line with a lit edge under it
+  function grooves(s, x1, x2, y1, y2, step, vertical) {
+    var lt = light(s.c), dark = lt ? 'rgba(0,0,0,.2)' : 'rgba(0,0,0,.55)', lit = lt ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.07)';
+    var sw = Math.max(.35, s.w / 260), out = '';
+    if (vertical) for (var x = x1; x <= x2 + .01; x += step) out += '<path d="M' + x + ' ' + y1 + 'V' + y2 + '" stroke="' + dark + '" stroke-width="' + sw + '"/><path d="M' + (x + sw) + ' ' + y1 + 'V' + y2 + '" stroke="' + lit + '" stroke-width="' + sw + '"/>';
+    else for (var y = y1; y <= y2 + .01; y += step) out += '<path d="M' + x1 + ' ' + y + 'H' + x2 + '" stroke="' + dark + '" stroke-width="' + sw + '"/><path d="M' + x1 + ' ' + (y + sw) + 'H' + x2 + '" stroke="' + lit + '" stroke-width="' + sw + '"/>';
+    return out;
+  }
+  function deco(s) {
+    var L = s.L, w = s.w, h = s.h;
+    switch (s.deco) {
+      case 'nes': return grooves(s, 10, 110, 6, 24, 3.6) + grooves(s, 22, 98, 109, 130, 6, true);
+      case 'snes': return grooves(s, 6, 18, 30, 86, 4) + grooves(s, 110, 122, 30, 86, 4) + '<rect x="44" y="5" width="40" height="6" rx="3" fill="rgba(0,0,0,.12)"/>';
+      case 'n64': return grooves(s, 22, 94, 66, 76, 3);
+      case 'gb': return grooves(s, 6, 43, 3.5, 10.5, 2.3) + '<path d="M24.5 56.5h8l-4 5z" fill="rgba(0,0,0,.18)"/>';
+      case 'gba': return '<rect x="20" y="0" width="17" height="3" rx="1" fill="rgba(0,0,0,.35)"/>';
+      case 'nds': return grooves(s, 7, 28, 27.5, 30.5, 1.5);
+      case 'md': return grooves(s, 10, 95, 6, 24, 3.6);
+      case 'grip': return grooves(s, 10, w - 10, L[1] + L[3] + 6, h - 6, 4);
+      case 'case': return '<rect x="0" y="0" width="11" height="' + h + '" fill="rgba(255,255,255,.06)"/>' + grooves(s, 3, 8, 4, h - 4, 2.5, true);
+      case 'pce': var g = ''; for (var x = 14; x < 72; x += 5) g += '<rect x="' + x + '" y="45" width="3" height="6" rx=".6" fill="#c9a24a"/>'; return g;
+      case 'vb': return '<rect x="8" y="55" width="64" height="2.2" rx="1" fill="#c3222b"/>';
+      default: return '';
+    }
+  }
+  // the label: the game's box art, or its name on its own colours
+  function label(s, g, art) {
+    var L = s.L, x = L[0], y = L[1], w = L[2], h = L[3];
+    var clip = '<clipPath id="lc"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + L[4] + '"/></clipPath>';
+    var body;
+    if (art) {
+      body = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#111"/><image href="' + art + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"/>';
+    } else {
+      var hu = g.hue == null ? 250 : g.hue;
+      var fs = Math.min(w * .14, h * .2), max = Math.max(6, Math.floor(w * .84 / (fs * .56)));
+      var words = (g.name || '?').split(/\s+/), lines = [], cur = '';
+      words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length > max && cur) { lines.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); });
+      if (cur) lines.push(cur);
+      if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = lines[2].replace(/.{0,2}$/, '…'); }
+      var tx = x + w * .08, ty = y + h - h * .1 - (lines.length - 1) * fs * 1.08;
+      body = '<defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hu + ' 72% 60%)"/><stop offset="1" stop-color="hsl(' + ((hu + 45) % 360) + ' 62% 26%)"/></linearGradient></defs>' +
+        '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#lg)"/>' +
+        '<circle cx="' + (x + w * .82) + '" cy="' + (y + h * .2) + '" r="' + (h * .55) + '" fill="rgba(255,255,255,.1)"/>' +
+        '<text x="' + tx + '" y="' + (y + h * .16) + '" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="' + (fs * .42) + '" font-weight="600" fill="rgba(255,255,255,.72)" letter-spacing=".04em">' + esc((byCore[g.core] || [0, 0, ''])[2]) + '</text>' +
+        lines.map(function (ln, i) { return '<text x="' + tx + '" y="' + (ty + i * fs * 1.08) + '" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="' + fs + '" font-weight="700" fill="#fff">' + esc(ln) + '</text>'; }).join('');
+    }
+    return clip + '<g clip-path="url(#lc)">' + body +
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#sh)"/></g>' +
+      '<rect x="' + (x + .25) + '" y="' + (y + .25) + '" width="' + (w - .5) + '" height="' + (h - .5) + '" rx="' + L[4] + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width=".5"/>';
+  }
+  var svgUrl = function (svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); };
+  function front(s, g, art) {
+    var d = outline(s), lt = light(s.c);
+    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 4 + '" height="' + s.h * 4 + '">' +
+      '<defs><linearGradient id="bd" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="' + (lt ? .28 : .1) + '"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="' + (lt ? .16 : .3) + '"/></linearGradient>' +
+      '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + d + '" fill="' + s.c + '"/>' + deco(s) + label(s, g, art) +
+      '<path d="' + d + '" fill="url(#bd)"/>' +
+      '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .5 : .14) + ')" stroke-width="' + Math.max(.4, s.w / 200) + '"/></svg>');
+  }
+  function slab(s, fill) {
+    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 2 + '" height="' + s.h * 2 + '"><path d="' + outline(s) + '" fill="' + fill + '"/></svg>');
+  }
+  function shade(hex, k) {
+    var n = parseInt(hex.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
+    return '#' + ((1 << 24) | f(n >> 16) << 16 | f(n >> 8 & 255) << 8 | f(n & 255)).toString(16).slice(1);
+  }
+
+  // ---- box art, from the public libretro-thumbnails library on GitHub ----
+  // Only the game's name goes there; the file itself never leaves this browser.
+  var REPO = {
+    nes: 'Nintendo_-_Nintendo_Entertainment_System', snes: 'Nintendo_-_Super_Nintendo_Entertainment_System', n64: 'Nintendo_-_Nintendo_64',
+    gb: 'Nintendo_-_Game_Boy', gbc: 'Nintendo_-_Game_Boy_Color', gba: 'Nintendo_-_Game_Boy_Advance', nds: 'Nintendo_-_Nintendo_DS',
+    vb: 'Nintendo_-_Virtual_Boy', segaMD: 'Sega_-_Mega_Drive_-_Genesis', segaMS: 'Sega_-_Master_System_-_Mark_III', segaGG: 'Sega_-_Game_Gear',
+    sega32x: 'Sega_-_32X', psx: 'Sony_-_PlayStation', atari2600: 'Atari_-_2600', atari7800: 'Atari_-_7800', lynx: 'Atari_-_Lynx',
+    pce: 'NEC_-_PC_Engine_-_TurboGrafx_16', ngp: 'SNK_-_Neo_Geo_Pocket', ngpc: 'SNK_-_Neo_Geo_Pocket_Color', ws: 'Bandai_-_WonderSwan',
+    wsc: 'Bandai_-_WonderSwan_Color', coleco: 'Coleco_-_ColecoVision',
+  };
+  var safe = function (n) { return n.replace(/[&*\/:`<>?\\|"]/g, '_'); };
+  var artUrl = function (repo, n) { return 'https://raw.githubusercontent.com/libretro-thumbnails/' + repo + '/master/Named_Boxarts/' + encodeURIComponent(safe(n)) + '.png'; };
+  function norm(s) {
+    return s.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/&/g, ' and ').replace(/\bthe\b/g, ' ').replace(/[^a-z0-9]+/g, '');
+  }
+  var REGIONS = ['(USA)', '(World)', '(USA, Europe)', '(Europe)', '(USA, Japan)', '(Japan, USA)', '(Japan)'];
+  function rank(n) {
+    var bad = /\((Beta|Proto|Demo|Sample|Pirate|Unl|Hack|Aftermarket|Kiosk)/i.test(n) ? 50 : 0;
+    for (var i = 0; i < REGIONS.length; i++) if (n.indexOf(REGIONS[i]) >= 0) return bad + i;
+    return bad + 20;
+  }
+  // every box art name for a console: two small requests, kept for a week
+  function names(repo) {
+    var key = 'boxarts:' + repo;
+    return idb('readonly', function (st) { return st.get(key); }, 'meta').catch(function () { return null; }).then(function (hit) {
+      if (hit && Date.now() - hit.at < 7 * 864e5) return hit.names;
+      var api = 'https://api.github.com/repos/libretro-thumbnails/' + repo + '/git/trees/';
+      return fetch(api + 'master').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var dir = (j.tree || []).filter(function (t) { return t.path === 'Named_Boxarts'; })[0];
+        if (!dir) throw 0;
+        return fetch(api + dir.sha).then(function (r) { if (!r.ok) throw 0; return r.json(); });
+      }).then(function (j) {
+        var n = (j.tree || []).map(function (t) { return t.path; }).filter(function (p) { return /\.png$/i.test(p); }).map(function (p) { return p.slice(0, -4); });
+        idb('readwrite', function (st) { return st.put({ at: Date.now(), names: n }, key); }, 'meta').catch(function () {});
+        return n;
+      });
+    });
+  }
+  function exists(url) { return fetch(url, { method: 'HEAD' }).then(function (r) { return r.ok; }).catch(function () { return false; }); }
+  // the box art that best fits this file: by its exact file name first, then by name
+  function findArt(g, headerTitle) {
+    var repo = REPO[g.variant] || REPO[g.core];
+    if (!repo) return Promise.resolve(null);
+    var base = g.file.replace(/\.[^.]+$/, '');
+    var tries = /\(/.test(base) ? [base] : [];
+    var first = tries.length ? exists(artUrl(repo, base)) : Promise.resolve(false);
+    return first.then(function (ok) {
+      if (ok) return { url: artUrl(repo, base), name: base };
+      return names(repo).then(function (all) {
+        var qs = [norm(tidy(g.file)), headerTitle ? norm(headerTitle) : ''].filter(function (q) { return q.length >= 3; });
+        var best = null, score = 1e9;
+        all.forEach(function (n) {
+          var nn = norm(n);
+          qs.forEach(function (q) {
+            var how = nn === q ? 0 : (q.length >= 6 && nn.indexOf(q) === 0) ? 100 + nn.length - q.length : (nn.length >= 6 && q.indexOf(nn) === 0) ? 200 + q.length - nn.length : -1;
+            if (how < 0) return;
+            var sc = how * 100 + rank(n);
+            if (sc < score) { score = sc; best = n; }
+          });
+        });
+        return best ? { url: artUrl(repo, best), name: best, close: score < 10000 } : null;
+      });
+    }).catch(function () { return null; });
+  }
+  // a picture, made small enough to keep: the label (its own shape), a square icon, its colour
+  function pictures(src) {
+    return new Promise(function (ok, no) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || 300, h = img.naturalHeight || 300, k = Math.min(1, 420 / Math.max(w, h));
+          var c = document.createElement('canvas'), x = c.getContext('2d');
+          c.width = Math.round(w * k); c.height = Math.round(h * k);
+          x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+          var art = c.toDataURL('image/jpeg', .86);
+          var q = document.createElement('canvas'), y = q.getContext('2d'), side = Math.min(w, h);
+          q.width = q.height = 256;
+          y.fillStyle = '#111'; y.fillRect(0, 0, 256, 256);
+          y.drawImage(img, (w - side) / 2, (h - side) / 3, side, side, 0, 0, 256, 256);
+          var icon = q.toDataURL('image/jpeg', .86);
+          var p = document.createElement('canvas'), z = p.getContext('2d');
+          p.width = p.height = 1; z.drawImage(img, 0, 0, 1, 1);
+          var px = z.getImageData(0, 0, 1, 1).data;
+          ok({ art: art, icon: icon, tint: [px[0], px[1], px[2]] });
+        } catch (e) { no(e); }
+      };
+      img.onerror = no;
+      img.src = src;
+    });
+  }
+
+  // ---- the stage: the dropped game as a 3D cartridge, before it's added ----
+  var stage = $('stage'), cartEl = $('cart'), scene = $('scene');
+  var cur = null;        // { g (the entry), file (new games only), edit (an existing one) }
+  var tilt = { x: -24, y: 9 }, look = null;
+  function place(rx, ry, ms) {
+    cartEl.style.transition = ms === 0 ? 'none' : 'transform ' + (ms || 500) + 'ms cubic-bezier(.2,.8,.25,1)';
+    cartEl.style.transform = 'translate3d(0px,0px,0px) scale(1) rotateX(' + ry + 'deg) rotateY(' + rx + 'deg)';
+  }
+  function build(g) {
+    var s = shapeFor(g.variant || g.core);
+    var maxH = Math.min(window.innerHeight * .42, 330), maxW = Math.min(window.innerWidth * .62, 420);
+    var k = Math.min(maxH / s.h, maxW / s.w), W = s.w * k, H = s.h * k, D = Math.max(4, s.t * k);
+    cartEl.innerHTML = '';
+    cartEl.style.width = W + 'px'; cartEl.style.height = H + 'px';
+    cartEl.style.setProperty('--mask', 'url("' + slab(s, '#000') + '")');
+    // the body: thin slices one behind another, so its sides read as solid from any angle
+    var n = Math.min(40, Math.max(8, Math.round(D / 1.2))), side = slab(s, s.e), back = slab(s, shade(s.e, .7));
+    for (var i = n; i >= 1; i--) {
+      var im = document.createElement('img');
+      im.src = i === n ? back : side; im.alt = '';
+      im.style.transform = 'translateZ(' + (-D * i / n).toFixed(2) + 'px)';
+      cartEl.appendChild(im);
+    }
+    var face = document.createElement('img'); face.alt = ''; face.className = 'face';
+    var art = document.createElement('img'); art.alt = ''; art.className = 'art';
+    var sheen = document.createElement('div'); sheen.className = 'sheen';
+    cartEl.appendChild(face); cartEl.appendChild(art); cartEl.appendChild(sheen);
+    paint(g);
+  }
+  function paint(g) {
+    var s = shapeFor(g.variant || g.core), face = cartEl.querySelector('.face'), art = cartEl.querySelector('.art');
+    face.src = front(s, g, null);
+    if (g.art) { art.src = front(s, g, g.art); cartEl.classList.add('has-art'); } else cartEl.classList.remove('has-art');
+    var t = g.tint || null;
+    stage.style.setProperty('--tint', t ? t.join(' ') : '90 90 110');
+  }
+  function shine() { cartEl.classList.remove('shine'); void cartEl.offsetWidth; cartEl.classList.add('shine'); }
+  var status = function (t, busy) { $('cstatus').innerHTML = (busy ? '<span class="dot"></span>' : '') + esc(t || ''); };
+
+  function openStage(g, opts) {
+    cur = { g: g, file: opts.file || null, edit: !!opts.edit, named: !!opts.edit };
+    $('cname').value = g.name;
+    $('csys').textContent = cartLabel(g.variant || g.core, g.core);
+    $('cadd').textContent = opts.edit ? 'Save' : 'Add to My Emulations';
+    status('');
+    stage.classList.remove('leaving');
+    document.body.classList.add('staging');
+    build(g);
+    // it flies in from where it was dropped, turning over as it comes
+    var from = opts.from || { x: window.innerWidth / 2, y: window.innerHeight * .2 };
+    var r = scene.getBoundingClientRect();
+    var dx = from.x - (r.left + r.width / 2), dy = from.y - (r.top + r.height / 2);
+    cartEl.style.transition = 'none';
+    cartEl.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,-300px) scale(.4) rotateX(50deg) rotateY(-200deg)';
+    void cartEl.offsetWidth;
+    requestAnimationFrame(function () {
+      stage.classList.add('in');
+      cartEl.style.transition = 'transform 1.15s cubic-bezier(.16,1.18,.3,1)';
+      cartEl.style.transform = 'translate3d(0px,0px,0px) scale(1) rotateX(' + tilt.y + 'deg) rotateY(' + tilt.x + 'deg)';
+      setTimeout(function () { if (cur && cur.g === g) { look = true; if (g.art) shine(); } }, 1150);
+    });
+  }
+  // it leans toward the pointer
+  stage.addEventListener('pointermove', function (e) {
+    if (!look) return;
+    var x = e.clientX / window.innerWidth - .5, y = e.clientY / window.innerHeight - .5;
+    place(tilt.x + x * 44, tilt.y - y * 22, 600);
+  });
+  stage.addEventListener('pointerleave', function () { if (look) place(tilt.x, tilt.y, 900); });
+  function closeStage(how) {
+    look = null;
+    stage.classList.add('leaving');
+    if (how === 'in') {
+      // face on, then down into the console
+      place(0, 0, 420);
+      setTimeout(function () {
+        cartEl.style.transition = 'transform .55s cubic-bezier(.55,0,.75,.2), opacity .55s';
+        cartEl.style.transform = 'translate3d(0px,' + window.innerHeight * .7 + 'px,0px) scale(.85) rotateX(0deg) rotateY(0deg)';
+      }, 440);
+    } else {
+      cartEl.style.transition = 'transform .5s cubic-bezier(.55,0,.75,.2)';
+      cartEl.style.transform = 'translate3d(0px,-' + window.innerHeight + 'px,-200px) scale(.6) rotateX(40deg) rotateY(120deg)';
+    }
+    var wait = how === 'in' ? 900 : 420;
+    setTimeout(function () { stage.classList.remove('in'); }, wait - 300);
+    return new Promise(function (ok) {
+      setTimeout(function () { document.body.classList.remove('staging'); cartEl.innerHTML = ''; cur = null; ok(); }, wait);
+    });
+  }
+
+  // ---- a game dropped in: the cartridge first, added only once you say so ----
+  function begin(file, core, from) {
+    err('');
+    header(file, core).then(function (hd) {
+      var name = tidy(file.name);
+      if ((name.match(/[a-z]/gi) || []).length < 2 && hd.title) name = titleCase(hd.title);
+      var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: name, file: file.name, core: core,
+        variant: variantFor(core, file.name, hd.cgb), size: file.size, hue: hue(file.name) };
+      openStage(g, { file: file, from: from });
+      status('Looking for its box art', true);
+      findArt(g, hd.title).then(function (hit) {
+        if (!cur || cur.g !== g) return null;
+        if (!hit) { status('No box art found. You can pick a picture for its label.'); return null; }
+        return pictures(hit.url).then(function (p) {
+          if (!cur || cur.g !== g) return;
+          g.art = p.art; g.icon = p.icon; g.tint = p.tint;
+          // its proper name, if the file's was only a close match and you haven't typed one
+          if (!hit.close && !cur.named && tidy(hit.name) !== g.name) { g.name = tidy(hit.name); $('cname').value = g.name; }
+          paint(g); setTimeout(shine, 200);
+          status('Box art found');
+        });
+      }).catch(function () { if (cur && cur.g === g) status('No box art found. You can pick a picture for its label.'); });
+    });
+  }
+  $('cname').addEventListener('input', function () {
+    if (!cur) return;
+    cur.named = true;
+    cur.g.name = this.value.trim() || tidy(cur.g.file);
+    if (!cur.g.art) paint(cur.g);
+  });
+  $('cname').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('cadd').click(); });
+  $('cpic').onclick = function () { $('picfile').click(); };
+  $('picfile').onchange = function () {
+    var f = this.files[0]; this.value = '';
+    if (!f || !cur) return;
+    var g = cur.g, url = URL.createObjectURL(f);
+    pictures(url).then(function (p) {
+      URL.revokeObjectURL(url);
+      if (!cur || cur.g !== g) return;
+      g.art = p.art; g.icon = p.icon; g.tint = p.tint;
+      paint(g); shine(); status('Your picture is on the label');
+    }).catch(function () { status('That picture couldn’t be opened. Try a PNG or JPEG.'); });
+  };
+  $('ccancel').onclick = function () { if (cur) closeStage('out'); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur && document.activeElement !== $('cname')) closeStage('out'); });
+  $('cadd').onclick = function () {
+    if (!cur) return;
+    var c = cur, g = c.g;
+    g.name = $('cname').value.trim() || tidy(g.file);
+    var entry = { id: g.id, name: g.name, file: g.file, core: g.core, variant: g.variant, size: g.size, added: g.added || Date.now(), hue: g.hue };
+    if (g.icon) { entry.icon = g.icon; entry.art = g.art; entry.tint = g.tint; }
+    var stored = c.edit ? Promise.resolve() : put(g.id, c.file);
+    stored.then(function () {
+      var l = list().filter(function (x) { return x.id !== g.id; });
+      if (c.edit) { var at = list().map(function (x) { return x.id; }).indexOf(g.id); l.splice(Math.max(0, at), 0, entry); } else l.unshift(entry);
+      try { setList(l); } catch (e) {
+        // no room for the pictures: keep the game, without them
+        delete entry.icon; delete entry.art; delete entry.tint;
+        l = l.map(function (x) { return x.id === g.id ? entry : x; }); setList(l);
+      }
+      return closeStage('in');
+    }).then(function () {
+      if (inJulios && !c.edit) tell({ type: 'emulation-added', id: g.id });
+      else { if (inJulios) tell({ type: 'emulation-changed', id: g.id }); draw(); }
+    }).catch(function () { status('That game couldn’t be saved in this browser. It may be out of space.'); });
+  };
+
   var waiting = null;
-  function take(file) {
+  function take(file, from) {
     if (!file) return;
     var core = coreFor(file.name);
-    if (core) { add(file, core); return; }
+    if (core) { $('ask').classList.remove('on'); begin(file, core, from); return; }
     waiting = file;
     $('askname').textContent = file.name;
     $('ask').classList.add('on');
   }
   SYSTEMS.forEach(function (s) {
     var b = document.createElement('button');
-    b.className = 'pill ghost'; b.type = 'button'; b.textContent = s[1];
-    b.onclick = function () { if (waiting) { var f = waiting; waiting = null; add(f, s[0]); } };
+    b.className = 'pill ghost small'; b.type = 'button'; b.textContent = s[1];
+    b.onclick = function () { if (waiting) { var f = waiting; waiting = null; $('ask').classList.remove('on'); begin(f, s[0]); } };
     $('systems').appendChild(b);
   });
 
@@ -216,8 +688,8 @@
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) {
     e.preventDefault(); depth = 0; document.body.classList.remove('over');
-    if (document.body.classList.contains('playing')) return;
-    take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    if (document.body.classList.contains('playing') || cur) return;
+    take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0], { x: e.clientX, y: e.clientY });
   });
   $('file').onchange = function () { take(this.files[0]); this.value = ''; };
 
@@ -229,21 +701,28 @@
     var h = document.createElement('h2'); h.textContent = 'Your games'; el.appendChild(h);
     l.forEach(function (g) {
       var row = document.createElement('div'); row.className = 'item';
-      var ic = document.createElement('span'); ic.className = 'ic';
-      ic.style.background = 'linear-gradient(135deg, hsl(' + g.hue + ' 70% 58%), hsl(' + ((g.hue + 40) % 360) + ' 60% 28%))';
+      var ic;
+      if (g.icon) { ic = document.createElement('img'); ic.src = g.icon; ic.alt = ''; }
+      else { ic = document.createElement('span'); ic.style.background = 'linear-gradient(135deg, hsl(' + g.hue + ' 70% 58%), hsl(' + ((g.hue + 40) % 360) + ' 60% 28%))'; }
+      ic.className = 'ic';
       var nm = document.createElement('span'); nm.className = 'nm';
       var b = document.createElement('b'); b.textContent = g.name;
       var s = document.createElement('span'); s.className = 'muted small'; s.textContent = (byCore[g.core] || [0, g.core])[1];
       nm.appendChild(b); nm.appendChild(s);
       var acts = document.createElement('span'); acts.className = 'acts';
-      var play = document.createElement('button'); play.className = 'pill'; play.type = 'button'; play.textContent = 'Play';
+      var play = document.createElement('button'); play.className = 'pill small'; play.type = 'button'; play.textContent = 'Play';
       play.onclick = function () { if (inJulios) tell({ type: 'emulation-open', id: g.id }); else location.search = '?rom=' + g.id; };
-      var rm = document.createElement('button'); rm.className = 'pill ghost'; rm.type = 'button'; rm.textContent = 'Remove';
+      var ed = document.createElement('button'); ed.className = 'pill ghost small'; ed.type = 'button'; ed.textContent = 'Edit';
+      ed.onclick = function (e) {
+        var r = ic.getBoundingClientRect();
+        openStage(Object.assign({}, g), { edit: true, from: { x: r.left + r.width / 2, y: r.top + r.height / 2 } });
+      };
+      var rm = document.createElement('button'); rm.className = 'pill ghost small'; rm.type = 'button'; rm.textContent = 'Remove';
       rm.onclick = function () {
         if (!confirm('Remove ' + g.name + ' from this browser? Its saves stay.')) return;
-        del(g.id).catch(function () {}).then(function () { setList(list().filter(function (x) { return x.id !== g.id; })); draw(); });
+        del(g.id).catch(function () {}).then(function () { setList(list().filter(function (x) { return x.id !== g.id; })); draw(); tell({ type: 'emulation-changed', id: g.id }); });
       };
-      acts.appendChild(play); acts.appendChild(rm);
+      acts.appendChild(play); acts.appendChild(ed); acts.appendChild(rm);
       row.appendChild(ic); row.appendChild(nm); row.appendChild(acts);
       el.appendChild(row);
     });
@@ -263,8 +742,8 @@
     window.EJS_player = '#game';
     window.EJS_core = entry.core;
     window.EJS_gameUrl = file;
-    window.EJS_gameName = entry.name;
-    window.EJS_gameID = (hue(entry.id) * 7919 + entry.id.length) % 2147483647 || 1;   // keeps its saves apart from other games'
+    window.EJS_gameName = entry.file.replace(/\.[^.]+$/, '');
+    window.EJS_gameID = (hue(entry.id) * 7919 + entry.id.length) % 2147483647 || 1;   // keeps its settings apart from other games'
     window.EJS_pathtodata = CDN;
     window.EJS_startOnLoaded = true;
     window.EJS_color = '#8b7dff';
@@ -275,25 +754,139 @@
     document.body.appendChild(s);
   }).catch(function () { document.body.classList.add('missing'); });
 
-  // ---- for the Julio's player bar: save, load and controls ----
+  // ---- for the Julio's player bar: the saves menu and the controls menu ----
   var emu = function () { return window.EJS_emulator; };
   var started = function () { var e = emu(); return !!(e && e.started && e.gameManager); };
+  var need = function () { if (!started()) throw new Error('not started'); };
+
+  // saves: "<game id>:<time>" → { state, at, thumb }; an older single save sits under the game id alone
+  function allSaves() {
+    return db().then(function (d) {
+      return new Promise(function (ok, no) {
+        var out = [], t = d.transaction('states', 'readonly'), st = t.objectStore('states');
+        st.openCursor(IDBKeyRange.bound(rom + ':', rom + ':\uffff')).onsuccess = function (e) {
+          var c = e.target.result;
+          if (c) { out.push({ key: c.key, at: c.value.at, thumb: c.value.thumb || null }); c.continue(); }
+        };
+        st.get(rom).onsuccess = function (e) { var v = e.target.result; if (v && v.state) out.push({ key: rom, at: v.at, thumb: v.thumb || null }); };
+        t.oncomplete = function () { ok(out.sort(function (a, b) { return b.at - a.at; })); };
+        t.onerror = function () { no(t.error); };
+      });
+    });
+  }
+  // a small picture of the moment, for the list
+  function snapshot() {
+    var e = emu();
+    var raw = e.gameManager.screenshot();
+    var timeout = new Promise(function (ok) { setTimeout(function () { ok(null); }, 1500); });
+    return Promise.race([raw, timeout]).then(function (png) {
+      if (!png) return null;
+      var url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+      return new Promise(function (ok) {
+        var img = new Image();
+        img.onload = function () {
+          var c = document.createElement('canvas'), k = 160 / img.naturalWidth;
+          c.width = 160; c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .82));
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+        img.src = url;
+      });
+    }).catch(function () { return null; });
+  }
+
+  // controls: the buttons each console has, in the order people think of them
+  var DPAD = [['Up', 4], ['Down', 5], ['Left', 6], ['Right', 7]];
+  var pad = function (group, ids) { return DPAD.map(function (d, i) { return { group: group, label: d[0], id: ids ? ids[i] : d[1] }; }); };
+  var btn = function (list) { return list.map(function (b) { return { group: 'buttons', label: b[0], id: b[1] }; }); };
+  var BUTTONS = {
+    nes: pad('D-pad').concat(btn([['A', 8], ['B', 0], ['Start', 3], ['Select', 2]])),
+    gb: pad('D-pad').concat(btn([['A', 8], ['B', 0], ['Start', 3], ['Select', 2]])),
+    snes: pad('D-pad').concat(btn([['A', 8], ['B', 0], ['X', 9], ['Y', 1], ['L', 10], ['R', 11], ['Start', 3], ['Select', 2]])),
+    gba: pad('D-pad').concat(btn([['A', 8], ['B', 0], ['L', 10], ['R', 11], ['Start', 3], ['Select', 2]])),
+    nds: pad('D-pad').concat(btn([['A', 8], ['B', 0], ['X', 9], ['Y', 1], ['L', 10], ['R', 11], ['Start', 3], ['Select', 2], ['Microphone', 14]])),
+    n64: pad('Stick', [19, 18, 17, 16]).concat(pad('C buttons', [23, 22, 21, 20]), pad('D-pad'), btn([['A', 0], ['B', 1], ['Z', 12], ['L', 10], ['R', 11], ['Start', 3]])),
+    vb: pad('Left pad').concat(pad('Right pad', [19, 18, 17, 16]), btn([['A', 8], ['B', 0], ['L', 10], ['R', 11], ['Start', 3], ['Select', 2]])),
+    segaMD: pad('D-pad').concat(btn([['A', 1], ['B', 0], ['C', 8], ['X', 10], ['Y', 9], ['Z', 11], ['Start', 3], ['Mode', 2]])),
+    sega32x: pad('D-pad').concat(btn([['A', 1], ['B', 0], ['C', 8], ['X', 10], ['Y', 9], ['Z', 11], ['Start', 3], ['Mode', 2]])),
+    segaMS: pad('D-pad').concat(btn([['1 / Start', 0], ['2', 8]])),
+    segaGG: pad('D-pad').concat(btn([['1', 0], ['2', 8], ['Start', 3]])),
+    psx: pad('D-pad').concat(btn([['Cross', 0], ['Circle', 8], ['Square', 1], ['Triangle', 9], ['L1', 10], ['R1', 11], ['L2', 12], ['R2', 13], ['Start', 3], ['Select', 2]])),
+    atari2600: pad('Joystick').concat(btn([['Fire', 0], ['Reset', 3], ['Select', 2]])),
+    atari7800: pad('Joystick').concat(btn([['Button 1', 0], ['Button 2', 8], ['Pause', 3], ['Reset', 9], ['Select', 2]])),
+    lynx: pad('D-pad').concat(btn([['A', 8], ['B', 0], ['Option 1', 10], ['Option 2', 11], ['Start', 3]])),
+    pce: pad('D-pad').concat(btn([['I', 8], ['II', 0], ['Run', 3], ['Select', 2]])),
+    ngp: pad('Joystick').concat(btn([['A', 0], ['B', 8], ['Option', 3]])),
+    ws: pad('X pad').concat(pad('Y pad', [13, 12, 10, 11]), btn([['A', 8], ['B', 0], ['Start', 3]])),
+    coleco: pad('Joystick').concat(btn([['Left fire', 8], ['Right fire', 0], ['1', 9], ['2', 1], ['3', 11], ['4', 10], ['5', 13], ['6', 12], ['7', 15], ['8', 14], ['*', 2], ['#', 3]])),
+  };
+  var KEY_NAMES = { 'up arrow': '↑', 'down arrow': '↓', 'left arrow': '←', 'right arrow': '→', enter: 'Return', space: 'Space', 'left shift': 'Shift', 'right shift': 'Shift', shift: 'Shift', tab: 'Tab',
+    backspace: 'Delete', escape: 'Esc', control: 'Ctrl', ctrl: 'Ctrl', alt: 'Option', 'caps lock': 'Caps' };
+  function keyName(code) {
+    var e = emu(), n = e && e.keyMap && e.keyMap[code];
+    if (!code || !n) return '';
+    return KEY_NAMES[n] || (n.length === 1 ? n.toUpperCase() : n.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }));
+  }
+  function controlList() {
+    var e = emu(), p = (e && e.controls && e.controls[0]) || {};
+    return (BUTTONS[entry.core] || BUTTONS.snes).map(function (b) {
+      var code = p[b.id] && p[b.id].value;
+      return { id: b.id, group: b.group, label: b.label, code: code || 0, key: keyName(code) };
+    });
+  }
+  var held = false;
+
   window.__juliosEmu = {
     ready: started,
-    hasSave: function () { return idb('readonly', function (st) { return st.count(rom); }, 'states').then(function (n) { return n > 0; }); },
+    system: function () { return cartLabel(entry.variant || entry.core, entry.core).replace(/ (cartridge|disc|HuCard)$/, ''); },
+    saves: allSaves,
     save: function () {
-      if (!started()) return Promise.reject(new Error('not started'));
-      var state = emu().gameManager.getState();
-      return idb('readwrite', function (st) { return st.put({ state: state, at: Date.now() }, rom); }, 'states');
+      need();
+      var state = emu().gameManager.getState(), at = Date.now();
+      return snapshot().then(function (thumb) {
+        var key = rom + ':' + at;
+        return idb('readwrite', function (st) { return st.put({ state: state, at: at, thumb: thumb }, key); }, 'states').then(function () { return { key: key, at: at, thumb: thumb }; });
+      });
     },
-    load: function () {
-      if (!started()) return Promise.reject(new Error('not started'));
-      return idb('readonly', function (st) { return st.get(rom); }, 'states').then(function (v) {
+    load: function (key) {
+      need();
+      if (key !== rom && key.indexOf(rom + ':') !== 0) return Promise.reject(new Error('not this game'));
+      return idb('readonly', function (st) { return st.get(key); }, 'states').then(function (v) {
         if (!v || !v.state) throw new Error('no save');
         emu().gameManager.loadState(v.state);
       });
     },
-    controls: function () { var e = emu(); if (e && e.controlMenu) e.controlMenu.style.display = ''; },
+    remove: function (key) {
+      if (key !== rom && key.indexOf(rom + ':') !== 0) return Promise.reject(new Error('not this game'));
+      return idb('readwrite', function (st) { return st.delete(key); }, 'states');
+    },
+    controls: controlList,
+    setKey: function (id, code) {
+      need();
+      var e = emu(), p = e.controls[0];
+      var old = p[id] && p[id].value;
+      // a key does one thing: the button that had it takes this one's old key
+      Object.keys(p).forEach(function (k) { if (+k !== id && p[k] && p[k].value === code) p[k].value = old || 0; });
+      if (!p[id]) p[id] = {};
+      p[id].value = code;
+      try { e.checkGamepadInputs(); } catch (x) {}
+      e.saveSettings();
+      return controlList();
+    },
+    resetControls: function () {
+      need();
+      var e = emu();
+      e.controls = JSON.parse(JSON.stringify(e.defaultControllers));
+      e.setupKeys();
+      try { e.checkGamepadInputs(); } catch (x) {}
+      e.saveSettings();
+      return controlList();
+    },
+    // the game holds still while a menu of ours is open
+    hold: function () { if (started() && !emu().paused) { emu().pause(); held = true; } },
+    release: function () { if (held) { held = false; var j = window.__julios; if (started() && !(j && j.paused)) emu().play(); } },
+    focus: function () { var e = emu(); try { e && e.elements && e.elements.parent.focus(); } catch (x) {} },
   };
   // Pause in the Julio's player pauses the emulator too, not only its clock
   var j = window.__julios;

@@ -37,13 +37,15 @@ function icon(e) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 function toGame(e) {
+  const t = Array.isArray(e.tint) ? `rgb(${e.tint.map((v) => v | 0).join(' ')})` : null;
   return {
     slug: PREFIX + e.id,
     name: e.name,
     categories: [],
     tags: [],
-    icon: icon(e),
-    color: [`hsl(${e.hue ?? 250} 70% 58%)`],
+    // its box art or the picture chosen for it in the emulator, else a tile of its own
+    icon: typeof e.icon === 'string' && e.icon.startsWith('data:image/') ? e.icon : icon(e),
+    color: [t || `hsl(${e.hue ?? 250} 70% 58%)`],
     description: `${e.file} on Julio’s Emulator. It stays in this browser, and nothing is uploaded.`,
     src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}`,
     counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator

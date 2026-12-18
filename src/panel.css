@@ -732,3 +732,46 @@
 .j-words .j-legal { margin: 18px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); text-align: center; }
 .j-words .j-legal button { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
 .j-legal button:hover { color: var(--text); }
+
+/* Julio's Emulator: the Saves and Controls menus in the player bar */
+.emu-menu.wide { width: 312px; }
+.emu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 10px 10px; }
+.emu-title { font-size: 16px; color: var(--text); }
+.emu-sub { min-width: 0; font-size: 13px; color: var(--text-2); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emu-primary { width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; gap: 9px; background: #fff; color: #111; font-size: 14.5px; transition: filter 0.15s, transform 0.15s; }
+.emu-primary:hover { filter: brightness(0.92); }
+.emu-primary:active { transform: scale(0.985); }
+.emu-primary[aria-disabled] { background: rgb(var(--ink) / 0.08); color: var(--text-2); cursor: default; filter: none; transform: none; }
+.emu-label { padding: 2px 10px 6px; font-size: 12.5px; color: var(--text-2); }
+.emu-saves { max-height: 286px; overflow-y: auto; scrollbar-width: none; }
+.emu-empty { padding: 4px 10px 10px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.emu-save { display: flex; align-items: center; margin-bottom: 2px; transition: background 0.15s; }
+.emu-save:hover { background: rgb(var(--ink) / 0.07); }
+.emu-save-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 6px 4px 6px 6px; text-align: left; }
+.emu-save-go[aria-disabled] { cursor: default; }
+.emu-thumb { flex: none; width: 64px; height: 46px; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: #000; color: var(--text-2); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.emu-thumb img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.emu-when { min-width: 0; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emu-del { flex: none; width: 34px; height: 34px; margin-right: 4px; display: grid; place-items: center; border-radius: 9px; color: var(--text-2); opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s; }
+.emu-save:hover .emu-del, .emu-del:focus-visible { opacity: 1; }
+.emu-del:hover { background: rgb(var(--ink) / 0.08); color: var(--text); }
+.emu-confirm { flex: none; height: 30px; margin-right: 6px; padding: 0 12px; border-radius: 999px; background: #ff4d5e; color: #fff; font-size: 13px; }
+.emu-hint { padding: 0 10px 10px; font-size: 13px; color: var(--text-2); }
+.emu-pads { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 22px; padding: 2px 4px 12px; }
+.emu-cross { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.emu-cross-grid { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 34px); gap: 3px; }
+.emu-cross-mid { border-radius: 8px; background: rgb(var(--ink) / 0.05); }
+.emu-cross-name { font-size: 12px; color: var(--text-2); }
+.emu-key { min-width: 38px; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13.5px; color: var(--text); background: rgb(var(--ink) / 0.09);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.28), inset 0 0 0 1px rgb(var(--ink) / 0.06); transition: background 0.15s, transform 0.1s, color 0.15s; white-space: nowrap; }
+.emu-key:hover { background: rgb(var(--ink) / 0.15); }
+.emu-key:active { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.28), inset 0 0 0 1px rgb(var(--ink) / 0.06); }
+.emu-key.none { color: var(--text-2); }
+.emu-key.big { min-width: 64px; }
+.emu-key.listening { background: #fff; color: #111; animation: emu-wait 1s ease-in-out infinite; }
+@keyframes emu-wait { 50% { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18); } }
+.emu-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; max-height: 196px; overflow-y: auto; scrollbar-width: none; padding: 0 4px 6px; }
+.emu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 4px 3px 8px; border-radius: 10px; background: rgb(var(--ink) / 0.035); }
+.emu-btn { min-width: 0; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emu-foot { display: flex; align-items: center; gap: 7px; padding: 6px 10px 6px; font-size: 12px; color: var(--text-2); }
+.emu-foot svg { flex: none; }

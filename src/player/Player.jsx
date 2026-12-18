@@ -7,6 +7,7 @@ import { MS as NAV_MS, navMoved } from '../navMove.js';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import MoreMenu from './MoreMenu.jsx';
+import { ControlsMenu, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
@@ -16,9 +17,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PlayIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
-  FloppyDiskIcon, ArrowTurnBackwardIcon, GameController01Icon,
+  FloppyDiskIcon, KeyboardIcon,
 } from '@hugeicons/core-free-icons';
-import { toast } from '../components/Toast.jsx';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
@@ -291,7 +291,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     if (!menu) return undefined;
     const away = (e) => { if (!moreRef.current?.contains(e.target)) setMenu(false); };
     const blur = () => setMenu(false);
-    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setMenu(false); } };
+    const esc = (e) => { if (e.key === 'Escape' && !capturing.on) { e.stopPropagation(); e.preventDefault(); setMenu(false); } };
     document.addEventListener('pointerdown', away, true);
     window.addEventListener('blur', blur);
     window.addEventListener('keydown', esc, true);
@@ -450,34 +450,19 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // (the emulator page offers window.__juliosEmu once a game of yours is playing)
   const emu = () => { try { return iframe.current?.contentWindow?.__juliosEmu || null; } catch { return null; } };
   const [emuReady, setEmuReady] = useState(false);
-  const [emuSaved, setEmuSaved] = useState(false);
   useEffect(() => {
-    setEmuReady(false); setEmuSaved(false);
+    setEmuReady(false);
     if (!game.emulation || !loaded) return undefined;
-    let done = false;
     const t = setInterval(() => {
       const e = emu();
       if (!e || !e.ready()) return;
       clearInterval(t);
-      if (done) return;
       setEmuReady(true);
-      e.hasSave().then((v) => { if (!done) setEmuSaved(!!v); }).catch(() => {});
     }, 400);
-    return () => { done = true; clearInterval(t); };
+    return () => clearInterval(t);
   }, [game.emulation, loaded, src]); // eslint-disable-line react-hooks/exhaustive-deps
-  const emuSave = () => {
-    const e = emu();
-    if (!e || !e.ready()) { toast(FloppyDiskIcon, 'The game is still starting', { game }); return; }
-    e.save().then(() => { setEmuSaved(true); toast(FloppyDiskIcon, 'Game saved', { game, look: 'good' }); })
-      .catch(() => toast(FloppyDiskIcon, 'This game couldn’t be saved', { game, look: 'bad' }));
-  };
-  const emuLoad = () => {
-    const e = emu();
-    if (!e || !e.ready() || !emuSaved) return;
-    e.load().then(() => toast(ArrowTurnBackwardIcon, 'Back to your save', { game }))
-      .catch(() => toast(ArrowTurnBackwardIcon, 'Your save couldn’t be loaded', { game, look: 'bad' }));
-  };
-  const emuControls = () => { emu()?.controls(); };
+  // the bar's menus: 'more', or for your own games 'saves' and 'controls'
+  const pop = (name) => setMenu((v) => (v === name ? false : name));
 
   const favorite = favorites.includes(counts);
   const showBar = !immersive || barPeek || menu;
@@ -536,27 +521,26 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
           <div className="ctl-wrap" ref={moreRef}>
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
               {game.emulation && <>
-                <Squircle as="button" radius={17} type="button" onClick={emuSave} title="Save game" aria-label="Save game" aria-disabled={!emuReady || undefined}>
+                <Squircle as="button" radius={17} type="button" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
                   <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
-                <Squircle as="button" radius={17} type="button" onClick={emuLoad} title={emuSaved ? 'Load your save' : 'No save yet'} aria-label="Load your save" aria-disabled={!emuReady || !emuSaved || undefined}>
-                  <Icon icon={ArrowTurnBackwardIcon} size={20} />
+                <Squircle as="button" radius={17} type="button" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
+                  <Icon icon={KeyboardIcon} size={20} />
                 </Squircle>
-                <Squircle as="button" radius={17} type="button" onClick={emuControls} title="Controls" aria-label="Change controls">
-                  <Icon icon={GameController01Icon} size={20} />
-                </Squircle>
-                <span className="ctl-sep" aria-hidden="true" />
               </>}
               <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
               </Squircle>
-              <Squircle as="button" radius={17} type="button" onClick={() => setMenu((v) => !v)} title="More" aria-label="More options" className={menu ? 'on' : ''}>
+              <Squircle as="button" radius={17} type="button" onClick={() => pop('more')} title="More" aria-label="More options" className={menu === 'more' ? 'on' : ''}>
                 <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
               </Squircle>
             </Squircle>
             <AnimatePresence>
-              {menu && (
+              {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side} ready={emuReady} onDone={() => setMenu(false)} />}
+              {menu === 'controls' && <ControlsMenu key="controls" emu={emu} side={side} ready={emuReady} />}
+              {menu === 'more' && (
                 <MoreMenu
+                  key="more"
                   game={game}
                   side={side}
                   favorite={favorite}
@@ -565,6 +549,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   onAmbient={() => setAmbientHere(!ambient)}
                   onRestart={restart}
                   onReport={() => actions.report(counts)}
+                  // your own emulated games have a controls menu of their own
+                  onControls={game.emulation ? () => setMenu('controls') : undefined}
                   // pause and mute live in this menu (a game on another website can't be paused or muted from here)
                   controls={canControl ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: toggleMute } : null}
                 />

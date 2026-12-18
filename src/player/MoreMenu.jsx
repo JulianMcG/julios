@@ -52,7 +52,7 @@ function Item({ icon, name, children, ...rest }) {
   );
 }
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls, onControls }) {
   const [page, setPage] = useState(null);       // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
   const copy = async () => {
@@ -89,7 +89,7 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
             <div className="m-tiles">
               <Tile icon={FavouriteIcon} name={favorite ? 'Favorited' : 'Favorite'} on={favorite} aria-pressed={favorite} onClick={() => { onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' }); }} />
               <Tile icon={InformationCircleIcon} name="Info" onClick={() => setPage('info')} />
-              <Tile icon={KeyboardIcon} name="Controls" onClick={() => setPage('controls')} />
+              <Tile icon={KeyboardIcon} name="Controls" onClick={() => (onControls ? onControls() : setPage('controls'))} />
             </div>
             <div className="m-line" />
             {controls && <>
