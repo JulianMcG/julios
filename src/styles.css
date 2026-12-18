@@ -371,6 +371,23 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   transition: opacity 0.35s ease;
 }
 .card:hover .thumb-glare { opacity: 1; }
+/* New / Updated: a tab in the icon's top-left corner, in its own colours (src/fresh.js),
+   Deep in dark mode and Light in light mode. It's inside .thumb, so the icon's corner
+   clips it and the stroke runs over it. */
+.fresh { position: absolute; top: 0; left: 0; pointer-events: none; --fresh-bg: var(--fresh-deep); --fresh-word: var(--fresh-deep-word); }
+.fresh-tab {
+  display: flex; align-items: center; height: 25px; padding: 1px 9px 0;   /* (1px: centred below the stroke) */
+  background: var(--fresh-bg); color: var(--fresh-word);
+  font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap;
+  transition: background 0.25s, color 0.25s;
+}
+/* the capitals sit in the middle of the tab, not the font's whole box */
+.fresh-word { text-box: trim-both cap alphabetic; }
+@supports not (text-box: trim-both cap alphabetic) { .fresh-word { position: relative; top: -0.085em; } }
+.fresh-fillet { position: absolute; display: block; }
+.fresh-fillet path { fill: var(--fresh-bg); transition: fill 0.25s; }
+.fresh-fillet.right { top: 0; left: 100%; }
+.fresh-fillet.below { top: 100%; left: 0; }
 .card:hover .card-name { color: var(--strong); }
 .card:active .thumb-wrap { --s: 1.02; transition-duration: 0.1s; }
 
@@ -714,6 +731,7 @@ img.icon-img { position: relative; }
 }
 [data-theme='light'] .flow-dim { background: rgba(245, 245, 247, 0.55); }
 [data-theme='light'] .dot-fill { background: var(--text); }
+[data-theme='light'] .fresh { --fresh-bg: var(--fresh-light); --fresh-word: var(--fresh-light-word); }
 [data-theme='light'] .card:hover .thumb-wrap { filter: drop-shadow(0 12px 18px rgba(20, 21, 26, 0.22)); }
 [data-theme='light'] .panel-dim { background: rgba(20, 21, 26, 0.32); }
 /* a game opening from the light page: its logo and nav pill start out the page's colours */

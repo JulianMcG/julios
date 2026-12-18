@@ -1,9 +1,11 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { generatePath } from '@lisse/core';
 import { Icon, Squircle } from './ui.jsx';
 import { navigate } from '../router.js';
 import { label } from '../data.js';
 import { useLight } from '../theme.js';
+import { freshness, tabColors } from '../fresh.js';
 
 // openGame(slug, fromRect) – provided by App, starts the iOS-style open animation.
 export const PlayerContext = createContext({ openGame: () => {} });
@@ -32,13 +34,44 @@ export function IconImg({ game, lazy }) {
 // CLAUDE.md; its colour is --icon-stroke: 10% white on dark, 5% black on light): 12px on a 150px icon, and a touch rounder for its size as it shrinks.
 export const iconRadius = (size) => 12 * (size / 150) ** 0.7;
 
-export function Thumb({ game, size }) {
+// New or Updated, in a tab cut into the icon's top-left corner, in the icon's own
+// colours. It sits inside the icon, so the icon's corner shapes it and the stroke and
+// glare pass over it. Its bottom-right corner and the curves where it meets the
+// icon's edges are 10px Lisse squircle curves.
+const TAB_CURVE = 10, SMOOTH = 0.6;
+const fillet = (() => {
+  const b = Math.ceil(TAB_CURVE * (1 + SMOOTH)) + 1;
+  // a square of the tab's colour with the corner of a big squircle taken out of it
+  return { b, d: `M0 0H${b}V${b}H0Z ${generatePath(b * 4, b * 4, { radius: TAB_CURVE, smoothing: SMOOTH })}` };
+})();
+function Fillet({ side }) {
+  return (
+    <svg className={`fresh-fillet ${side}`} width={fillet.b} height={fillet.b} viewBox={`0 0 ${fillet.b} ${fillet.b}`} aria-hidden="true">
+      <path fillRule="evenodd" d={fillet.d} />
+    </svg>
+  );
+}
+const WORD = { new: 'New', updated: 'Updated' };
+function FreshTab({ game, kind }) {
+  return (
+    <span className="fresh" style={tabColors(game.color?.[0])}>
+      <Squircle as="span" radius={{ topLeft: 0, topRight: 0, bottomRight: TAB_CURVE, bottomLeft: 0 }} smoothing={SMOOTH} className="fresh-tab">
+        <span className="fresh-word">{WORD[kind]}</span>
+      </Squircle>
+      <Fillet side="right" />
+      <Fillet side="below" />
+    </span>
+  );
+}
+
+export function Thumb({ game, size, tag }) {
   const radius = size ? iconRadius(size) : 12;
   return (
     // the wrapper holds the icon and its 10% stroke together, so they lift as one
     <span className="thumb-wrap" style={size ? { width: size, height: size } : null}>
       <Squircle radius={radius} className="thumb" border="currentColor" style={size ? { width: size, height: size } : null} data-thumb={game.slug}>
         {game.icon ? <IconImg game={game} lazy /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
+        {tag}
         <span className="thumb-glare" aria-hidden="true" />
       </Squircle>
     </span>
@@ -49,6 +82,7 @@ export function Thumb({ game, size }) {
 // one CSS rule), so opening a game never makes the whole page redraw.
 export const GameCard = memo(function GameCard({ game }) {
   const { openGame } = useContext(PlayerContext);
+  const fresh = freshness(game);
   const ref = useRef(null);
   // A real link to the game's page, so search engines can follow it from here (and
   // a middle-click or Cmd-click opens it in a new tab); a plain click opens the
@@ -93,7 +127,7 @@ export const GameCard = memo(function GameCard({ game }) {
       onPointerLeave={untilt}
       data-card={game.slug}
     >
-      <Thumb game={game} />
+      <Thumb game={game} tag={fresh && <FreshTab game={game} kind={fresh} />} />
       <span className="card-name">{game.name}</span>
     </a>
   );

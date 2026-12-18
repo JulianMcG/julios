@@ -80,6 +80,9 @@ function saveGame({ slug: old, name: rawName, code, icon, color, clear, banner, 
   if (old === undefined && typeof icon !== 'string') throw new Oops('Add an icon first.');
   const pic = typeof icon === 'string' ? picture(icon, slug) : null;
   const ban = typeof banner === 'string' ? wide(banner, slug) : null;
+  // when it went up: a new game is `added`, one whose code changed is `updated` (the
+  // cards show New or Updated for a couple of days, see src/fresh.js)
+  const when = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const colors = Array.isArray(color) && color.length === 2 && color.every((c) => /^#[0-9a-f]{6}$/.test(c)) ? color : ['#2c2d35', '#1a1a20'];
   let game;
   const plan = (was) => {
@@ -96,6 +99,8 @@ function saveGame({ slug: old, name: rawName, code, icon, color, clear, banner, 
     if (!description) delete game.description;
     if (description !== (before?.description || '')) delete game.controls;       // (worked out from the old one)
     if (made) game.external = made.external;
+    if (!before) game.added = when;
+    else if (made) game.updated = when;
     if (pic) { game.icon = `/${pic.path}`; game.color = colors; if (clear) game.clear = true; else delete game.clear; }
     if (ban) game.banner = `/${ban.path}`;
     else if (banner === false) delete game.banner;
