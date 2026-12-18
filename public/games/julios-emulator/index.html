@@ -10,7 +10,8 @@
   (IndexedDB, plus a short list in localStorage that the Julio's page reads for the
   My Emulations row). Nothing is uploaded to Julio's. Games play in EmulatorJS
   (https://github.com/EmulatorJS/EmulatorJS, GPL-3.0), loaded unchanged from its own CDN.
-  Its menu has the control settings, save states and full screen.
+  Its own bar over the game is hidden: Save, Load and Controls are buttons in the
+  Julio's player bar, which reaches them through window.__juliosEmu below.
   Opened as /games/julios-emulator/index.html          the drop screen and your list
           or /games/julios-emulator/index.html?rom=<id> that game, playing
 -->
@@ -52,6 +53,27 @@
   body.missing .gone { display: grid; }
   body.missing .home, body.missing #game { display: none; }
   input[type=file] { display: none; }
+
+  /* ---- EmulatorJS, in Julio's clothes ---- */
+  /* nothing of its own over the game: the buttons are in the Julio's bar */
+  .ejs_menu_bar, .ejs_context_menu, .ejs_virtualGamepad_parent { display: none !important; }
+  #game, #game * { font-family: 'pacaembu', system-ui, sans-serif !important; }
+  .ejs_loading_text { color: var(--muted) !important; font-size: 14px !important; letter-spacing: 0 !important; text-shadow: none !important; }
+  .ejs_error_text { color: #ff8a8a !important; }
+  .ejs_message { top: 14px !important; left: 50% !important; right: auto !important; transform: translateX(-50%); padding: 8px 14px !important; border-radius: 999px !important;
+    background: rgb(16 17 21 / 0.86) !important; color: var(--text) !important; font-size: 13px !important; text-transform: none !important; text-shadow: none !important; }
+  /* the controls panel and its other popups */
+  .ejs_popup_container { background: rgb(0 0 0 / 0.55) !important; backdrop-filter: blur(14px); color: var(--text) !important; }
+  .ejs_popup_container > h4 { font-weight: 400 !important; font-size: 20px !important; letter-spacing: -0.01em; text-transform: none !important; color: var(--text) !important; }
+  .ejs_popup_body { background: var(--surface) !important; border: 1px solid var(--line) !important; border-radius: 18px !important; color: var(--text-2) !important; }
+  .ejs_control_body { padding: 14px 18px !important; }
+  .ejs_popup_container .ejs_button, .ejs_popup_container .ejs_button_button, .ejs_popup_submit {
+    display: inline-block; margin: 0 4px !important; padding: 9px 16px !important; border: 0 !important; border-radius: 999px !important;
+    background: rgb(255 255 255 / 0.08) !important; color: var(--text) !important; font-size: 14px !important; text-transform: none !important; box-shadow: none !important; cursor: pointer; }
+  .ejs_popup_container .ejs_button:last-of-type { background: #fff !important; color: #111 !important; }
+  .ejs_popup_container .ejs_button:hover, .ejs_popup_submit:hover { filter: brightness(0.92); }
+  .ejs_control_body input, .ejs_control_body select { background: #101115 !important; color: var(--text) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; }
+  .ejs_control_body *:not(input):not(select) { border-color: var(--line) !important; }
 </style>
 </head>
 <body>
@@ -110,16 +132,21 @@
   function setList(l) { localStorage.setItem(LIST, JSON.stringify(l)); }
   function db() {
     return new Promise(function (ok, no) {
-      var r = indexedDB.open('julios-emulator', 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore('roms'); };
+      var r = indexedDB.open('julios-emulator', 2);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains('roms')) d.createObjectStore('roms');
+        if (!d.objectStoreNames.contains('states')) d.createObjectStore('states');   // one save per game, by its id
+      };
       r.onsuccess = function () { ok(r.result); };
       r.onerror = function () { no(r.error); };
     });
   }
-  function idb(mode, fn) {
+  function idb(mode, fn, store) {
+    store = store || 'roms';
     return db().then(function (d) {
       return new Promise(function (ok, no) {
-        var t = d.transaction('roms', mode), req = fn(t.objectStore('roms'));
+        var t = d.transaction(store, mode), req = fn(t.objectStore(store));
         t.oncomplete = function () { ok(req && req.result); };
         t.onerror = t.onabort = function () { no(t.error); };
       });
@@ -234,6 +261,34 @@
     s.onerror = function () { document.body.classList.remove('playing'); document.body.classList.add('missing'); document.querySelector('.gone p').textContent = 'The emulator couldn’t load. Check your connection and try again.'; };
     document.body.appendChild(s);
   }).catch(function () { document.body.classList.add('missing'); });
+
+  // ---- for the Julio's player bar: save, load and controls ----
+  var emu = function () { return window.EJS_emulator; };
+  var started = function () { var e = emu(); return !!(e && e.started && e.gameManager); };
+  window.__juliosEmu = {
+    ready: started,
+    hasSave: function () { return idb('readonly', function (st) { return st.count(rom); }, 'states').then(function (n) { return n > 0; }); },
+    save: function () {
+      if (!started()) return Promise.reject(new Error('not started'));
+      var state = emu().gameManager.getState();
+      return idb('readwrite', function (st) { return st.put({ state: state, at: Date.now() }, rom); }, 'states');
+    },
+    load: function () {
+      if (!started()) return Promise.reject(new Error('not started'));
+      return idb('readonly', function (st) { return st.get(rom); }, 'states').then(function (v) {
+        if (!v || !v.state) throw new Error('no save');
+        emu().gameManager.loadState(v.state);
+      });
+    },
+    controls: function () { var e = emu(); if (e && e.controlMenu) e.controlMenu.style.display = ''; },
+  };
+  // Pause in the Julio's player pauses the emulator too, not only its clock
+  var j = window.__julios;
+  if (j) {
+    var p = j.pause, r = j.resume;
+    j.pause = function () { try { if (started()) emu().pause(); } catch (e) {} return p.apply(j, arguments); };
+    j.resume = function () { var out = r.apply(j, arguments); try { if (started()) emu().play(); } catch (e) {} return out; };
+  }
 })();
 </script>
 </body>

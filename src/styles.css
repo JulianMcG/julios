@@ -483,6 +483,11 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* concentric with the pill, like the tab bar: the same 5px all round, so radius 22 - 5 */
 .ctl-pill button { flex: none; width: 38px; height: 34px; display: grid; place-items: center; color: var(--text); transition: background 0.15s; }
 .ctl-pill button:hover, .ctl-pill button.on { background: rgb(var(--ink) / 0.1); }
+/* Julio's Emulator: save, load and controls sit before full screen, set off by a thin line */
+.ctl-pill button[aria-disabled] { opacity: 0.35; cursor: default; }
+.ctl-pill button[aria-disabled]:hover { background: none; }
+.ctl-sep { flex: none; width: 1px; height: 20px; margin: 0 5px; background: rgb(var(--ink) / 0.12); }
+.player-side .ctl-sep { width: 20px; height: 1px; margin: 5px 0; }
 
 .frame { position: absolute; z-index: 2; }
 .frame-inner { position: absolute; inset: 0; background: #000; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
