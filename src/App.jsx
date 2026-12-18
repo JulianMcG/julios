@@ -85,8 +85,9 @@ export default function App() {
   const friends = useFriends();
   const unread = friends.ready ? unseen(friends) : 0;
   // a name like "Territorial.io" reads as a web address, and Chrome then shows the site's own
-  // address in the tab instead of the title; a zero-width space after the dot stops that
-  const gameName = on ? game.name.replace(/\.(?=\w)/g, '.\u200B') : null;
+  // address in the tab instead of the title. An invisible character after the dot wasn't enough
+  // (browsers drop those when they read an address), so the dot itself becomes a middle dot.
+  const gameName = on ? game.name.replace(/\.(?=\w)/g, '\u00B7') : null;
   useEffect(() => { document.title = `${unread ? `(${unread}) ` : ''}${gameName ? `${gameName} - ` : ''}Julio's`; }, [unread, gameName]);
 
   if (!data) return <div className="boot" />;
