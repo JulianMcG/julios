@@ -104,6 +104,7 @@
   /* ---- the stage: a dropped game, as its cartridge, before it's added ---- */
   .stage { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 24px; opacity: 0; transition: opacity .4s; }
   body.staging .stage { display: flex; }
+  body.staging { overflow: hidden; }
   .stage.in { opacity: 1; }
   .close { position: absolute; top: 18px; left: 18px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: var(--text); transition: background .15s, transform .15s; }
   .close:hover { background: rgb(255 255 255 / .15); }
