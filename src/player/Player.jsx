@@ -138,7 +138,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // first frame freezes the page briefly, which made the animation skip.
   const [src, setSrc] = useState(null);
   useEffect(() => {
-    const t = setTimeout(() => setSrc(`/games/${encodeURIComponent(game.slug)}/index.html`), fromRect ? OPEN_MS - 120 : 0);
+    const t = setTimeout(() => setSrc(game.src || `/games/${encodeURIComponent(game.slug)}/index.html`), fromRect ? OPEN_MS - 120 : 0);
     return () => clearTimeout(t);
   }, [game.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const [paused, setPaused] = useState(false);
@@ -151,6 +151,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
   const told = useRef(false);
   const canControl = !game.external;
+  // what plays, time and favourites count toward (one of your own games in Julio's Emulator counts as the emulator)
+  const counts = game.counts || game.slug;
   const boxRef = useRef(box);
   boxRef.current = box;
 
@@ -175,7 +177,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
-    actions.played(game.slug);
+    actions.played(counts);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -383,7 +385,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   useEffect(() => {
     if (paused) return undefined;
     let secs = 0, last = Date.now();
-    const save = () => { const n = Math.floor(secs); if (n > 0) { actions.addTime(game.slug, n); secs -= n; } };
+    const save = () => { const n = Math.floor(secs); if (n > 0) { actions.addTime(counts, n); secs -= n; } };
     const t = setInterval(() => {
       const now = Date.now(), gap = Math.min(now - last, 10000) / 1000;
       last = now;
@@ -391,7 +393,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       if (secs >= 15) save();
     }, 5000);
     return () => { clearInterval(t); save(); };
-  }, [paused, game.slug]);
+  }, [paused, game.slug, counts]);
 
   // ---- controls ---------------------------------------------------------------
   const bridge = () => { try { return iframe.current?.contentWindow?.__julios; } catch { return null; } };
@@ -442,7 +444,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     return () => window.removeEventListener('pointermove', move);
   }, [immersive, side]);
 
-  const favorite = favorites.includes(game.slug);
+  const favorite = favorites.includes(counts);
   const showBar = !immersive || barPeek || menu;
 
   return (
@@ -511,11 +513,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   game={game}
                   side={side}
                   favorite={favorite}
-                  onFavorite={() => actions.toggleFavorite(game.slug)}
+                  onFavorite={() => actions.toggleFavorite(counts)}
                   ambient={ambient}
                   onAmbient={() => setAmbientHere(!ambient)}
                   onRestart={restart}
-                  onReport={() => actions.report(game.slug)}
+                  onReport={() => actions.report(counts)}
                   // pause and mute live in this menu (a game on another website can't be paused or muted from here)
                   controls={canControl ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: toggleMute } : null}
                 />

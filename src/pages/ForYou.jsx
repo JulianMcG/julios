@@ -5,6 +5,7 @@ import { STARTERS, forYou } from '../recommend.js';
 import { actions, getState, useStore } from '../store.js';
 import { useRoute } from '../router.js';
 import Hero from '../components/Hero.jsx';
+import MyEmulations from '../components/MyEmulations.jsx';
 
 // The page is worked out from a snapshot of what they've played, retaken a
 // moment after a game closes: otherwise it would reshuffle behind the game, and
@@ -44,6 +45,7 @@ export default function ForYou({ data }) {
       </div>
       {recent.length < 3 && <Tastes chosen={snap.tastes} onPick={(k) => { actions.toggleTaste(k); retake(); }} />}
       <Row title="Jump back in" games={recent.slice(0, 20)} startOver={snap} />
+      <MyEmulations data={data} />
       <Row title={fresh ? 'Good places to start' : 'Picked for you'} games={picks.map((r) => r.game)} />
       {favorites.length > 0 && <Row title="Favorites" games={favorites} />}
       {rows.map((r) => (r.type === 'because'

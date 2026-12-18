@@ -18,6 +18,7 @@ import { navigate, useRoute } from './router.js';
 import { useStore } from './store.js';
 import { setPlaying, unseen, useFriends } from './friends.js';
 import { DEVS } from './names.js';
+import { emulation, isEmulation, markAdded, refreshEmulations } from './emulations.js';
 import { useSettings } from './theme.js';
 import './panel.css';
 
@@ -28,6 +29,8 @@ export default function App() {
   const { user, navPosition, calm } = useStore((s) => s);
   useSettings();
   const [player, setPlayer] = useState(null); // { slug, rect, closing }
+  // a game from the catalogue, or one of theirs in Julio's Emulator (see emulations.js)
+  const find = (slug) => data?.bySlug[slug] || emulation(slug);
 
   // The page shown behind the player is the last non-player route.
   const base = useRef(route.page === 'play' ? { page: 'home' } : route);
@@ -48,7 +51,7 @@ export default function App() {
       // a game picked from inside the player swaps in place
       setPlayer({ slug: route.slug, rect: null, swap: !!player && !player.closing });
     } else if (route.page !== 'play' && player && !player.closing) {
-      setPlayer(data?.bySlug[player.slug] ? { ...player, closing: true } : null);      // (a missing game has no closing to do)
+      setPlayer(find(player.slug) ? { ...player, closing: true } : null);      // (a missing game has no closing to do)
     }
   }, [route.page, route.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -74,11 +77,31 @@ export default function App() {
   }, [player, closePlayer]);
 
   const ctx = useMemo(() => ({ openGame }), [openGame]);
-  const game = player && data?.bySlug[player.slug];
+  const game = player && find(player.slug);
 
-  // what friends see you playing
+  // what friends see you playing (one of your own emulated games shows as Julio's Emulator)
   const on = game && !player.closing ? game.slug : null;
-  useEffect(() => { setPlaying(on); }, [on]);
+  useEffect(() => { setPlaying(on && (game.counts || on)); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Julio's Emulator, in the player: a game dropped into it takes you back to For You,
+  // where it waits in My Emulations; Play on its list opens one of yours in its place
+  useEffect(() => {
+    const onMessage = (e) => {
+      if (e.origin !== window.location.origin || e.data?.julios !== true) return;
+      const { type, id } = e.data;
+      if (typeof id !== 'string' || !/^[a-z0-9]+$/.test(id)) return;
+      refreshEmulations();
+      if (type === 'emulation-added') {
+        markAdded(`emu-${id}`);
+        if (window.history.state?.fromApp && base.current.page === 'home') window.history.back();
+        else navigate('/', { replace: true });
+      } else if (type === 'emulation-open' && isEmulation(`emu-${id}`)) {
+        navigate(`/play/emu-${id}`, { replace: true, state: window.history.state });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   // tab title: "(3) <game> - Julio's" while playing, otherwise "(3) Julio's"; the number is unread notifications
   // (the page's own <title>, the one search engines read, is set in scripts/seo.js; the tab switches to these once the app runs, as on game pages)

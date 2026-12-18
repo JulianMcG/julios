@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="/bridge.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Julio's Emulator</title>
+<link rel="stylesheet" href="https://use.typekit.net/kco0hmq.css" />
+<!--
+  Julio's Emulator. Drop a game file (a ROM) in and it's kept in this browser
+  (IndexedDB, plus a short list in localStorage that the Julio's page reads for the
+  My Emulations row). Nothing is uploaded to Julio's. Games play in EmulatorJS
+  (https://github.com/EmulatorJS/EmulatorJS, GPL-3.0), loaded unchanged from its own CDN.
+  Its menu has the control settings, save states and full screen.
+  Opened as /games/julios-emulator/index.html          the drop screen and your list
+          or /games/julios-emulator/index.html?rom=<id> that game, playing
+-->
+<style>
+  :root { color-scheme: dark; --bg: #101115; --surface: #1a1a20; --line: #26272d; --text: #f0f0f1; --text-2: #c4c5cc; --muted: #8d8e96; --accent: #8b7dff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'pacaembu', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 48px 24px; gap: 28px; }
+  h1 { margin: 0; font-weight: 400; font-size: 28px; letter-spacing: -0.02em; }
+  .muted { color: var(--muted); }
+  .drop {
+    width: min(560px, 100%); padding: 44px 28px; border-radius: 22px; text-align: center;
+    border: 1.5px dashed rgb(255 255 255 / 0.18); background: var(--surface);
+    display: flex; flex-direction: column; align-items: center; gap: 12px; transition: border-color .15s, background .15s, transform .15s;
+  }
+  body.over .drop { border-color: var(--accent); background: #1f1c33; transform: scale(1.01); }
+  .drop .big { font-size: 20px; }
+  .drop p { margin: 0; line-height: 1.45; }
+  .pill { padding: 9px 16px; border-radius: 999px; background: #fff; color: #111; font-size: 14px; }
+  .pill.ghost { background: rgb(255 255 255 / 0.08); color: var(--text); }
+  .pill:hover { filter: brightness(0.92); }
+  .small { font-size: 13px; line-height: 1.45; }
+  .ask { width: min(560px, 100%); display: none; flex-direction: column; gap: 12px; }
+  .ask.on { display: flex; }
+  .systems { display: flex; flex-wrap: wrap; gap: 8px; }
+  .list { width: min(560px, 100%); display: flex; flex-direction: column; gap: 2px; }
+  .list h2 { font-weight: 400; font-size: 17px; margin: 0 0 8px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item .ic { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+  .item .nm { flex: 1; min-width: 0; }
+  .item .nm b { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .acts { display: flex; gap: 6px; }
+  .error { color: #ff8a8a; min-height: 1em; margin: 0; }
+  #game { position: fixed; inset: 0; display: none; }
+  body.playing #game { display: block; }
+  body.playing .home { display: none; }
+  .gone { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
+  body.missing .gone { display: grid; }
+  body.missing .home, body.missing #game { display: none; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="home">
+  <h1>Julio's Emulator</h1>
+  <label class="drop" id="drop">
+    <span class="big">Drag a game file here</span>
+    <p class="muted small">NES, SNES, N64, Game Boy, GBA, DS, Virtual Boy, Sega, PlayStation, Atari and more.<br>Your games stay in this browser. Nothing is uploaded.</p>
+    <span class="pill">Choose a file</span>
+    <input type="file" id="file">
+  </label>
+  <div class="ask" id="ask">
+    <p>Which system is <b id="askname"></b> for?</p>
+    <div class="systems" id="systems"></div>
+  </div>
+  <p class="error small" id="error"></p>
+  <div class="list" id="list"></div>
+</div>
+<div id="game"></div>
+<div class="gone"><p>That game isn't on this computer anymore.<br><span class="muted small">Games you add stay in the browser you added them in.</span></p></div>
+
+<script>
+(function () {
+  // ---- systems: EmulatorJS core names, and the file endings that tell us which ----
+  var SYSTEMS = [
+    ['nes', 'NES', 'NES', ['nes', 'fds', 'unif', 'unf']],
+    ['snes', 'SNES', 'SNES', ['smc', 'sfc', 'fig', 'swc', 'bs', 'gd3', 'gd7', 'dx2', 'bsx']],
+    ['n64', 'Nintendo 64', 'N64', ['n64', 'z64', 'v64']],
+    ['gb', 'Game Boy / Color', 'GB', ['gb', 'gbc']],
+    ['gba', 'Game Boy Advance', 'GBA', ['gba']],
+    ['nds', 'Nintendo DS', 'DS', ['nds']],
+    ['vb', 'Virtual Boy', 'VB', ['vb']],
+    ['segaMD', 'Sega Genesis', 'MD', ['md', 'gen', 'smd', '68k']],
+    ['segaMS', 'Master System', 'SMS', ['sms']],
+    ['segaGG', 'Game Gear', 'GG', ['gg']],
+    ['sega32x', 'Sega 32X', '32X', ['32x']],
+    ['psx', 'PlayStation', 'PS1', ['pbp', 'chd']],
+    ['atari2600', 'Atari 2600', '2600', ['a26']],
+    ['atari7800', 'Atari 7800', '7800', ['a78']],
+    ['lynx', 'Atari Lynx', 'LYNX', ['lnx']],
+    ['pce', 'PC Engine', 'PCE', ['pce']],
+    ['ngp', 'Neo Geo Pocket', 'NGP', ['ngp', 'ngc']],
+    ['ws', 'WonderSwan', 'WS', ['ws', 'wsc']],
+    ['coleco', 'ColecoVision', 'CV', ['col']],
+  ];
+  var byCore = {}; SYSTEMS.forEach(function (s) { byCore[s[0]] = s; });
+  function coreFor(name) {
+    var ext = (name.split('.').pop() || '').toLowerCase();
+    for (var i = 0; i < SYSTEMS.length; i++) if (SYSTEMS[i][3].indexOf(ext) >= 0) return SYSTEMS[i][0];
+    return null;      // .zip, .7z, .bin, .iso...: we ask
+  }
+
+  // ---- where games are kept: the files in IndexedDB, a short list in localStorage ----
+  var LIST = 'julios:emulations';
+  function list() { try { return JSON.parse(localStorage.getItem(LIST)) || []; } catch (e) { return []; } }
+  function setList(l) { localStorage.setItem(LIST, JSON.stringify(l)); }
+  function db() {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open('julios-emulator', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('roms'); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { no(r.error); };
+    });
+  }
+  function idb(mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (ok, no) {
+        var t = d.transaction('roms', mode), req = fn(t.objectStore('roms'));
+        t.oncomplete = function () { ok(req && req.result); };
+        t.onerror = t.onabort = function () { no(t.error); };
+      });
+    });
+  }
+  var put = function (id, file) { return idb('readwrite', function (s) { return s.put(file, id); }); };
+  var get = function (id) { return idb('readonly', function (s) { return s.get(id); }); };
+  var del = function (id) { return idb('readwrite', function (s) { return s.delete(id); }); };
+
+  // a colour of its own for each game's tile, from its name
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; }
+  var tidy = function (name) { return name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '').trim() || name; };
+
+  // Inside Julio's, the page around us opens games and shows the row
+  var inJulios = window.parent !== window;
+  function tell(msg) { if (inJulios) window.parent.postMessage(Object.assign({ julios: true }, msg), location.origin); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var err = function (t) { $('error').textContent = t || ''; };
+
+  function add(file, core) {
+    err('');
+    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    var entry = { id: id, name: tidy(file.name), file: file.name, core: core, size: file.size, added: Date.now(), hue: hue(file.name) };
+    return put(id, file).then(function () {
+      var l = list(); l.unshift(entry);
+      setList(l);
+      $('ask').classList.remove('on');
+      if (inJulios) tell({ type: 'emulation-added', id: id });
+      else draw();
+    }).catch(function () { err('That game couldn’t be saved in this browser. It may be out of space.'); });
+  }
+
+  var waiting = null;
+  function take(file) {
+    if (!file) return;
+    var core = coreFor(file.name);
+    if (core) { add(file, core); return; }
+    waiting = file;
+    $('askname').textContent = file.name;
+    $('ask').classList.add('on');
+  }
+  SYSTEMS.forEach(function (s) {
+    var b = document.createElement('button');
+    b.className = 'pill ghost'; b.type = 'button'; b.textContent = s[1];
+    b.onclick = function () { if (waiting) { var f = waiting; waiting = null; add(f, s[0]); } };
+    $('systems').appendChild(b);
+  });
+
+  // drag and drop anywhere on the page, or choose a file
+  var depth = 0;
+  document.addEventListener('dragenter', function (e) { e.preventDefault(); if (++depth === 1) document.body.classList.add('over'); });
+  document.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; document.body.classList.remove('over'); } });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault(); depth = 0; document.body.classList.remove('over');
+    if (document.body.classList.contains('playing')) return;
+    take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+  });
+  $('file').onchange = function () { take(this.files[0]); this.value = ''; };
+
+  // your games, on the drop screen
+  function draw() {
+    var l = list(), el = $('list');
+    el.innerHTML = '';
+    if (!l.length) return;
+    var h = document.createElement('h2'); h.textContent = 'Your games'; el.appendChild(h);
+    l.forEach(function (g) {
+      var row = document.createElement('div'); row.className = 'item';
+      var ic = document.createElement('span'); ic.className = 'ic';
+      ic.style.background = 'linear-gradient(135deg, hsl(' + g.hue + ' 70% 58%), hsl(' + ((g.hue + 40) % 360) + ' 60% 28%))';
+      var nm = document.createElement('span'); nm.className = 'nm';
+      var b = document.createElement('b'); b.textContent = g.name;
+      var s = document.createElement('span'); s.className = 'muted small'; s.textContent = (byCore[g.core] || [0, g.core])[1];
+      nm.appendChild(b); nm.appendChild(s);
+      var acts = document.createElement('span'); acts.className = 'acts';
+      var play = document.createElement('button'); play.className = 'pill'; play.type = 'button'; play.textContent = 'Play';
+      play.onclick = function () { if (inJulios) tell({ type: 'emulation-open', id: g.id }); else location.search = '?rom=' + g.id; };
+      var rm = document.createElement('button'); rm.className = 'pill ghost'; rm.type = 'button'; rm.textContent = 'Remove';
+      rm.onclick = function () {
+        if (!confirm('Remove ' + g.name + ' from this browser? Its saves stay.')) return;
+        del(g.id).catch(function () {}).then(function () { setList(list().filter(function (x) { return x.id !== g.id; })); draw(); });
+      };
+      acts.appendChild(play); acts.appendChild(rm);
+      row.appendChild(ic); row.appendChild(nm); row.appendChild(acts);
+      el.appendChild(row);
+    });
+  }
+  window.addEventListener('storage', function (e) { if (e.key === LIST) draw(); });
+
+  // ---- playing one ----
+  var rom = new URLSearchParams(location.search).get('rom');
+  if (!rom) { draw(); return; }
+  var entry = list().filter(function (x) { return x.id === rom; })[0];
+  get(rom).then(function (blob) {
+    if (!entry || !blob) { document.body.classList.add('missing'); return; }
+    document.body.classList.add('playing');
+    document.title = entry.name;
+    var file = blob instanceof File ? blob : new File([blob], entry.file);
+    var CDN = 'https://cdn.emulatorjs.org/stable/data/';
+    window.EJS_player = '#game';
+    window.EJS_core = entry.core;
+    window.EJS_gameUrl = file;
+    window.EJS_gameName = entry.name;
+    window.EJS_gameID = (hue(entry.id) * 7919 + entry.id.length) % 2147483647 || 1;   // keeps its saves apart from other games'
+    window.EJS_pathtodata = CDN;
+    window.EJS_startOnLoaded = true;
+    window.EJS_color = '#8b7dff';
+    window.EJS_backgroundColor = '#000000';
+    var s = document.createElement('script');
+    s.src = CDN + 'loader.js';
+    s.onerror = function () { document.body.classList.remove('playing'); document.body.classList.add('missing'); document.querySelector('.gone p').textContent = 'The emulator couldn’t load. Check your connection and try again.'; };
+    document.body.appendChild(s);
+  }).catch(function () { document.body.classList.add('missing'); });
+})();
+</script>
+</body>
+</html>

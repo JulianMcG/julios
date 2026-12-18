@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
-import { getState } from '../store.js';
+import { getState, useStore } from '../store.js';
 import { PlayIcon, ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -9,6 +9,7 @@ import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
 import Hero from '../components/Hero.jsx';
+import MyEmulations from '../components/MyEmulations.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
 
 // Today's five picks: one big card in the middle, its neighbours turned away at
@@ -290,6 +291,7 @@ function Desc({ text, live, onMore }) {
 }
 
 export default function Explore({ data, category }) {
+  const signedIn = useStore((s) => !!s.user);
   const still = useRoute().page === 'play';
   const trending = useTrending(data, still);
   const [stats, ready] = useExploreStats();
@@ -326,6 +328,8 @@ export default function Explore({ data, category }) {
         <h1 className="hero-title">Explore</h1>
       </header>
       <Featured data={data} />
+      {/* (signed out, Explore is the home page, so your own emulated games show here) */}
+      {!signedIn && <MyEmulations data={data} />}
       {shown.map((r) => <Row key={r.key} title={r.title} games={r.games} seeAll={r.seeAll} />)}
     </div>
   );

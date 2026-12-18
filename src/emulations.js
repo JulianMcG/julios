@@ -1,0 +1,65 @@
+// My Emulations: the games someone has dropped into Julio's Emulator. The files
+// themselves stay in this browser (IndexedDB, written by public/games/julios-emulator);
+// this side only reads the short list beside them in localStorage, and turns each
+// one into a game the player can open: /play/emu-<id> plays that file in the emulator.
+// Nothing here is uploaded or synced with an account.
+import { useSyncExternalStore } from 'react';
+
+export const EMULATOR = 'julios-emulator';
+const KEY = 'julios:emulations';
+const PREFIX = 'emu-';
+const SHORT = {
+  nes: 'NES', snes: 'SNES', n64: 'N64', gb: 'GB', gba: 'GBA', nds: 'DS', vb: 'VB', segaMD: 'MD', segaMS: 'SMS', segaGG: 'GG',
+  sega32x: '32X', psx: 'PS1', atari2600: '2600', atari7800: '7800', lynx: 'LYNX', pce: 'PCE', ngp: 'NGP', ws: 'WS', coleco: 'CV',
+};
+
+const listeners = new Set();
+let raw = null, list = [];
+function read() {
+  let now = null;
+  try { now = localStorage.getItem(KEY); } catch { /* blocked */ }
+  if (now !== raw) {
+    raw = now;
+    try { list = (JSON.parse(now) || []).map(toGame); } catch { list = []; }
+  }
+  return list;
+}
+const emit = () => { read(); listeners.forEach((l) => l()); };
+// the emulator runs in a frame of this site, so its changes arrive as storage events
+window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) emit(); });
+
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// a tile of its own: the game's colour, its system and its first letters
+function icon(e) {
+  const h = e.hue ?? 250, sys = SHORT[e.core] || '';
+  const letters = esc((e.name.match(/[A-Za-z0-9]/g) || ['?']).slice(0, 2).join('').toUpperCase());
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 70% 58%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360} 60% 24%)"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><text x="150" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="96" font-weight="600" fill="#fff">${letters}</text><text x="150" y="250" text-anchor="middle" font-family="system-ui,sans-serif" font-size="30" font-weight="600" fill="#fff" opacity="0.7">${esc(sys)}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+function toGame(e) {
+  return {
+    slug: PREFIX + e.id,
+    name: e.name,
+    categories: [],
+    tags: [],
+    icon: icon(e),
+    color: [`hsl(${e.hue ?? 250} 70% 58%)`],
+    description: `${e.file} on Julio’s Emulator. It stays in this browser, and nothing is uploaded.`,
+    src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}`,
+    counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator
+    emulation: true,
+  };
+}
+
+export const emulations = () => read();
+export const isEmulation = (slug) => typeof slug === 'string' && slug.startsWith(PREFIX);
+export const emulation = (slug) => (isEmulation(slug) ? read().find((g) => g.slug === slug) || null : null);
+export function useEmulations() {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, read);
+}
+export const refreshEmulations = emit;
+
+// the one just added, for its row to bring into view once the page is back
+let justAdded = null;
+export const markAdded = (slug) => { justAdded = slug; };
+export const takeAdded = () => { const s = justAdded; justAdded = null; return s; };
