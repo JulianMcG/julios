@@ -1,6 +1,6 @@
 // The ... menu over a game: three buttons, then a plain list. Info and Controls
-// open as a page of their own, with a way back. When the sidebar is too crowded
-// for the pause and mute buttons, they're at the top of the list instead.
+// open as a page of their own, with a way back. Pause and mute are at the top of
+// the list, for games that can be paused and muted from here.
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
