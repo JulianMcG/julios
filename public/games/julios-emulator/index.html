@@ -835,7 +835,7 @@
           if (!cur || cur.g !== g || g.mine) return;
           g.art = p.art; g.icon = p.icon; g.tint = p.tint; g.tint2 = p.tint2; g.made = false;
           // its proper name, if the file's was only a close match and you haven't typed one
-          if (!hit.close && !cur.named && tidy(hit.name) !== g.name) { g.name = tidy(hit.name); showName(g); }
+          if (!hit.close && !cur.named && norm(tidy(hit.name)) !== norm(g.name)) { g.name = tidy(hit.name); showName(g); }
           paint(g); setTimeout(shine, 250);
           status('');
         });
@@ -967,7 +967,17 @@
   // ---- playing one ----
   var q = new URLSearchParams(location.search), rom = q.get('rom');
   // on preview copies only: ?try=<file name> shows that cartridge, for checking the drawings
-  if (!rom && q.get('try') && !/(^|\.)julios\.games$/.test(location.hostname)) setTimeout(function () { take(new File([new Uint8Array(1024)], q.get('try'))); }, 300);
+  if (!rom && q.get('try') && !/(^|\.)julios\.games$/.test(location.hostname)) setTimeout(function () {
+    // an .nes name gets a tiny program that really runs (it waits forever), so the player's menus can be tried
+    var bytes = new Uint8Array(1024);
+    if (/\.nes$/i.test(q.get('try'))) {
+      bytes = new Uint8Array(16 + 16384);
+      bytes.set([0x4E, 0x45, 0x53, 0x1A, 1, 0, 0, 0]);
+      bytes.set([0x78, 0xD8, 0x4C, 0x02, 0xC0], 16);
+      [0x3FFA, 0x3FFC, 0x3FFE].forEach(function (o) { bytes[16 + o] = 0x00; bytes[16 + o + 1] = 0xC0; });
+    }
+    take(new File([bytes], q.get('try')));
+  }, 300);
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
   get(rom).then(function (blob) {
