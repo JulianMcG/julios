@@ -36,30 +36,58 @@ export const iconRadius = (size) => 12 * (size / 150) ** 0.7;
 
 // New or Updated, in a tab cut into the icon's top-left corner, in the icon's own
 // colours. It sits inside the icon, so the icon's corner shapes it and the stroke and
-// glare pass over it. Its bottom-right corner and the curves where it meets the
-// icon's edges are 10px Lisse squircle curves.
-const TAB_CURVE = 10, SMOOTH = 0.6;
-const fillet = (() => {
-  const b = Math.ceil(TAB_CURVE * (1 + SMOOTH)) + 1;
-  // a square of the tab's colour with the corner of a big squircle taken out of it
-  return { b, d: `M0 0H${b}V${b}H0Z ${generatePath(b * 4, b * 4, { radius: TAB_CURVE, smoothing: SMOOTH })}` };
+// glare pass over it. The tab, its bottom-right corner and the two curves where it
+// meets the icon's edges are one Lisse squircle outline, so no seam can show where
+// pieces meet. 7.8px curves let all three fit the tab's 25px height.
+const TAB_H = 25, TAB_CURVE = 7.8, SMOOTH = 0.6;
+const corner = (() => {
+  // Lisse's top-left corner of a big shape, read back as points measured from the
+  // corner: m along the edge the curve starts on, n along the edge it ends on.
+  const d = generatePath(400, 400, { topLeft: { radius: TAB_CURVE, smoothing: SMOOTH }, topRight: { radius: 0 }, bottomRight: { radius: 0 }, bottomLeft: { radius: 0 } });
+  const start = d.match(/L 0 ([\d.]+) c/);
+  const p = +start[1];
+  const n = d.slice(start.index).match(/-?[\d.]+/g).map(Number);
+  // n: 0 p | c x1 y1 x2 y2 x y | a rx ry rot large sweep x y | c x1 y1 x2 y2 x y
+  let x = 0, y = p;
+  const at = (dx, dy) => [y + dy, x + dx]; // (m, n) = (y, x) for a top-left corner
+  const c1 = [at(n[2], n[3]), at(n[4], n[5]), at(n[6], n[7])]; x += n[6]; y += n[7];
+  const arc = { r: n[8], to: at(n[13], n[14]) }; x += n[13]; y += n[14];
+  const c2 = [at(n[15], n[16]), at(n[17], n[18]), at(n[19], n[20])];
+  return { p, c1, arc, c2 };
 })();
-function Fillet({ side }) {
-  return (
-    <svg className={`fresh-fillet ${side}`} width={fillet.b} height={fillet.b} viewBox={`0 0 ${fillet.b} ${fillet.b}`} aria-hidden="true">
-      <path fillRule="evenodd" d={fillet.d} />
-    </svg>
-  );
+const f = (v) => +v.toFixed(3);
+// the corner at point k, starting p along u and ending p along v
+function curve([kx, ky], [ux, uy], [vx, vy]) {
+  const pt = ([m, n]) => `${f(kx + m * ux + n * vx)} ${f(ky + m * uy + n * vy)}`;
+  const sweep = ux * vy - uy * vx < 0 ? 1 : 0;
+  const { c1, arc, c2 } = corner;
+  return `C${c1.map(pt).join(' ')}A${arc.r} ${arc.r} 0 0 ${sweep} ${pt(arc.to)}C${c2.map(pt).join(' ')}`;
+}
+function tabPath(w) {
+  const p = corner.p, h = TAB_H;
+  // one pixel past the icon's top and left edges, where the icon's own corner clips it
+  return `M-1 -1H${f(w + p)}V0${curve([w, 0], [1, 0], [0, 1])}V${f(h - p)}${curve([w, h], [0, -1], [-1, 0])}H${f(p)}${curve([0, h], [1, 0], [0, 1])}H-1Z`;
 }
 const WORD = { new: 'New', updated: 'Updated' };
 function FreshTab({ game, kind }) {
+  const ref = useRef(null);
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    setW(el.offsetWidth);
+    const ro = new ResizeObserver(([e]) => setW(e.borderBoxSize?.[0]?.inlineSize ?? el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const p = corner.p;
   return (
     <span className="fresh" style={tabColors(game.color?.[0])}>
-      <Squircle as="span" radius={{ topLeft: 0, topRight: 0, bottomRight: TAB_CURVE, bottomLeft: 0 }} smoothing={SMOOTH} className="fresh-tab">
-        <span className="fresh-word">{WORD[kind]}</span>
-      </Squircle>
-      <Fillet side="right" />
-      <Fillet side="below" />
+      {w > 0 && (
+        <svg className="fresh-shape" width={w + p + 1} height={TAB_H + p + 1} viewBox={`-1 -1 ${w + p + 1} ${TAB_H + p + 1}`} aria-hidden="true">
+          <path d={tabPath(w)} />
+        </svg>
+      )}
+      <span ref={ref} className="fresh-tab"><span className="fresh-word">{WORD[kind]}</span></span>
     </span>
   );
 }
