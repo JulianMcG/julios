@@ -72,7 +72,20 @@
     background: rgb(255 255 255 / 0.08) !important; color: var(--text) !important; font-size: 14px !important; text-transform: none !important; box-shadow: none !important; cursor: pointer; }
   .ejs_popup_container .ejs_button:last-of-type { background: #fff !important; color: #111 !important; }
   .ejs_popup_container .ejs_button:hover, .ejs_popup_submit:hover { filter: brightness(0.92); }
-  .ejs_control_body input, .ejs_control_body select { background: #101115 !important; color: var(--text) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; }
+  #game .ejs_control_body input[type='text'], #game .ejs_control_body select, #game .ejs_gamepad_dropdown {
+    background: #101115 !important; color: var(--text) !important; -webkit-text-fill-color: var(--text); opacity: 1 !important;
+    border: 1px solid var(--line) !important; border-radius: 10px !important; font-weight: 400 !important; font-size: 13px !important; }
+  #game .ejs_control_bar:hover { background: rgb(255 255 255 / 0.03) !important; }
+  /* "Set" and the player tabs, as Julio's pills */
+  #game .ejs_control_set_button { background: rgb(255 255 255 / 0.08) !important; color: var(--text) !important; border-radius: 999px !important; padding: 3px 12px !important; font-size: 13px !important; }
+  #game .ejs_control_set_button:hover { background: rgb(255 255 255 / 0.14) !important; }
+  #game .ejs_control_player_bar li { border: 0 !important; border-radius: 999px !important; margin: 0 2px; }
+  #game .ejs_control_player_bar li:hover:not(.ejs_control_selected) { background: rgb(255 255 255 / 0.06) !important; }
+  #game .ejs_control_player_bar a { display: inline-block; padding: 5px 12px !important; color: var(--muted) !important; }
+  #game .ejs_control_selected { background: #fff !important; }
+  #game .ejs_control_selected a { color: #111 !important; }
+  #game ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.18) !important; }
+  #game ::-webkit-scrollbar-track { background: transparent !important; }
   .ejs_control_body *:not(input):not(select) { border-color: var(--line) !important; }
 </style>
 </head>
