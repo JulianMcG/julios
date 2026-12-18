@@ -50,6 +50,8 @@ function toGame(e) {
     src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}`,
     counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator
     emulation: true,
+    core: e.core,
+    file: e.file,
   };
 }
 

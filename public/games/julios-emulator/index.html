@@ -72,34 +72,76 @@
   body.missing .home, body.missing #game { display: none; }
   input[type=file] { display: none; }
 
-  /* ---- the cartridge stage: a dropped game, in 3D, before it's added ---- */
-  .stage { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 24px;
-    background: radial-gradient(ellipse at 50% 38%, rgb(var(--tint, 90 90 110) / .32), transparent 62%), rgb(10 10 13 / .82); opacity: 0; transition: opacity .35s; }
+  /* ---- the glow behind everything: the game's own colours, always moving ---- */
+  @property --c1 { syntax: '<color>'; inherits: true; initial-value: rgb(35 72 255); }
+  @property --c2 { syntax: '<color>'; inherits: true; initial-value: rgb(20 40 190); }
+  body { --c1: rgb(35 72 255); --c2: rgb(20 40 190); transition: --c1 1.6s ease, --c2 1.6s ease; background: #0a0a10; }
+  .aura { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: linear-gradient(#0a0a10 0%, #0b0b13 45%, color-mix(in oklab, var(--c2) 22%, #0a0a10) 100%); }
+  body.playing .aura { display: none; }
+  .aura i { position: absolute; display: block; }
+  .aura .beam { bottom: -6vh; width: 30vw; height: 86vh; border-radius: 50%; filter: blur(46px); mix-blend-mode: screen;
+    background: radial-gradient(50% 60% at 50% 100%, color-mix(in oklab, var(--c1) 80%, transparent), color-mix(in oklab, var(--c2) 40%, transparent) 55%, transparent 80%); }
+  .aura .b1 { left: -6vw; opacity: .7; animation: drift1 19s ease-in-out infinite; }
+  .aura .b2 { left: 34vw; opacity: .5; height: 70vh; animation: drift2 23s ease-in-out infinite; }
+  .aura .b3 { right: -6vw; opacity: .65; animation: drift3 17s ease-in-out infinite; }
+  .aura .wash { left: -10vw; right: -10vw; bottom: -10vh; height: 62vh; filter: blur(40px); opacity: .9;
+    background: radial-gradient(60% 75% at 50% 100%, color-mix(in oklab, var(--c1) 92%, white) 0%, var(--c1) 30%, color-mix(in oklab, var(--c2) 70%, transparent) 62%, transparent 85%); animation: breathe 11s ease-in-out infinite; }
+  .aura .horizon { left: -25vw; right: -25vw; bottom: -50vh; height: 72vh; border-radius: 50%; filter: blur(14px);
+    background: radial-gradient(closest-side, #fff 55%, color-mix(in oklab, var(--c1) 30%, white) 78%, color-mix(in oklab, var(--c1) 80%, transparent) 92%, transparent); animation: rise 9s ease-in-out infinite; }
+  .aura .grain { inset: 0; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+  @keyframes drift1 { 0%, 100% { transform: translate(0, 0) scaleY(1); } 50% { transform: translate(9vw, -3vh) scaleY(1.12); } }
+  @keyframes drift2 { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .5; } 50% { transform: translate(-8vw, 2vh) scale(1.15); opacity: .3; } }
+  @keyframes drift3 { 0%, 100% { transform: translate(0, 0) scaleY(1.05); } 50% { transform: translate(-10vw, -4vh) scaleY(.92); } }
+  @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.06, 1.12); opacity: 1; } }
+  @keyframes rise { 0%, 100% { transform: translateY(0) scaleX(1); } 50% { transform: translateY(-2.5vh) scaleX(1.04); } }
+  @media (prefers-reduced-motion: reduce) { .aura i { animation: none !important; } }
+  .home { position: relative; z-index: 1; }
+  .drop { background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+  .drop:hover { background: rgb(255 255 255 / .08); }
+  body.over .drop { background: rgb(255 255 255 / .12); }
+  .item { border-top-color: rgb(255 255 255 / .08); }
+
+  /* ---- the stage: a dropped game, as its cartridge, before it's added ---- */
+  .stage { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 24px; opacity: 0; transition: opacity .4s; }
   body.staging .stage { display: flex; }
   .stage.in { opacity: 1; }
-  .scene { position: relative; perspective: 1300px; perspective-origin: 50% 40%; display: grid; place-items: center; }
-  .float { animation: float 5.5s ease-in-out infinite; transform-style: preserve-3d; }
-  @keyframes float { 50% { transform: translateY(-10px); } }
-  .cart { position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.8,.25,1); will-change: transform; }
-  .cart img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; user-select: none; backface-visibility: visible; }
-  .cart .art { opacity: 0; transition: opacity .7s; }
+  .close { position: absolute; top: 18px; left: 18px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: var(--text); transition: background .15s, transform .15s; }
+  .close:hover { background: rgb(255 255 255 / .15); }
+  .close:active { transform: scale(.94); }
+  .scene { position: relative; perspective: 1400px; perspective-origin: 50% 40%; display: grid; place-items: center; }
+  .float { animation: float 6s ease-in-out infinite; transform-style: preserve-3d; }
+  .scene.still .float { animation: none; }
+  @keyframes float { 50% { transform: translateY(-12px); } }
+  .cart { position: relative; transform-style: preserve-3d; will-change: transform; }
+  .cart img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; user-select: none; }
+  .cart .art { opacity: 0; transition: opacity .8s; }
   .cart.has-art .art { opacity: 1; }
   .cart .sheen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: var(--mask) center / 100% 100% no-repeat; mask: var(--mask) center / 100% 100% no-repeat; }
-  .cart .sheen::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .42), transparent); transform: skewX(-12deg); }
-  .cart.shine .sheen::before { animation: shine 1.1s cubic-bezier(.4,0,.2,1); }
-  @keyframes shine { to { left: 130%; } }
-  .shadow { position: absolute; left: 50%; bottom: -46px; width: 74%; height: 34px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .6), transparent); filter: blur(4px); animation: shadow 5.5s ease-in-out infinite; }
-  @keyframes shadow { 50% { transform: translateX(-50%) scale(.9); opacity: .75; } }
-  .meta { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(460px, 100%); transition: opacity .3s, transform .3s; }
-  .name { width: 100%; text-align: center; font: inherit; font-size: 28px; letter-spacing: -0.02em; color: var(--text); background: none; border: 0; outline: none; padding: 4px 10px; border-radius: 12px; transition: background .15s; }
-  .name:hover { background: rgb(255 255 255 / .05); }
-  .name:focus { background: rgb(255 255 255 / .08); }
-  .sys { font-size: 14px; color: var(--muted); }
-  .status { font-size: 13px; color: var(--muted); min-height: 18px; display: flex; align-items: center; gap: 8px; }
+  .cart .sheen::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 45%; left: -70%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .38), transparent); transform: skewX(-14deg); }
+  .cart.shine .sheen::before { animation: shine 1.2s cubic-bezier(.4,0,.2,1); }
+  @keyframes shine { to { left: 140%; } }
+  .shadow { position: absolute; left: 50%; bottom: -54px; width: 70%; height: 30px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .55), transparent); filter: blur(5px); animation: shadow 6s ease-in-out infinite; transition: opacity .3s; }
+  .scene.still .shadow { animation: none; }
+  @keyframes shadow { 50% { transform: translateX(-50%) scale(.88); opacity: .7; } }
+  .meta { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(460px, 100%); transition: opacity .35s, transform .35s; }
+  .title { margin: 0; font-weight: 400; font-size: 30px; letter-spacing: -0.02em; text-align: center; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sys { font-size: 14.5px; color: rgb(255 255 255 / .6); }
+  .status { font-size: 13px; color: rgb(255 255 255 / .5); min-height: 18px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .status .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
-  .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
-  .stage.leaving .meta { opacity: 0; transform: translateY(14px); }
+  .actions { display: flex; gap: 10px; margin-top: 20px; }
+  .actions .pill { height: 46px; padding: 0 24px; font-size: 15px; }
+  .actions .pill.ghost { background: rgb(255 255 255 / .12); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .edit { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+  .stage.editing .edit { display: flex; }
+  .stage.editing .view { display: none; }
+  .name { width: 100%; text-align: center; font: inherit; font-size: 24px; letter-spacing: -0.02em; color: var(--text); background: rgb(255 255 255 / .08); border: 0; outline: none; padding: 11px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); transition: box-shadow .15s, background .15s; }
+  .name:focus { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); background: rgb(255 255 255 / .1); }
+  .edit .row { display: flex; gap: 10px; }
+  .stage.leaving .meta, .stage.leaving .close { opacity: 0; transform: translateY(12px); pointer-events: none; }
+  .morph { position: fixed; z-index: 20; overflow: hidden; pointer-events: none; box-shadow: 0 0 0 1px rgb(255 255 255 / .1) inset, 0 30px 60px -20px rgb(0 0 0 / .6); }
+  .morph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .morph::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); background: linear-gradient(135deg, rgb(255 255 255 / .16), transparent 45%); }
 
   /* ---- EmulatorJS, in Julio's clothes ---- */
   /* nothing of its own over the game: the buttons are in the Julio's bar */
@@ -137,6 +179,7 @@
 </style>
 </head>
 <body>
+<div class="aura" aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="wash"></i><i class="horizon"></i><i class="grain"></i></div>
 <div class="home">
   <h1>Julio's Emulator</h1>
   <label class="drop" id="drop">
@@ -154,21 +197,34 @@
   <div class="list" id="list"></div>
 </div>
 
-<div class="stage" id="stage" aria-modal="true" role="dialog" aria-labelledby="cname">
+<div class="stage" id="stage" role="dialog" aria-modal="true" aria-labelledby="ctitle">
+  <button type="button" class="close" id="ccancel" aria-label="Cancel" title="Cancel">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
   <div class="scene" id="scene">
     <div class="float"><div class="cart" id="cart"></div></div>
     <div class="shadow"></div>
   </div>
   <div class="meta">
-    <input class="name" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
-    <span class="sys" id="csys"></span>
-    <span class="status" id="cstatus"></span>
-    <div class="actions">
-      <button type="button" class="pill ghost" id="cpic">Change picture</button>
-      <button type="button" class="pill ghost" id="ccancel">Cancel</button>
-      <button type="button" class="pill" id="cadd">Add to My Emulations</button>
+    <div class="view">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+        <h2 class="title" id="ctitle"></h2>
+        <span class="sys" id="csys"></span>
+        <span class="status" id="cstatus"></span>
+      </div>
     </div>
-    <input type="file" id="picfile" accept="image/*">
+    <div class="view actions">
+      <button type="button" class="pill ghost" id="cedit">Edit</button>
+      <button type="button" class="pill" id="cadd">Add game</button>
+    </div>
+    <div class="edit">
+      <input class="name" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
+      <div class="row">
+        <button type="button" class="pill ghost" id="cpic">Change picture</button>
+        <button type="button" class="pill" id="cdone">Done</button>
+      </div>
+      <input type="file" id="picfile" accept="image/*">
+    </div>
   </div>
 </div>
 
@@ -301,118 +357,209 @@
     }).catch(function () { return {}; });
   }
 
-  // ---- cartridges: one shape for each console, drawn as SVG ----
-  // w, h: the front face; t: how thick it is; c: plastic; e: its edges; r: corner radii
-  // (top-left, top-right, bottom-right, bottom-left); cut: a clipped top-right corner;
-  // arch: a curved top; L: the label [x, y, w, h, radius]; deco: its moulded details
-  var SHAPES = {
-    nes: { w: 120, h: 136, t: 17, c: '#ababb0', e: '#7c7c82', r: [4, 4, 3, 3], L: [12, 30, 96, 72, 2], deco: 'nes' },
-    snes: { w: 128, h: 100, t: 15, c: '#c8c8ce', e: '#93939a', r: [22, 22, 4, 4], L: [24, 24, 80, 56, 3], deco: 'snes' },
-    n64: { w: 116, h: 80, t: 16, c: '#4c4d54', e: '#2c2d32', r: [6, 6, 4, 4], arch: 7, L: [18, 14, 80, 46, 3], deco: 'n64' },
-    gb: { w: 57, h: 65, t: 8, c: '#bdbdc2', e: '#8c8c92', r: [2, 0, 3, 3], cut: 8, L: [6, 15, 45, 37, 2], deco: 'gb' },
-    gbc: { w: 57, h: 65, t: 8, c: '#3c3d44', e: '#212226', r: [2, 0, 3, 3], cut: 8, L: [6, 15, 45, 37, 2], deco: 'gb' },
-    gba: { w: 57, h: 35, t: 6, c: '#585961', e: '#35363b', r: [3, 3, 3, 3], L: [7, 8, 43, 23, 2], deco: 'gba' },
-    nds: { w: 35, h: 33, t: 4, c: '#42434a', e: '#25262a', r: [2, 2, 2, 2], cut: 5, L: [4, 4, 27, 21, 1.5], deco: 'nds' },
-    segaMD: { w: 105, h: 125, t: 16, c: '#202024', e: '#0c0c0f', r: [5, 5, 3, 3], L: [10, 30, 85, 86, 2], deco: 'md' },
-    sega32x: { w: 105, h: 112, t: 16, c: '#202024', e: '#0c0c0f', r: [5, 5, 3, 3], L: [10, 28, 85, 74, 2], deco: 'md' },
-    segaMS: { w: 100, h: 132, t: 12, c: '#202024', e: '#0c0c0f', r: [3, 3, 3, 3], L: [10, 10, 80, 94, 2], deco: 'grip' },
-    segaGG: { w: 68, h: 54, t: 9, c: '#232327', e: '#0e0e11', r: [4, 4, 3, 3], L: [8, 6, 52, 34, 2], deco: 'grip' },
-    psx: { w: 130, h: 115, t: 10, c: '#1b1b1f', e: '#0a0a0c', r: [2, 2, 2, 2], L: [13, 4, 113, 107, 1], deco: 'case' },
-    atari2600: { w: 80, h: 98, t: 20, c: '#202024', e: '#0c0c0f', r: [4, 4, 3, 3], L: [8, 8, 64, 50, 2], deco: 'grip' },
-    atari7800: { w: 80, h: 98, t: 20, c: '#2d2d32', e: '#141417', r: [4, 4, 3, 3], L: [8, 8, 64, 50, 2], deco: 'grip' },
-    lynx: { w: 58, h: 46, t: 5, c: '#9e9ea4', e: '#74747a', r: [6, 6, 2, 2], arch: 4, L: [7, 10, 44, 28, 2] },
-    pce: { w: 85, h: 54, t: 2.5, c: '#dadbdf', e: '#a7a8ad', r: [3, 3, 3, 3], L: [8, 6, 69, 36, 2], deco: 'pce' },
-    ngp: { w: 46, h: 40, t: 6, c: '#242428', e: '#0e0e11', r: [3, 3, 3, 3], L: [5, 5, 36, 26, 2] },
-    ngpc: { w: 46, h: 40, t: 6, c: '#242428', e: '#0e0e11', r: [3, 3, 3, 3], L: [5, 5, 36, 26, 2] },
-    ws: { w: 50, h: 45, t: 6, c: '#2c2d32', e: '#131316', r: [3, 3, 3, 3], L: [5, 5, 40, 30, 2] },
-    wsc: { w: 50, h: 45, t: 6, c: '#2c2d32', e: '#131316', r: [3, 3, 3, 3], L: [5, 5, 40, 30, 2] },
-    coleco: { w: 80, h: 88, t: 16, c: '#1e1e22', e: '#0b0b0d', r: [4, 4, 3, 3], L: [8, 8, 64, 52, 2], deco: 'grip' },
-    vb: { w: 80, h: 66, t: 12, c: '#1e1e22', e: '#0b0b0d', r: [4, 4, 3, 3], L: [8, 6, 64, 44, 2], deco: 'vb' },
-    other: { w: 100, h: 110, t: 14, c: '#9c9ca2', e: '#6d6d73', r: [4, 4, 3, 3], L: [10, 12, 80, 70, 2], deco: 'grip' },
-  };
-  var shapeFor = function (v) { return SHAPES[v] || SHAPES.other; };
-  var light = function (hex) { var n = parseInt(hex.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) > 110; };
-
-  // the outline of the front face
-  function outline(s) {
-    var w = s.w, h = s.h, r = s.r, a = s.arch || 0, cut = s.cut || 0;
-    var d = 'M0 ' + (a + r[0]);
-    if (r[0]) d += 'Q0 ' + a + ' ' + r[0] + ' ' + a;
-    var right = w - (cut || r[1]);
-    d += a ? 'Q' + w / 2 + ' ' + (-a) + ' ' + right + ' ' + a : 'L' + right + ' 0';
-    if (cut) d += 'L' + w + ' ' + (a + cut);
-    else if (r[1]) d += 'Q' + w + ' ' + a + ' ' + w + ' ' + (a + r[1]);
-    d += 'L' + w + ' ' + (h - r[2]);
-    if (r[2]) d += 'Q' + w + ' ' + h + ' ' + (w - r[2]) + ' ' + h;
-    d += 'L' + r[3] + ' ' + h;
-    if (r[3]) d += 'Q0 ' + h + ' 0 ' + (h - r[3]);
-    return d + 'Z';
+  // ---- cartridges: each console's own, drawn from photos of the real thing ----
+  // Units are millimetres on the front face. w, h: its size; t: thickness; c: the
+  // plastic; e: its edges; path: the outline; well: the recess the label sits in;
+  // L: the label [x, y, w, h, radius]; deco(s): moulding, ridges and embossing.
+  var f2 = function (n) { return Math.round(n * 100) / 100; };
+  function rr(x, y, w, h, r) {
+    r = Math.min(r || 0, w / 2, h / 2);
+    return 'M' + f2(x + r) + ' ' + f2(y) + 'H' + f2(x + w - r) + (r ? 'Q' + f2(x + w) + ' ' + f2(y) + ' ' + f2(x + w) + ' ' + f2(y + r) : '') +
+      'V' + f2(y + h - r) + (r ? 'Q' + f2(x + w) + ' ' + f2(y + h) + ' ' + f2(x + w - r) + ' ' + f2(y + h) : '') +
+      'H' + f2(x + r) + (r ? 'Q' + f2(x) + ' ' + f2(y + h) + ' ' + f2(x) + ' ' + f2(y + h - r) : '') +
+      'V' + f2(y + r) + (r ? 'Q' + f2(x) + ' ' + f2(y) + ' ' + f2(x + r) + ' ' + f2(y) : '') + 'Z';
   }
-  // moulded grooves: a dark line with a lit edge under it
-  function grooves(s, x1, x2, y1, y2, step, vertical) {
-    var lt = light(s.c), dark = lt ? 'rgba(0,0,0,.2)' : 'rgba(0,0,0,.55)', lit = lt ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.07)';
-    var sw = Math.max(.35, s.w / 260), out = '';
-    if (vertical) for (var x = x1; x <= x2 + .01; x += step) out += '<path d="M' + x + ' ' + y1 + 'V' + y2 + '" stroke="' + dark + '" stroke-width="' + sw + '"/><path d="M' + (x + sw) + ' ' + y1 + 'V' + y2 + '" stroke="' + lit + '" stroke-width="' + sw + '"/>';
-    else for (var y = y1; y <= y2 + .01; y += step) out += '<path d="M' + x1 + ' ' + y + 'H' + x2 + '" stroke="' + dark + '" stroke-width="' + sw + '"/><path d="M' + x1 + ' ' + (y + sw) + 'H' + x2 + '" stroke="' + lit + '" stroke-width="' + sw + '"/>';
+  var light = function (hex) { var n = parseInt(hex.slice(1, 7), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) > 110; };
+  // moulded detail: a groove is a dark line with a lit edge under it; a rib the other way round
+  function lines(s, x1, x2, ys, raised, wgt) {
+    var lt = light(s.c), dark = lt ? 'rgba(0,0,0,.22)' : 'rgba(0,0,0,.6)', lit = lt ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.09)';
+    var sw = wgt || Math.max(.35, s.w / 300), out = '';
+    ys.forEach(function (y) {
+      out += '<path d="M' + x1 + ' ' + y + 'H' + x2 + '" stroke="' + (raised ? lit : dark) + '" stroke-width="' + sw + '"/>' +
+        '<path d="M' + x1 + ' ' + f2(y + sw) + 'H' + x2 + '" stroke="' + (raised ? dark : lit) + '" stroke-width="' + sw + '"/>';
+    });
     return out;
   }
-  function deco(s) {
-    var L = s.L, w = s.w, h = s.h;
-    switch (s.deco) {
-      case 'nes': return grooves(s, 10, 110, 6, 24, 3.6) + grooves(s, 22, 98, 109, 130, 6, true);
-      case 'snes': return grooves(s, 6, 18, 30, 86, 4) + grooves(s, 110, 122, 30, 86, 4) + '<rect x="44" y="5" width="40" height="6" rx="3" fill="rgba(0,0,0,.12)"/>';
-      case 'n64': return grooves(s, 22, 94, 66, 76, 3);
-      case 'gb': return grooves(s, 6, 43, 3.5, 10.5, 2.3) + '<path d="M24.5 56.5h8l-4 5z" fill="rgba(0,0,0,.18)"/>';
-      case 'gba': return '<rect x="20" y="0" width="17" height="3" rx="1" fill="rgba(0,0,0,.35)"/>';
-      case 'nds': return grooves(s, 7, 28, 27.5, 30.5, 1.5);
-      case 'md': return grooves(s, 10, 95, 6, 24, 3.6);
-      case 'grip': return grooves(s, 10, w - 10, L[1] + L[3] + 6, h - 6, 4);
-      case 'case': return '<rect x="0" y="0" width="11" height="' + h + '" fill="rgba(255,255,255,.06)"/>' + grooves(s, 3, 8, 4, h - 4, 2.5, true);
-      case 'pce': var g = ''; for (var x = 14; x < 72; x += 5) g += '<rect x="' + x + '" y="45" width="3" height="6" rx=".6" fill="#c9a24a"/>'; return g;
-      case 'vb': return '<rect x="8" y="55" width="64" height="2.2" rx="1" fill="#c3222b"/>';
-      default: return '';
-    }
+  var range = function (a, b, step) { var o = []; for (var v = a; v <= b + .001; v += step) o.push(f2(v)); return o; };
+  // a recess: darker inside, shadow on its top and left, light on its bottom and right
+  function well(s, x, y, w, h, r) {
+    var lt = light(s.c), d = rr(x, y, w, h, r);
+    return '<path d="' + d + '" fill="rgba(0,0,0,' + (lt ? .07 : .22) + ')"/>' +
+      '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,' + (lt ? .28 : .6) + ')" stroke-width="' + f2(s.w / 220) + '"/>' +
+      '<path d="' + rr(x + s.w / 400, y + s.w / 400, w, h, r) + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .45 : .08) + ')" stroke-width="' + f2(s.w / 300) + '" clip-path="url(#body)"/>';
   }
+  function raisedBox(s, x, y, w, h, r) {
+    var lt = light(s.c), d = rr(x, y, w, h, r);
+    return '<path d="' + d + '" fill="rgba(255,255,255,' + (lt ? .08 : .03) + ')" stroke="rgba(255,255,255,' + (lt ? .5 : .1) + ')" stroke-width="' + f2(s.w / 260) + '"/>' +
+      '<path d="M' + f2(x + r) + ' ' + f2(y + h) + 'H' + f2(x + w - r) + '" stroke="rgba(0,0,0,' + (lt ? .25 : .5) + ')" stroke-width="' + f2(s.w / 220) + '"/>';
+  }
+  function emboss(s, x, y, size, text, anchor, italic, fit) {
+    var lt = light(s.c), font = 'font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" font-size="' + size + '" text-anchor="' + (anchor || 'middle') + '"' + (italic ? ' font-style="italic"' : '') +
+      (fit ? ' textLength="' + fit + '" lengthAdjust="spacingAndGlyphs"' : ' letter-spacing="' + f2(size * .03) + '"');
+    return '<text x="' + f2(x + size * .05) + '" y="' + f2(y + size * .05) + '" ' + font + ' fill="rgba(255,255,255,' + (lt ? .5 : .08) + ')">' + text + '</text>' +
+      '<text x="' + x + '" y="' + y + '" ' + font + ' fill="rgba(0,0,0,' + (lt ? .2 : .55) + ')">' + text + '</text>';
+  }
+  function arrow(s, cx, y, w, h) {
+    var lt = light(s.c);
+    return '<path d="M' + f2(cx - w / 2) + ' ' + y + 'H' + f2(cx + w / 2) + 'L' + cx + ' ' + f2(y + h) + 'Z" fill="rgba(0,0,0,' + (lt ? .1 : .3) + ')" stroke="rgba(0,0,0,' + (lt ? .22 : .5) + ')" stroke-width="' + f2(s.w / 300) + '"/>';
+  }
+
+  var SHAPES = {
+    // NES: grip ribs down the left, a tall label on the right, an arrow, and a narrower
+    // bottom that goes into the console
+    nes: { w: 120, h: 133, t: 17, c: '#8f8f92', e: '#666669',
+      path: 'M0 1.6H4V0H116V1.6H120V109H113V131.4Q113 133 111.4 133H8.6Q7 133 7 131.4V109H0Z',
+      L: [48.6, 1.2, 54.9, 89, 1.2],
+      deco: function (s) {
+        return well(s, 18.6, 0, 26.1, 131.4, 1) + well(s, 47.8, -2, 56.5, 93, 1.4) +
+          well(s, 19.8, 1.5, 23.7, 15.5, .8) + lines(s, 20.5, 42.8, range(4.2, 14.5, 2.6)) +
+          lines(s, 19.6, 43.7, range(20.5, 117.5, 5), true, .55) +
+          well(s, 19.8, 120.5, 23.7, 9.8, .8) + arrow(s, 60.2, 99.6, 10.8, 9.2);
+      } },
+    // Super NES (North America): ridged wings at both sides, a raised middle with the label
+    snes: { w: 128, h: 104, t: 18, c: '#86868a', e: '#5e5e62',
+      path: 'M2.5 0H125.5Q128 0 128 2.5V88H126V96H128V101.5Q128 104 125.5 104H2.5Q0 104 0 101.5V96H2V88H0V2.5Q0 0 2.5 0Z',
+      L: [29, 7, 70, 58, 3.2],
+      deco: function (s) {
+        return raisedBox(s, 22, -1, 84, 106, 0) + lines(s, 2, 20, range(10, 78, 8.5)) + lines(s, 108, 126, range(10, 78, 8.5)) +
+          well(s, 27.5, 5.5, 73, 61, 4) + well(s, 36, 76, 56, 21, 2.5) + emboss(s, 64, 72.6, 3.4, 'SUPER NINTENDO', 'middle', false, 40);
+      } },
+    // Nintendo 64: a curved top you hold it by, a big label in a rounded frame
+    n64: { w: 116, h: 75, t: 18, c: '#a7a8ac', e: '#7b7c80',
+      path: 'M0 10Q58 -8 116 10V66H112.5V73.4Q112.5 75 110.9 75H5.1Q3.5 75 3.5 73.4V66H0Z',
+      L: [16, 20, 84, 41, 3.5],
+      deco: function (s) {
+        return '<path d="M0 16.5Q58 -1.5 116 16.5" fill="none" stroke="rgba(0,0,0,.2)" stroke-width=".5"/><path d="M0 17Q58 -1 116 17" fill="none" stroke="rgba(255,255,255,.45)" stroke-width=".45"/>' +
+          well(s, 13.5, 18.5, 89, 44.5, 5) + lines(s, 3.5, 112.5, [66.2], false, .5);
+      } },
+    // Game Boy: "Nintendo GAME BOY" moulded across the top between two sets of ridges
+    gb: { w: 57, h: 65, t: 8, c: '#c4c2c5', e: '#99979a',
+      path: rr(0, 0, 57, 65, 1.6), L: [5.8, 14.7, 45.4, 37.6, 1.3],
+      deco: function (s) {
+        return lines(s, 1.6, 8.4, range(2.6, 11.4, 2.2)) + lines(s, 48.6, 55.4, range(2.6, 11.4, 2.2)) +
+          raisedBox(s, 10, 3, 37, 9.2, 4.6) + emboss(s, 28.5, 8.9, 3.6, 'Nintendo GAME BOY™', 'middle', true, 31) +
+          well(s, 5, 14, 47, 39, 1.6) + arrow(s, 28.5, 55.6, 7, 5);
+      } },
+    // Game Boy Color: clear plastic, with the board showing through
+    gbc: { w: 57, h: 65, t: 8, c: '#c7cbd1', e: '#9aa0a8', clear: true,
+      path: 'M0 4Q0 0 4 0H53Q57 0 57 4V8H55.6V12H57V63.4Q57 65 55.4 65H1.6Q0 65 0 63.4Z', L: [6.2, 15.5, 44.6, 37.4, 1.3],
+      deco: function (s) {
+        return lines(s, 1.6, 7, range(3.4, 9.4, 2)) + emboss(s, 30, 9.6, 3.8, 'GAME BOY COLOR', 'middle', true, 36) +
+          lines(s, 8, 50, [12.4]) + well(s, 5.4, 14.8, 46.2, 38.8, 1.6) + arrow(s, 28.5, 56, 7, 5);
+      },
+      under: function () {   // seen through the clear shell: the board and its contacts
+        var g = '<rect x="4" y="11" width="49" height="54" fill="#2f6a46"/>';
+        for (var x = 6.5; x < 51; x += 1.55) g += '<rect x="' + f2(x) + '" y="58.5" width=".9" height="6.5" fill="#c8a24a"/>';
+        return g + '<rect x="9" y="42" width="10" height="7" fill="#1d1d1f"/><rect x="34" y="40" width="12" height="9" fill="#1d1d1f"/>';
+      } },
+    // Game Boy Advance: dark, wider than tall, a notch in the middle of the top
+    gba: { w: 57, h: 35, t: 6, c: '#4e5058', e: '#33353b',
+      path: 'M2 0H23.5V2H33.5V0H55Q57 0 57 2V33.6Q57 35 55.6 35H1.4Q0 35 0 33.6V2Q0 0 2 0Z', L: [4.2, 5, 48.6, 27.4, 1.2],
+      deco: function (s) { return well(s, 3.6, 4.4, 49.8, 28.6, 1.6) + lines(s, 4, 22, [2.4]) + lines(s, 35, 53, [2.4]); } },
+    // Nintendo DS card: one clipped corner, label at the top, ridges below
+    nds: { w: 35, h: 33, t: 3.8, c: '#3d3f45', e: '#26272b',
+      path: 'M3.4 0H33.6Q35 0 35 1.4V31.6Q35 33 33.6 33H1.4Q0 33 0 31.6V3.4Z', L: [3.6, 3, 28.6, 21.4, 1],
+      deco: function (s) { return well(s, 3, 2.4, 29.8, 22.6, 1.2) + lines(s, 4, 31, range(26.6, 30.6, 1.3)); } },
+    // Sega Genesis: black, ridged grip along the top, a big label below
+    segaMD: { w: 106, h: 128, t: 18, c: '#1f1f22', e: '#0b0b0d',
+      path: 'M6 0H100Q106 0 106 6V120H104V128H2V120H0V6Q0 0 6 0Z', L: [9.5, 29, 87, 88, 1.4],
+      deco: function (s) { return lines(s, 10, 96, range(5, 22, 3.4)) + well(s, 8.6, 28, 88.8, 90, 1.6) + emboss(s, 53, 124.4, 3.4, 'SEGA', 'middle'); } },
+    sega32x: { w: 106, h: 112, t: 18, c: '#1f1f22', e: '#0b0b0d',
+      path: 'M6 0H100Q106 0 106 6V104H104V112H2V104H0V6Q0 0 6 0Z', L: [9.5, 27, 87, 74, 1.4],
+      deco: function (s) { return lines(s, 10, 96, range(5, 20, 3.4)) + well(s, 8.6, 26, 88.8, 76, 1.6); } },
+    // Master System: a tall black card, label on top, grip ribs below
+    segaMS: { w: 100, h: 130, t: 12, c: '#1d1d20', e: '#0a0a0c',
+      path: rr(0, 0, 100, 130, 2.5), L: [9, 8, 82, 90, 1.2],
+      deco: function (s) { return well(s, 8, 7, 84, 92, 1.5) + lines(s, 10, 90, range(106, 124, 3.6), true, .6); } },
+    // Game Gear: ridged grip across the top, label underneath
+    segaGG: { w: 68, h: 55, t: 9, c: '#212124', e: '#0c0c0e',
+      path: 'M3 0H65Q68 0 68 3V52Q68 55 65 55H3Q0 55 0 52V3Q0 0 3 0Z', L: [6, 15.5, 56, 35.5, 1.2],
+      deco: function (s) { return lines(s, 4, 64, range(3, 12, 2.2)) + well(s, 5.2, 14.7, 57.6, 37.1, 1.4); } },
+    // PlayStation: a disc, its label printed round the hole in the middle
+    psx: { w: 120, h: 120, t: 1.4, c: '#d9dadd', e: '#8e9095', disc: true,
+      path: 'M60 0A60 60 0 1 1 59.99 0ZM60 52.5A7.5 7.5 0 1 0 60.01 52.5Z', L: [0, 0, 120, 120, 60],
+      deco: function () {
+        return '<circle cx="60" cy="60" r="18.5" fill="rgba(230,232,236,.9)"/><circle cx="60" cy="60" r="18.5" fill="none" stroke="rgba(0,0,0,.18)" stroke-width=".5"/>' +
+          '<circle cx="60" cy="60" r="12" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".4"/>' +
+          '<circle cx="60" cy="60" r="59.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".6"/>';
+      } },
+    // Atari 2600: black, label on top, heavy grip ribs below
+    atari2600: { w: 80, h: 100, t: 22, c: '#1d1d20', e: '#0a0a0c',
+      path: 'M3 0H77Q80 0 80 3V100H0V3Q0 0 3 0Z', L: [6.5, 6, 67, 49, 1.2],
+      deco: function (s) { return well(s, 5.6, 5.2, 68.8, 50.6, 1.4) + lines(s, 6, 74, range(62, 94, 4.2), true, .9); } },
+    atari7800: { w: 80, h: 100, t: 22, c: '#2b2b2f', e: '#131315',
+      path: 'M3 0H77Q80 0 80 3V100H0V3Q0 0 3 0Z', L: [6.5, 6, 67, 49, 1.2],
+      deco: function (s) { return well(s, 5.6, 5.2, 68.8, 50.6, 1.4) + lines(s, 6, 74, range(62, 94, 4.2), true, .9); } },
+    lynx: { w: 58, h: 46, t: 5, c: '#9e9ea3', e: '#747479',
+      path: 'M0 6Q29 -2 58 6V44Q58 46 56 46H2Q0 46 0 44Z', L: [6, 10, 46, 30, 1.4],
+      deco: function (s) { return well(s, 5.2, 9.2, 47.6, 31.6, 1.6); } },
+    // PC Engine HuCard: a card, gold contacts along the bottom
+    pce: { w: 85, h: 54, t: 2.4, c: '#d6d7db', e: '#a4a5aa',
+      path: rr(0, 0, 85, 54, 3), L: [5, 4, 75, 37, 1.6],
+      deco: function () { var g = ''; for (var x = 12; x < 73; x += 4.4) g += '<rect x="' + f2(x) + '" y="45.5" width="2.6" height="6.5" rx=".5" fill="#c9a24a"/>'; return g; } },
+    ngp: { w: 46, h: 40, t: 6, c: '#232326', e: '#0d0d0f', path: rr(0, 0, 46, 40, 3), L: [5, 5, 36, 25, 1.2],
+      deco: function (s) { return well(s, 4.4, 4.4, 37.2, 26.2, 1.4) + lines(s, 6, 40, range(33, 37, 1.6)); } },
+    ngpc: { w: 46, h: 40, t: 6, c: '#232326', e: '#0d0d0f', path: rr(0, 0, 46, 40, 3), L: [5, 5, 36, 25, 1.2],
+      deco: function (s) { return well(s, 4.4, 4.4, 37.2, 26.2, 1.4) + lines(s, 6, 40, range(33, 37, 1.6)); } },
+    ws: { w: 50, h: 45, t: 6, c: '#2b2c30', e: '#121315', path: rr(0, 0, 50, 45, 3), L: [5, 5, 40, 29, 1.2],
+      deco: function (s) { return well(s, 4.4, 4.4, 41.2, 30.2, 1.4) + lines(s, 7, 43, range(38, 42, 1.6)); } },
+    wsc: { w: 50, h: 45, t: 6, c: '#2b2c30', e: '#121315', path: rr(0, 0, 50, 45, 3), L: [5, 5, 40, 29, 1.2],
+      deco: function (s) { return well(s, 4.4, 4.4, 41.2, 30.2, 1.4) + lines(s, 7, 43, range(38, 42, 1.6)); } },
+    coleco: { w: 80, h: 90, t: 16, c: '#1c1c1f', e: '#0a0a0c', path: rr(0, 0, 80, 90, 3), L: [7, 7, 66, 52, 1.2],
+      deco: function (s) { return well(s, 6.2, 6.2, 67.6, 53.6, 1.4) + lines(s, 8, 72, range(66, 84, 3.6), true, .7); } },
+    vb: { w: 80, h: 66, t: 12, c: '#1c1c1f', e: '#0a0a0c', path: rr(0, 0, 80, 66, 3), L: [7, 6, 66, 44, 1.2],
+      deco: function (s) { return well(s, 6.2, 5.2, 67.6, 45.6, 1.4) + '<rect x="7" y="55" width="66" height="2.2" rx="1" fill="#b81d26"/>'; } },
+    other: { w: 100, h: 110, t: 14, c: '#909094', e: '#68686c', path: rr(0, 0, 100, 110, 3), L: [10, 10, 80, 70, 1.4],
+      deco: function (s) { return well(s, 9, 9, 82, 72, 1.6) + lines(s, 12, 88, range(90, 104, 3.5)); } },
+  };
+  var shapeFor = function (v) { return SHAPES[v] || SHAPES.other; };
+
   // the label: the game's box art, or its name on its own colours
   function label(s, g, art) {
     var L = s.L, x = L[0], y = L[1], w = L[2], h = L[3];
-    var clip = '<clipPath id="lc"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + L[4] + '"/></clipPath>';
+    var clip = s.disc
+      ? '<clipPath id="lc"><path d="M60 1A59 59 0 1 1 59.99 1ZM60 41A19 19 0 1 0 60.01 41Z" clip-rule="evenodd"/></clipPath>'
+      : '<clipPath id="lc"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + L[4] + '"/></clipPath>';
     var body;
     if (art) {
       body = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#111"/><image href="' + art + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"/>';
     } else {
-      var hu = g.hue == null ? 250 : g.hue;
-      var fs = Math.min(w * .14, h * .2), max = Math.max(6, Math.floor(w * .84 / (fs * .56)));
-      var words = (g.name || '?').split(/\s+/), lines = [], cur = '';
-      words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length > max && cur) { lines.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); });
-      if (cur) lines.push(cur);
-      if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = lines[2].replace(/.{0,2}$/, '…'); }
-      var tx = x + w * .08, ty = y + h - h * .1 - (lines.length - 1) * fs * 1.08;
-      body = '<defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hu + ' 72% 60%)"/><stop offset="1" stop-color="hsl(' + ((hu + 45) % 360) + ' 62% 26%)"/></linearGradient></defs>' +
+      var c1 = g.tint ? 'rgb(' + g.tint.join(',') + ')' : 'hsl(' + (g.hue == null ? 225 : g.hue) + ' 78% 56%)';
+      var c2 = g.tint2 ? 'rgb(' + g.tint2.join(',') + ')' : 'hsl(' + (((g.hue == null ? 225 : g.hue) + 40) % 360) + ' 70% 22%)';
+      var fs = Math.min(w * .13, h * .16), max = Math.max(6, Math.floor(w * .84 / (fs * .56)));
+      var words = (g.name || '?').split(/\s+/), lns = [], cur = '';
+      words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length > max && cur) { lns.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); });
+      if (cur) lns.push(cur);
+      if (lns.length > 3) { lns = lns.slice(0, 3); lns[2] = lns[2].replace(/.{0,2}$/, '…'); }
+      var tx = s.disc ? 60 : x + w * .08, anchor = s.disc ? 'middle' : 'start';
+      var ty = s.disc ? 98 - (lns.length - 1) * fs * 1.06 : y + h - h * .09 - (lns.length - 1) * fs * 1.06;
+      body = '<defs><radialGradient id="lg" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></radialGradient></defs>' +
         '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#lg)"/>' +
-        '<circle cx="' + (x + w * .82) + '" cy="' + (y + h * .2) + '" r="' + (h * .55) + '" fill="rgba(255,255,255,.1)"/>' +
-        '<text x="' + tx + '" y="' + (y + h * .16) + '" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="' + (fs * .42) + '" font-weight="600" fill="rgba(255,255,255,.72)" letter-spacing=".04em">' + esc((byCore[g.core] || [0, 0, ''])[2]) + '</text>' +
-        lines.map(function (ln, i) { return '<text x="' + tx + '" y="' + (ty + i * fs * 1.08) + '" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="' + fs + '" font-weight="700" fill="#fff">' + esc(ln) + '</text>'; }).join('');
+        '<circle cx="' + f2(x + w * .85) + '" cy="' + f2(y + h * .12) + '" r="' + f2(Math.min(w, h) * .55) + '" fill="rgba(255,255,255,.12)"/>' +
+        (s.disc ? '' : '<text x="' + f2(tx) + '" y="' + f2(y + h * .1 + fs * .45) + '" font-family="Helvetica Neue,Arial,sans-serif" font-size="' + f2(fs * .42) + '" font-weight="700" fill="rgba(255,255,255,.75)" letter-spacing=".06em">' + esc((byCore[g.core] || [0, 0, ''])[2]) + '</text>') +
+        lns.map(function (ln, i) { return '<text x="' + f2(tx) + '" y="' + f2(ty + i * fs * 1.06) + '" text-anchor="' + anchor + '" font-family="Helvetica Neue,Arial,sans-serif" font-size="' + f2(fs) + '" font-weight="800" fill="#fff" letter-spacing="-.01em">' + esc(ln) + '</text>'; }).join('');
     }
-    return clip + '<g clip-path="url(#lc)">' + body +
-      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#sh)"/></g>' +
-      '<rect x="' + (x + .25) + '" y="' + (y + .25) + '" width="' + (w - .5) + '" height="' + (h - .5) + '" rx="' + L[4] + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width=".5"/>';
+    return clip + '<g clip-path="url(#lc)">' + body + '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#sh)"/></g>';
   }
   var svgUrl = function (svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); };
   function front(s, g, art) {
-    var d = outline(s), lt = light(s.c);
-    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 4 + '" height="' + s.h * 4 + '">' +
-      '<defs><linearGradient id="bd" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="' + (lt ? .28 : .1) + '"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="' + (lt ? .16 : .3) + '"/></linearGradient>' +
-      '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
-      '<path d="' + d + '" fill="' + s.c + '"/>' + deco(s) + label(s, g, art) +
-      '<path d="' + d + '" fill="url(#bd)"/>' +
-      '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .5 : .14) + ')" stroke-width="' + Math.max(.4, s.w / 200) + '"/></svg>');
+    var lt = light(s.c), sw = f2(Math.max(.35, s.w / 260));
+    var fill = s.clear ? 'rgba(199,203,209,.62)' : s.c;
+    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 6 + '" height="' + s.h * 6 + '">' +
+      '<defs><clipPath id="body"><path d="' + s.path + '" clip-rule="evenodd"/></clipPath>' +
+      '<linearGradient id="bd" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="' + (lt ? .22 : .09) + '"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="' + (lt ? .14 : .28) + '"/></linearGradient>' +
+      (s.disc ? '<radialGradient id="dz" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#e8eaee"/><stop offset=".62" stop-color="#b9c4d6"/><stop offset=".8" stop-color="#e3d6f0"/><stop offset="1" stop-color="#c7e3e0"/></radialGradient>' : '') +
+      '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>' +
+      '<g clip-path="url(#body)">' + (s.under ? s.under() : '') +
+      '<path d="' + s.path + '" fill="' + (s.disc ? 'url(#dz)' : fill) + '" fill-rule="evenodd"/>' + s.deco(s) + label(s, g, art) +
+      '<path d="' + s.path + '" fill="url(#bd)" fill-rule="evenodd"/></g>' +
+      '<path d="' + s.path + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .55 : .16) + ')" stroke-width="' + sw + '"/></svg>');
   }
   function slab(s, fill) {
-    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 2 + '" height="' + s.h * 2 + '"><path d="' + outline(s) + '" fill="' + fill + '"/></svg>');
+    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 2 + '" height="' + s.h * 2 + '"><path d="' + s.path + '" fill="' + fill + '" fill-rule="evenodd"/></svg>');
   }
   function shade(hex, k) {
-    var n = parseInt(hex.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
+    var n = parseInt(hex.slice(1, 7), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
     return '#' + ((1 << 24) | f(n >> 16) << 16 | f(n >> 8 & 255) << 8 | f(n & 255)).toString(16).slice(1);
   }
 
@@ -480,55 +627,98 @@
       });
     }).catch(function () { return null; });
   }
-  // a picture, made small enough to keep: the label (its own shape), a square icon, its colour
+  // ---- colours: the two that stand out most in a picture ----
+  function rgb2hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+    if (d) { s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+    return [h, s, l];
+  }
+  function hsl2rgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    var q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    var f = function (t) { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    return [Math.round(f(h + 1 / 3) * 255), Math.round(f(h) * 255), Math.round(f(h - 1 / 3) * 255)];
+  }
+  function palette(img) {
+    var c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = 32; x.drawImage(img, 0, 0, 32, 32);
+    var px = x.getImageData(0, 0, 32, 32).data, bins = [];
+    for (var i = 0; i < 24; i++) bins.push({ w: 0, h: 0, s: 0, l: 0 });
+    for (var k = 0; k < px.length; k += 4) {
+      var hsl = rgb2hsl(px[k], px[k + 1], px[k + 2]), wgt = hsl[1] * hsl[1] * (1 - Math.abs(hsl[2] - .5) * 1.6);
+      if (wgt <= 0.02) continue;
+      var b = bins[Math.floor(hsl[0] / 15) % 24];
+      b.w += wgt; b.h += hsl[0] * wgt; b.s += hsl[1] * wgt; b.l += hsl[2] * wgt;
+    }
+    var ranked = bins.map(function (b) { return b.w ? { w: b.w, h: b.h / b.w } : null; }).filter(Boolean).sort(function (a, b) { return b.w - a.w; });
+    if (!ranked.length) return { tint: [70, 78, 104], tint2: [30, 34, 50] };   // a grey picture: a quiet slate
+    var first = ranked[0].h, second = first + 28;
+    for (var j = 1; j < ranked.length; j++) { var dh = Math.abs(ranked[j].h - first); if (Math.min(dh, 360 - dh) > 35 && ranked[j].w > ranked[0].w * .25) { second = ranked[j].h; break; } }
+    return { tint: hsl2rgb(first, .82, .55), tint2: hsl2rgb(second, .75, .34) };
+  }
+  // a picture, made small enough to keep: the label (its own shape), a square icon, its colours
   function pictures(src) {
     return new Promise(function (ok, no) {
       var img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = function () {
         try {
-          var w = img.naturalWidth || 300, h = img.naturalHeight || 300, k = Math.min(1, 420 / Math.max(w, h));
+          var w = img.naturalWidth || 300, h = img.naturalHeight || 300, k = Math.min(1, 440 / Math.max(w, h));
           var c = document.createElement('canvas'), x = c.getContext('2d');
           c.width = Math.round(w * k); c.height = Math.round(h * k);
           x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
           var art = c.toDataURL('image/jpeg', .86);
           var q = document.createElement('canvas'), y = q.getContext('2d'), side = Math.min(w, h);
-          q.width = q.height = 256;
-          y.fillStyle = '#111'; y.fillRect(0, 0, 256, 256);
-          y.drawImage(img, (w - side) / 2, (h - side) / 3, side, side, 0, 0, 256, 256);
-          var icon = q.toDataURL('image/jpeg', .86);
-          var p = document.createElement('canvas'), z = p.getContext('2d');
-          p.width = p.height = 1; z.drawImage(img, 0, 0, 1, 1);
-          var px = z.getImageData(0, 0, 1, 1).data;
-          ok({ art: art, icon: icon, tint: [px[0], px[1], px[2]] });
+          q.width = q.height = 300;
+          y.fillStyle = '#111'; y.fillRect(0, 0, 300, 300);
+          y.drawImage(img, (w - side) / 2, (h - side) / 3, side, side, 0, 0, 300, 300);
+          var p = palette(img);
+          ok({ art: art, icon: q.toDataURL('image/jpeg', .86), tint: p.tint, tint2: p.tint2 });
         } catch (e) { no(e); }
       };
       img.onerror = no;
       img.src = src;
     });
   }
+  // without a picture, the label's own look makes its icon too
+  function nameIcon(g) {
+    var s = { L: [0, 0, 100, 100, 0], w: 100, h: 100 };
+    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="300" height="300"><defs><linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + label(s, g, null) + '</svg>');
+  }
+  var colour = function (a) { return 'rgb(' + a.join(' ') + ')'; };
+  function setAura(g) {
+    var b = document.body.style;
+    if (g && g.tint) { b.setProperty('--c1', colour(g.tint)); b.setProperty('--c2', colour(g.tint2 || g.tint)); }
+    else { b.removeProperty('--c1'); b.removeProperty('--c2'); }
+  }
+  function hueColours(g) {
+    if (!g.tint) { g.tint = hsl2rgb(g.hue, .8, .55); g.tint2 = hsl2rgb(g.hue + 35, .72, .3); g.made = true; }
+  }
 
   // ---- the stage: the dropped game as a 3D cartridge, before it's added ----
   var stage = $('stage'), cartEl = $('cart'), scene = $('scene');
   var cur = null;        // { g (the entry), file (new games only), edit (an existing one) }
-  var tilt = { x: -24, y: 9 }, look = null;
-  function place(rx, ry, ms) {
-    cartEl.style.transition = ms === 0 ? 'none' : 'transform ' + (ms || 500) + 'ms cubic-bezier(.2,.8,.25,1)';
-    cartEl.style.transform = 'translate3d(0px,0px,0px) scale(1) rotateX(' + ry + 'deg) rotateY(' + rx + 'deg)';
+  var tilt = { x: -20, y: 8 }, look = null;
+  var tf = function (x, y, z, s, rx, ry) { return 'translate3d(' + x + 'px,' + y + 'px,' + z + 'px) scale(' + s + ') rotateX(' + ry + 'deg) rotateY(' + rx + 'deg)'; };
+  function place(rx, ry, ms, ease) {
+    cartEl.style.transition = ms === 0 ? 'none' : 'transform ' + (ms || 500) + 'ms ' + (ease || 'cubic-bezier(.2,.8,.25,1)');
+    cartEl.style.transform = tf(0, 0, 0, 1, rx, ry);
   }
   function build(g) {
     var s = shapeFor(g.variant || g.core);
-    var maxH = Math.min(window.innerHeight * .42, 330), maxW = Math.min(window.innerWidth * .62, 420);
-    var k = Math.min(maxH / s.h, maxW / s.w), W = s.w * k, H = s.h * k, D = Math.max(4, s.t * k);
+    var maxH = Math.min(window.innerHeight * .44, 360), maxW = Math.min(window.innerWidth * .6, 400);
+    var k = Math.min(maxH / s.h, maxW / s.w), W = s.w * k, H = s.h * k, D = Math.max(2, s.t * k);
     cartEl.innerHTML = '';
     cartEl.style.width = W + 'px'; cartEl.style.height = H + 'px';
     cartEl.style.setProperty('--mask', 'url("' + slab(s, '#000') + '")');
+    cartEl.dataset.k = k;
     // the body: thin slices one behind another, so its sides read as solid from any angle
-    var n = Math.min(40, Math.max(8, Math.round(D / 1.2))), side = slab(s, s.e), back = slab(s, shade(s.e, .7));
+    var n = Math.min(44, Math.max(6, Math.round(D / 1.1))), back = slab(s, shade(s.e, .72));
     for (var i = n; i >= 1; i--) {
-      var im = document.createElement('img');
-      im.src = i === n ? back : side; im.alt = '';
-      im.style.transform = 'translateZ(' + (-D * i / n).toFixed(2) + 'px)';
+      var im = document.createElement('img'), t = i / n;
+      im.src = i === n ? back : slab(s, shade(s.e, 1.08 - t * .3)); im.alt = '';
+      im.style.transform = 'translateZ(' + (-D * t).toFixed(2) + 'px)';
       cartEl.appendChild(im);
     }
     var face = document.createElement('img'); face.alt = ''; face.className = 'face';
@@ -539,62 +729,91 @@
   }
   function paint(g) {
     var s = shapeFor(g.variant || g.core), face = cartEl.querySelector('.face'), art = cartEl.querySelector('.art');
+    if (!face) return;
     face.src = front(s, g, null);
     if (g.art) { art.src = front(s, g, g.art); cartEl.classList.add('has-art'); } else cartEl.classList.remove('has-art');
-    var t = g.tint || null;
-    stage.style.setProperty('--tint', t ? t.join(' ') : '90 90 110');
+    setAura(g);
   }
   function shine() { cartEl.classList.remove('shine'); void cartEl.offsetWidth; cartEl.classList.add('shine'); }
   var status = function (t, busy) { $('cstatus').innerHTML = (busy ? '<span class="dot"></span>' : '') + esc(t || ''); };
+  function showName(g) { $('ctitle').textContent = g.name; $('cname').value = g.name; }
 
   function openStage(g, opts) {
     cur = { g: g, file: opts.file || null, edit: !!opts.edit, named: !!opts.edit };
-    $('cname').value = g.name;
+    showName(g);
     $('csys').textContent = cartLabel(g.variant || g.core, g.core);
-    $('cadd').textContent = opts.edit ? 'Save' : 'Add to My Emulations';
+    $('cadd').textContent = opts.edit ? 'Save' : 'Add game';
     status('');
-    stage.classList.remove('leaving');
+    stage.classList.remove('leaving', 'editing');
+    scene.classList.remove('still');
     document.body.classList.add('staging');
     build(g);
     // it flies in from where it was dropped, turning over as it comes
-    var from = opts.from || { x: window.innerWidth / 2, y: window.innerHeight * .2 };
+    var from = opts.from || { x: window.innerWidth / 2, y: window.innerHeight * .15 };
     var r = scene.getBoundingClientRect();
     var dx = from.x - (r.left + r.width / 2), dy = from.y - (r.top + r.height / 2);
+    cartEl.style.opacity = '';
+    cartEl.style.filter = '';
     cartEl.style.transition = 'none';
-    cartEl.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,-300px) scale(.4) rotateX(50deg) rotateY(-200deg)';
+    cartEl.style.transform = tf(dx, dy, -420, .3, -230, 55);
     void cartEl.offsetWidth;
     requestAnimationFrame(function () {
       stage.classList.add('in');
-      cartEl.style.transition = 'transform 1.15s cubic-bezier(.16,1.18,.3,1)';
-      cartEl.style.transform = 'translate3d(0px,0px,0px) scale(1) rotateX(' + tilt.y + 'deg) rotateY(' + tilt.x + 'deg)';
-      setTimeout(function () { if (cur && cur.g === g) { look = true; if (g.art) shine(); } }, 1150);
+      cartEl.style.transition = 'transform 1.25s cubic-bezier(.14,1.12,.3,1)';
+      cartEl.style.transform = tf(0, 0, 0, 1, tilt.x, tilt.y);
+      setTimeout(function () { if (cur && cur.g === g) { look = true; if (g.art) shine(); } }, 1250);
     });
   }
   // it leans toward the pointer
   stage.addEventListener('pointermove', function (e) {
     if (!look) return;
     var x = e.clientX / window.innerWidth - .5, y = e.clientY / window.innerHeight - .5;
-    place(tilt.x + x * 44, tilt.y - y * 22, 600);
+    place(tilt.x + x * 46, tilt.y - y * 24, 700);
   });
   stage.addEventListener('pointerleave', function () { if (look) place(tilt.x, tilt.y, 900); });
-  function closeStage(how) {
+
+  function leave() {
     look = null;
     stage.classList.add('leaving');
-    if (how === 'in') {
-      // face on, then down into the console
-      place(0, 0, 420);
-      setTimeout(function () {
-        cartEl.style.transition = 'transform .55s cubic-bezier(.55,0,.75,.2), opacity .55s';
-        cartEl.style.transform = 'translate3d(0px,' + window.innerHeight * .7 + 'px,0px) scale(.85) rotateX(0deg) rotateY(0deg)';
-      }, 440);
-    } else {
-      cartEl.style.transition = 'transform .5s cubic-bezier(.55,0,.75,.2)';
-      cartEl.style.transform = 'translate3d(0px,-' + window.innerHeight + 'px,-200px) scale(.6) rotateX(40deg) rotateY(120deg)';
-    }
-    var wait = how === 'in' ? 900 : 420;
-    setTimeout(function () { stage.classList.remove('in'); }, wait - 300);
+    cartEl.style.transition = 'transform .5s cubic-bezier(.55,0,.75,.2), opacity .4s';
+    cartEl.style.transform = tf(0, -window.innerHeight * .8, -260, .6, 140, 40);
+    cartEl.style.opacity = '0';
+    setTimeout(function () { stage.classList.remove('in'); setAura(null); }, 120);
+    return new Promise(function (ok) { setTimeout(function () { document.body.classList.remove('staging'); cartEl.innerHTML = ''; cur = null; ok(); }, 520); });
+  }
+  // Add: the cartridge turns to face you, its plastic falls away, and the label
+  // becomes the game's square icon, ready to fly to its place on For You
+  var iconRadius = function (size) { return 12 * Math.pow(size / 150, .7); };
+  function becomeIcon(g) {
+    look = null;
+    var s = shapeFor(g.variant || g.core);
+    scene.classList.add('still');
+    stage.classList.add('leaving');
+    place(0, 0, 420, 'cubic-bezier(.3,.7,.2,1)');
     return new Promise(function (ok) {
-      setTimeout(function () { document.body.classList.remove('staging'); cartEl.innerHTML = ''; cur = null; ok(); }, wait);
+      setTimeout(function () {
+        var r = cartEl.getBoundingClientRect(), k = r.width / s.w, L = s.L;
+        var box = s.disc ? { x: r.left + 1 * k, y: r.top + 1 * k, w: 118 * k, h: 118 * k, r: 59 * k } : { x: r.left + L[0] * k, y: r.top + L[1] * k, w: L[2] * k, h: L[3] * k, r: L[4] * k };
+        var m = document.createElement('div'); m.className = 'morph';
+        var im = document.createElement('img'); im.src = g.icon; im.alt = '';
+        m.appendChild(im);
+        Object.assign(m.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px', borderRadius: box.r + 'px', opacity: '0' });
+        document.body.appendChild(m);
+        var S = Math.round(Math.min(220, window.innerHeight * .3)), cx = box.x + box.w / 2, cy = r.top + r.height / 2;
+        var to = { x: cx - S / 2, y: cy - S / 2, w: S, h: S, r: iconRadius(S) };
+        // the label lifts off the plastic...
+        m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
+        cartEl.animate([{ opacity: 1, filter: 'blur(0px)', transform: cartEl.style.transform }, { opacity: 0, filter: 'blur(10px)', transform: tf(0, 26, -80, .9, 0, 0) }],
+          { duration: 520, delay: 80, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+        document.querySelector('.shadow').style.opacity = '0';
+        // ...and settles into a square
+        var a = m.animate([
+          { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px', borderRadius: box.r + 'px', transform: 'scale(1)' },
+          { offset: .55, transform: 'scale(1.06)' },
+          { left: to.x + 'px', top: to.y + 'px', width: to.w + 'px', height: to.h + 'px', borderRadius: to.r + 'px', transform: 'scale(1)' },
+        ], { duration: 620, delay: 120, easing: 'cubic-bezier(.3,.9,.25,1)', fill: 'forwards' });
+        a.finished.then(function () { ok({ el: m, rect: to }); });
+      }, 430);
     });
   }
 
@@ -606,29 +825,38 @@
       if ((name.match(/[a-z]/gi) || []).length < 2 && hd.title) name = titleCase(hd.title);
       var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: name, file: file.name, core: core,
         variant: variantFor(core, file.name, hd.cgb), size: file.size, hue: hue(file.name) };
+      hueColours(g);
       openStage(g, { file: file, from: from });
       status('Looking for its box art', true);
       findArt(g, hd.title).then(function (hit) {
         if (!cur || cur.g !== g) return null;
-        if (!hit) { status('No box art found. You can pick a picture for its label.'); return null; }
+        if (!hit) { status('No box art found. Edit to pick a picture.'); return null; }
         return pictures(hit.url).then(function (p) {
-          if (!cur || cur.g !== g) return;
-          g.art = p.art; g.icon = p.icon; g.tint = p.tint;
+          if (!cur || cur.g !== g || g.mine) return;
+          g.art = p.art; g.icon = p.icon; g.tint = p.tint; g.tint2 = p.tint2; g.made = false;
           // its proper name, if the file's was only a close match and you haven't typed one
-          if (!hit.close && !cur.named && tidy(hit.name) !== g.name) { g.name = tidy(hit.name); $('cname').value = g.name; }
-          paint(g); setTimeout(shine, 200);
-          status('Box art found');
+          if (!hit.close && !cur.named && tidy(hit.name) !== g.name) { g.name = tidy(hit.name); showName(g); }
+          paint(g); setTimeout(shine, 250);
+          status('');
         });
-      }).catch(function () { if (cur && cur.g === g) status('No box art found. You can pick a picture for its label.'); });
+      }).catch(function () { if (cur && cur.g === g) status('No box art found. Edit to pick a picture.'); });
     });
   }
+  $('cedit').onclick = function () { if (!cur) return; stage.classList.add('editing'); setTimeout(function () { $('cname').focus(); $('cname').select(); }, 30); };
+  function doneEditing() {
+    if (!cur) return;
+    cur.g.name = $('cname').value.trim() || tidy(cur.g.file);
+    showName(cur.g);
+    stage.classList.remove('editing');
+  }
+  $('cdone').onclick = doneEditing;
   $('cname').addEventListener('input', function () {
     if (!cur) return;
     cur.named = true;
     cur.g.name = this.value.trim() || tidy(cur.g.file);
     if (!cur.g.art) paint(cur.g);
   });
-  $('cname').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('cadd').click(); });
+  $('cname').addEventListener('keydown', function (e) { if (e.key === 'Enter') doneEditing(); if (e.key === 'Escape') { e.stopPropagation(); doneEditing(); } });
   $('cpic').onclick = function () { $('picfile').click(); };
   $('picfile').onchange = function () {
     var f = this.files[0]; this.value = '';
@@ -637,31 +865,37 @@
     pictures(url).then(function (p) {
       URL.revokeObjectURL(url);
       if (!cur || cur.g !== g) return;
-      g.art = p.art; g.icon = p.icon; g.tint = p.tint;
-      paint(g); shine(); status('Your picture is on the label');
+      g.art = p.art; g.icon = p.icon; g.tint = p.tint; g.tint2 = p.tint2; g.mine = true; g.made = false;
+      paint(g); shine(); status('');
     }).catch(function () { status('That picture couldn’t be opened. Try a PNG or JPEG.'); });
   };
-  $('ccancel').onclick = function () { if (cur) closeStage('out'); };
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur && document.activeElement !== $('cname')) closeStage('out'); });
+  $('ccancel').onclick = function () { if (cur) leave(); };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && cur && !stage.classList.contains('editing') && !stage.classList.contains('leaving')) leave();
+  });
   $('cadd').onclick = function () {
-    if (!cur) return;
+    if (!cur || stage.classList.contains('leaving')) return;
     var c = cur, g = c.g;
-    g.name = $('cname').value.trim() || tidy(g.file);
-    var entry = { id: g.id, name: g.name, file: g.file, core: g.core, variant: g.variant, size: g.size, added: g.added || Date.now(), hue: g.hue };
-    if (g.icon) { entry.icon = g.icon; entry.art = g.art; entry.tint = g.tint; }
+    if (!g.icon || g.made) { g.icon = nameIcon(g); }
+    var entry = { id: g.id, name: g.name, file: g.file, core: g.core, variant: g.variant, size: g.size, added: g.added || Date.now(), hue: g.hue, icon: g.icon, tint: g.tint, tint2: g.tint2 };
+    if (g.art && !g.made) entry.art = g.art;
     var stored = c.edit ? Promise.resolve() : put(g.id, c.file);
     stored.then(function () {
-      var l = list().filter(function (x) { return x.id !== g.id; });
-      if (c.edit) { var at = list().map(function (x) { return x.id; }).indexOf(g.id); l.splice(Math.max(0, at), 0, entry); } else l.unshift(entry);
+      var l = list(), at = l.map(function (x) { return x.id; }).indexOf(g.id);
+      l = l.filter(function (x) { return x.id !== g.id; });
+      if (c.edit && at >= 0) l.splice(at, 0, entry); else l.unshift(entry);
       try { setList(l); } catch (e) {
-        // no room for the pictures: keep the game, without them
-        delete entry.icon; delete entry.art; delete entry.tint;
+        // no room for the pictures: keep the game, with a lighter icon
+        delete entry.art; entry.icon = nameIcon(g);
         l = l.map(function (x) { return x.id === g.id ? entry : x; }); setList(l);
       }
-      return closeStage('in');
-    }).then(function () {
-      if (inJulios && !c.edit) tell({ type: 'emulation-added', id: g.id });
-      else { if (inJulios) tell({ type: 'emulation-changed', id: g.id }); draw(); }
+      if (!inJulios || c.edit) { return leave().then(function () { if (inJulios) tell({ type: 'emulation-changed', id: g.id }); draw(); }); }
+      return becomeIcon(g).then(function (done) {
+        var r = done.rect;
+        tell({ type: 'emulation-added', id: g.id, from: { x: r.x, y: r.y, w: r.w, h: r.h, r: r.r } });
+        // the page around us takes the icon from here; tidy up behind it
+        setTimeout(function () { done.el.remove(); document.body.classList.remove('staging'); stage.classList.remove('in'); cartEl.innerHTML = ''; cur = null; setAura(null); draw(); }, 1400);
+      });
     }).catch(function () { status('That game couldn’t be saved in this browser. It may be out of space.'); });
   };
 
@@ -730,7 +964,9 @@
   window.addEventListener('storage', function (e) { if (e.key === LIST) draw(); });
 
   // ---- playing one ----
-  var rom = new URLSearchParams(location.search).get('rom');
+  var q = new URLSearchParams(location.search), rom = q.get('rom');
+  // on preview copies only: ?try=<file name> shows that cartridge, for checking the drawings
+  if (!rom && q.get('try') && !/(^|\.)julios\.games$/.test(location.hostname)) setTimeout(function () { take(new File([new Uint8Array(1024)], q.get('try'))); }, 300);
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
   get(rom).then(function (blob) {

@@ -19,6 +19,7 @@ import { useStore } from './store.js';
 import { setPlaying, unseen, useFriends } from './friends.js';
 import { DEVS } from './names.js';
 import { emulation, isEmulation, markAdded, refreshEmulations } from './emulations.js';
+import Arrival from './components/Arrival.jsx';
 import { useSettings } from './theme.js';
 import './panel.css';
 
@@ -29,6 +30,7 @@ export default function App() {
   const { user, navPosition, calm } = useStore((s) => s);
   useSettings();
   const [player, setPlayer] = useState(null); // { slug, rect, closing }
+  const [arrival, setArrival] = useState(null); // a game just added in Julio's Emulator, flying to its card
   // a game from the catalogue, or one of theirs in Julio's Emulator (see emulations.js)
   const find = (slug) => data?.bySlug[slug] || emulation(slug);
 
@@ -92,7 +94,14 @@ export default function App() {
       if (typeof id !== 'string' || !/^[a-z0-9]+$/.test(id)) return;
       refreshEmulations();
       if (type === 'emulation-added') {
-        markAdded(`emu-${id}`);
+        // where the emulator left its icon, on this page
+        const frame = [...document.querySelectorAll('iframe')].find((f) => f.contentWindow === e.source);
+        const box = frame?.getBoundingClientRect();
+        const f = e.data.from;
+        const ok = box && f && ['x', 'y', 'w', 'h', 'r'].every((k) => Number.isFinite(f[k]));
+        const g = emulation(`emu-${id}`);
+        if (ok && g) setArrival({ slug: g.slug, icon: g.icon, from: { x: box.left + f.x, y: box.top + f.y, w: f.w, h: f.h, r: f.r } });
+        else markAdded(`emu-${id}`);
         if (window.history.state?.fromApp && base.current.page === 'home') window.history.back();
         else navigate('/', { replace: true });
       } else if (type === 'emulation-open' && isEmulation(`emu-${id}`)) {
@@ -145,6 +154,7 @@ export default function App() {
             onNavigate={(path) => navigate(path)}
           />
         )}
+        {arrival && <Arrival key={arrival.slug} arrival={arrival} onDone={() => setArrival(null)} />}
         <Toasts />
         {tab !== 'dev' && <Welcome playing={route.page === 'play'} />}
         {player && !game && <NotFound over says="That game isn’t available." />}

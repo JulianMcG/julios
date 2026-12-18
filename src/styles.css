@@ -759,3 +759,9 @@ img.icon-img { position: relative; }
 /* (a moment's wait: it might turn out who you are, and that you can be here) */
 .nf-page { animation: notfound 0.2s 0.35s both; }
 .nf-says { margin: 8px 0 24px; font-size: 16px; }
+
+/* a game just added in Julio's Emulator, on its way to its card */
+.arrival { position: fixed; z-index: 90; overflow: hidden; pointer-events: none; background: #111;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1) inset, 0 24px 50px -18px rgb(0 0 0 / 0.55); will-change: left, top, width, height, transform; }
+.arrival img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.arrival::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); background: linear-gradient(135deg, rgb(255 255 255 / 0.14), transparent 45%); }

@@ -17,7 +17,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PlayIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
-  FloppyDiskIcon, KeyboardIcon,
+  FloppyDiskIcon, GameController01Icon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
@@ -525,7 +525,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
-                  <Icon icon={KeyboardIcon} size={20} />
+                  <Icon icon={GameController01Icon} size={20} />
                 </Squircle>
               </>}
               <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
@@ -537,7 +537,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             </Squircle>
             <AnimatePresence>
               {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side} ready={emuReady} onDone={() => setMenu(false)} />}
-              {menu === 'controls' && <ControlsMenu key="controls" emu={emu} side={side} ready={emuReady} />}
+              {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
               {menu === 'more' && (
                 <MoreMenu
                   key="more"

@@ -4,7 +4,8 @@
 // and the game holds still while either is open.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Delete02Icon, FloppyDiskIcon, KeyboardIcon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, Cancel01Icon, FloppyDiskIcon, GameController01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { gameActions } from '../gameControls.js';
 import { toast } from '../components/Toast.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 
@@ -75,36 +76,32 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
         <span className="emu-title">Saves</span>
         <span className="emu-sub">{game.name}</span>
       </div>
-      <Squircle as="button" type="button" radius={12} className="emu-primary" onClick={save} aria-disabled={!ready || busy || undefined}>
-        <Icon icon={FloppyDiskIcon} size={18} /><span>{ready ? (busy ? 'Saving…' : 'Save now') : 'The game is still starting'}</span>
-      </Squircle>
-      <div className="m-line" />
-      <div className="emu-label">Go back to a save</div>
-      <div className="emu-saves">
-        {saves === null ? <div className="emu-empty">&nbsp;</div>
-          : !saves.length ? <div className="emu-empty">No saves yet. Save now to come back to this moment later.</div>
-          : (
-            <AnimatePresence initial={false}>
-              {saves.map((s) => (
-                <motion.div key={s.key} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }}>
-                  <Squircle radius={12} className="emu-save">
-                    <button type="button" className="emu-save-go" onClick={() => load(s)} aria-disabled={!ready || undefined} title="Load this save">
-                      <span className="emu-thumb">{s.thumb ? <img src={s.thumb} alt="" /> : <Icon icon={FloppyDiskIcon} size={18} />}</span>
-                      <span className="emu-when">{when(s.at)}</span>
-                    </button>
-                    {doomed === s.key ? (
-                      <button type="button" className="emu-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus>Delete</button>
-                    ) : (
-                      <button type="button" className="emu-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete">
-                        <Icon icon={Delete02Icon} size={17} />
-                      </button>
-                    )}
-                  </Squircle>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          )}
+      <div className="sv-grid">
+        <button type="button" className="sv-card sv-new" onClick={save} aria-disabled={!ready || busy || undefined}>
+          <span className="sv-shot"><span className="sv-plus"><Icon icon={busy ? FloppyDiskIcon : Add01Icon} size={22} /></span></span>
+          <span className="sv-when">{!ready ? 'Starting…' : busy ? 'Saving…' : 'Save now'}</span>
+        </button>
+        <AnimatePresence initial={false}>
+          {(saves || []).map((s, i) => (
+            <motion.div key={s.key} className="sv-cell" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ type: 'spring', stiffness: 500, damping: 36 }}>
+              <button type="button" className="sv-card" onClick={() => load(s)} aria-disabled={!ready || undefined} aria-label={`Go back to ${when(s.at)}`}>
+                <span className="sv-shot">
+                  {s.thumb ? <img src={s.thumb} alt="" /> : <Icon icon={FloppyDiskIcon} size={20} />}
+                  <span className="sv-go">Go back</span>
+                  {i === 0 && <span className="sv-tag">Latest</span>}
+                </span>
+                <span className="sv-when">{when(s.at)}</span>
+              </button>
+              {doomed === s.key ? (
+                <button type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus>Delete</button>
+              ) : (
+                <button type="button" className="sv-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete"><Icon icon={Cancel01Icon} size={13} /></button>
+              )}
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
+      {saves && !saves.length && <div className="emu-empty">Save now, and you can come back to this exact moment later.</div>}
     </Pop>
   );
 }
@@ -136,7 +133,8 @@ function Cross({ name, keys, listening, onPick }) {
   );
 }
 
-export function ControlsMenu({ emu, side, ready }) {
+export function ControlsMenu({ emu, game, side, ready }) {
+  const acts = gameActions(game.core, game.file, game.name) || {};
   useHold(emu);
   const [list, setList] = useState(() => emu()?.controls() || []);
   const [listening, setListening] = useState(null);
@@ -177,12 +175,14 @@ export function ControlsMenu({ emu, side, ready }) {
         <>
           <div className="emu-hint">{listening != null ? 'Press the key you want. Esc keeps the old one.' : 'Click a key to change it.'}</div>
           <div className="emu-pads">
-            {groups.map((g) => <Cross key={g.name} name={g.name} keys={g.keys} listening={listening} onPick={pick} />)}
+            {groups.map((g) => <Cross key={g.name} name={acts[g.name] ? `${acts[g.name]} · ${g.name}` : g.name} keys={g.keys} listening={listening} onPick={pick} />)}
           </div>
           <div className="emu-buttons">
-            {buttons.map((b) => (
-              <div key={b.id} className="emu-row">
-                <span className="emu-btn">{b.label}</span>
+            {[...buttons].sort((x, y) => (acts[y.label] ? 1 : 0) - (acts[x.label] ? 1 : 0)).map((b) => (
+              <div key={b.id} className={`emu-row${acts[b.label] ? ' known' : ''}`}>
+                <span className="emu-btn">
+                  {acts[b.label] ? <><span className="emu-act">{acts[b.label]}</span><span className="emu-pad">{b.label}</span></> : b.label}
+                </span>
                 <Key b={b} listening={listening} onPick={pick} big />
               </div>
             ))}
@@ -191,7 +191,7 @@ export function ControlsMenu({ emu, side, ready }) {
           <Squircle as="button" type="button" radius={10} className="m-item" onClick={() => { setListening(null); try { setList(emu().resetControls()); } catch { /* not started */ } }}>
             <Icon icon={RefreshIcon} size={18} /><span className="lbl">Reset to the usual keys</span>
           </Squircle>
-          <div className="emu-foot"><Icon icon={KeyboardIcon} size={14} />A controller works too: plug it in and press any button.</div>
+          <div className="emu-foot"><Icon icon={GameController01Icon} size={14} />A controller works too: plug it in and press any button.</div>
         </>
       )}
     </Pop>
