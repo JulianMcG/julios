@@ -84,10 +84,10 @@
   .aura .b1 { left: -6vw; opacity: .7; animation: drift1 19s ease-in-out infinite; }
   .aura .b2 { left: 34vw; opacity: .5; height: 70vh; animation: drift2 23s ease-in-out infinite; }
   .aura .b3 { right: -6vw; opacity: .65; animation: drift3 17s ease-in-out infinite; }
-  .aura .wash { left: -10vw; right: -10vw; bottom: -10vh; height: 62vh; filter: blur(40px); opacity: .9;
+  .aura .wash { left: -10vw; right: -10vw; bottom: -14vh; height: 56vh; filter: blur(44px); opacity: .8;
     background: radial-gradient(60% 75% at 50% 100%, color-mix(in oklab, var(--c1) 92%, white) 0%, var(--c1) 30%, color-mix(in oklab, var(--c2) 70%, transparent) 62%, transparent 85%); animation: breathe 11s ease-in-out infinite; }
-  .aura .horizon { left: -25vw; right: -25vw; bottom: -50vh; height: 72vh; border-radius: 50%; filter: blur(14px);
-    background: radial-gradient(closest-side, #fff 55%, color-mix(in oklab, var(--c1) 30%, white) 78%, color-mix(in oklab, var(--c1) 80%, transparent) 92%, transparent); animation: rise 9s ease-in-out infinite; }
+  .aura .horizon { left: -30vw; right: -30vw; bottom: -66vh; height: 78vh; border-radius: 50%; filter: blur(16px);
+    background: radial-gradient(closest-side, #fff 62%, color-mix(in oklab, var(--c1) 35%, white) 80%, color-mix(in oklab, var(--c1) 85%, transparent) 92%, transparent); animation: rise 9s ease-in-out infinite; }
   .aura .grain { inset: 0; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
   @keyframes drift1 { 0%, 100% { transform: translate(0, 0) scaleY(1); } 50% { transform: translate(9vw, -3vh) scaleY(1.12); } }
   @keyframes drift2 { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .5; } 50% { transform: translate(-8vw, 2vh) scale(1.15); opacity: .3; } }
@@ -889,7 +889,8 @@
         delete entry.art; entry.icon = nameIcon(g);
         l = l.map(function (x) { return x.id === g.id ? entry : x; }); setList(l);
       }
-      if (!inJulios || c.edit) { return leave().then(function () { if (inJulios) tell({ type: 'emulation-changed', id: g.id }); draw(); }); }
+      var demo = !inJulios && /[?&]morph/.test(location.search) && !/(^|\.)julios\.games$/.test(location.hostname);   // preview copies: watch the icon form here
+      if ((!inJulios && !demo) || c.edit) { return leave().then(function () { if (inJulios) tell({ type: 'emulation-changed', id: g.id }); draw(); }); }
       return becomeIcon(g).then(function (done) {
         var r = done.rect;
         tell({ type: 'emulation-added', id: g.id, from: { x: r.x, y: r.y, w: r.w, h: r.h, r: r.r } });
