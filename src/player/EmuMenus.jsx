@@ -207,3 +207,59 @@ export function ControlsMenu({ emu, game, side, ready }) {
     </Pop>
   );
 }
+
+// The first time a game of yours starts: a few quick notes on the buttons along the top,
+// one at a time, each pointing at its button. The game holds still meanwhile.
+export function EmuTour({ steps, emu, onDone }) {
+  useHold(emu);
+  const [at, setAt] = useState(0);
+  const [box, setBox] = useState(null);
+  const step = steps[at];
+  useEffect(() => {
+    const place = () => {
+      const el = document.querySelector(`[data-tour="${step.id}"]`);
+      if (!el) { setBox(null); return; }
+      const r = el.getBoundingClientRect();
+      setBox({ x: r.left + r.width / 2, y: r.bottom, cy: r.top + r.height / 2 });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [step.id]);
+  useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onDone(); } };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [onDone]);
+  const last = at === steps.length - 1;
+  const W = 280;
+  const left = box ? Math.min(window.innerWidth - W - 12, Math.max(12, box.x - W / 2)) : window.innerWidth / 2 - W / 2;
+  return (
+    <>
+      {box && <span className="emu-tour-ring" style={{ left: box.x, top: box.cy }} aria-hidden="true" />}
+      <motion.div
+        key={step.id}
+        className="emu-tour"
+        role="dialog"
+        aria-label={step.title}
+        style={{ left, top: box ? box.y + 14 : 90, width: W }}
+        initial={{ opacity: 0, y: -6, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 520, damping: 36 }}
+      >
+        {box && <span className="emu-tour-arrow" style={{ left: box.x - left }} aria-hidden="true" />}
+        <Squircle radius={16} className="emu-tour-card" border="#36363d">
+          <span className="emu-tour-count">{at + 1} of {steps.length}</span>
+          <span className="emu-tour-title">{step.title}</span>
+          <span className="emu-tour-text">{step.text}</span>
+          <div className="emu-tour-row">
+            {!last && <button type="button" className="emu-tour-skip" onClick={onDone}>Skip</button>}
+            <Squircle as="button" radius={15} type="button" className="emu-tour-next" onClick={() => (last ? onDone() : setAt(at + 1))} autoFocus>
+              <span className="lbl">{last ? 'Got it' : 'Next'}</span>
+            </Squircle>
+          </div>
+        </Squircle>
+      </motion.div>
+    </>
+  );
+}

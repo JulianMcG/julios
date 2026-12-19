@@ -793,3 +793,20 @@
 .sv-empty-icon { width: 46px; height: 46px; display: grid; place-items: center; background: rgb(var(--ink) / 0.07); color: var(--text-2); margin-bottom: 12px; }
 .sv-empty-title { font-size: 15px; color: var(--text); }
 .sv-empty-text { margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--text-2); opacity: 0.85; max-width: 260px; }
+
+/* Julio's Emulator: the first-time walkthrough of the bar's buttons */
+.emu-tour { position: fixed; z-index: 60; pointer-events: auto; }
+.emu-tour-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 14px 12px 16px; background: var(--surface); box-shadow: 0 18px 50px rgb(0 0 0 / 0.45); }
+.emu-tour-arrow { position: absolute; top: -6px; width: 12px; height: 12px; margin-left: -6px; background: var(--surface); border-left: 1px solid #36363d; border-top: 1px solid #36363d; transform: rotate(45deg); border-radius: 2px 0 0 0; z-index: 1; }
+.emu-tour-count { font-size: 12.5px; color: var(--muted); }
+.emu-tour-title { font-size: 16px; color: var(--text); }
+.emu-tour-text { font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.emu-tour-row { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 8px; }
+.emu-tour-skip { height: 32px; padding: 0 12px; font-size: 14px; color: var(--text-2); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+.emu-tour-skip:hover { color: var(--text); }
+.emu-tour-next { height: 32px; padding: 0 16px; font-size: 14px; background: var(--text); color: var(--bg); cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
+.emu-tour-next:hover { opacity: 0.9; }
+.emu-tour-next:active { transform: scale(0.97); }
+.emu-tour-ring { position: fixed; z-index: 59; width: 42px; height: 42px; margin-left: -21px; margin-top: -21px; border-radius: 15px; box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px rgb(139 125 255 / 0.25); pointer-events: none; animation: emu-tour-pulse 1.6s ease-in-out infinite; }
+@keyframes emu-tour-pulse { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 10px rgb(139 125 255 / 0.12); } }
+@media (prefers-reduced-motion: reduce) { .emu-tour-ring { animation: none; } }

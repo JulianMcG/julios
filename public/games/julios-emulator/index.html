@@ -192,6 +192,8 @@
   @keyframes shadow { 50% { transform: translateX(-50%) scale(.88); opacity: .7; } }
   .meta { display: flex; flex-direction: column; align-items: center; width: min(480px, 100%); transition: opacity .35s, transform .35s; }
   .head { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .stage:not(.editing) .title { cursor: text; border-radius: 10px; transition: background .15s; padding: 0 10px; }
+  .stage:not(.editing) .title:hover, .stage:not(.editing) .title:focus-visible { background: rgb(255 255 255 / .07); outline: none; }
   .title { margin: 0; height: 52px; line-height: 52px; font-weight: 400; font-size: 30px; letter-spacing: -0.02em; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sys { margin-top: 2px; font-size: 14.5px; color: rgb(255 255 255 / .6); }
   .status { font-size: 13px; color: rgb(255 255 255 / .5); min-height: 18px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
@@ -317,7 +319,7 @@
   </div>
   <div class="meta">
     <div class="head">
-      <h2 class="title" id="ctitle"></h2>
+      <h2 class="title" id="ctitle" tabindex="0" role="button" title="Click to rename"></h2>
       <span class="sys" id="csys"></span>
       <span class="status" id="cstatus"></span>
     </div>
@@ -1132,6 +1134,9 @@
     place(tilt.x, tilt.y, 750); turning = setTimeout(function () { if (cur) look = true; }, 760);
   }
   $('cedit').onclick = function () { startEditing(); };
+  // or click its name
+  $('ctitle').onclick = function () { if (!stage.classList.contains('editing')) startEditing(); };
+  $('ctitle').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onclick(); } };
   $('edone').onclick = doneEditing;
   $('ename').addEventListener('input', function () {
     if (!cur) return;
@@ -1509,6 +1514,7 @@
     document.title = entry.name;
     var file = blob instanceof File ? blob : new File([blob], entry.file);
     var CDN = 'https://cdn.emulatorjs.org/stable/data/';
+    var LCD_SHADER = "/*\n    Julio's LCD: a handheld's screen. Every pixel sits in its own cell with a thin gap\n    around it, the way you see the dot grid on a Game Boy or a Game Boy Advance up close.\n    GAP is how much the gaps differ from the pixel; LIGHT > 0 lightens them instead of\n    darkening (the original Game Boy's gaps show its pale backing).\n*/\n#pragma parameter GAP \"Gap strength\" 0.28 0.0 1.0 0.01\n#pragma parameter LIGHT \"Light gaps\" 0.0 0.0 1.0 1.0\n#pragma parameter SHADOW \"Pixel shadow\" 0.0 0.0 1.0 0.01\n\n#if defined(VERTEX)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING out\n#define COMPAT_ATTRIBUTE in\n#define COMPAT_TEXTURE texture\n#else\n#define COMPAT_VARYING varying\n#define COMPAT_ATTRIBUTE attribute\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nCOMPAT_ATTRIBUTE vec4 VertexCoord;\nCOMPAT_ATTRIBUTE vec4 COLOR;\nCOMPAT_ATTRIBUTE vec4 TexCoord;\nCOMPAT_VARYING vec4 COL0;\nCOMPAT_VARYING vec4 TEX0;\n\nuniform mat4 MVPMatrix;\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\n\nvoid main()\n{\n    gl_Position = MVPMatrix * VertexCoord;\n    COL0 = COLOR;\n    TEX0.xy = TexCoord.xy;\n}\n\n#elif defined(FRAGMENT)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING in\n#define COMPAT_TEXTURE texture\nout vec4 FragColor;\n#else\n#define COMPAT_VARYING varying\n#define FragColor gl_FragColor\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\nuniform sampler2D Texture;\nCOMPAT_VARYING vec4 TEX0;\n\n#ifdef PARAMETER_UNIFORM\nuniform COMPAT_PRECISION float GAP;\nuniform COMPAT_PRECISION float LIGHT;\nuniform COMPAT_PRECISION float SHADOW;\n#else\n#define GAP 0.28\n#define LIGHT 0.0\n#define SHADOW 0.0\n#endif\n\nvoid main()\n{\n    // where we are in the game's own pixels\n    vec2 pix = TEX0.xy * TextureSize;\n    vec2 cell = fract(pix);\n    vec3 col = COMPAT_TEXTURE(Texture, (floor(pix) + 0.5) / TextureSize).rgb;\n\n    // how big one game pixel is on screen; the gap is about one screen pixel wide,\n    // and fades away when the game is drawn too small for a grid to read\n    vec2 scale = max(OutputSize / InputSize, vec2(1.0));\n    vec2 w = clamp(vec2(1.0) / scale, vec2(0.04), vec2(0.35));\n    vec2 inside = smoothstep(vec2(0.0), w, cell) * smoothstep(vec2(0.0), w, vec2(1.0) - cell);\n    float edge = 1.0 - inside.x * inside.y;\n    float show = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);\n    float k = GAP * edge * show;\n\n    // the dots cast a faint shadow down and to the right on the screen behind them\n    vec3 behind = COMPAT_TEXTURE(Texture, (floor(pix - vec2(0.5)) + 0.5) / TextureSize).rgb;\n    vec3 shaded = mix(col, col * behind, SHADOW * 0.5);\n\n    vec3 gap = LIGHT > 0.5 ? mix(shaded, vec3(1.0), 0.35) : shaded * 0.35;\n    FragColor = vec4(mix(shaded, gap, k), 1.0);\n}\n#endif\n";
     window.EJS_player = '#game';
     window.EJS_core = entry.core;
     window.EJS_gameUrl = file;
@@ -1524,7 +1530,14 @@
         'SHARPNESS_H = 0.6\nMASK_STRENGTH = 0.12\nSCANLINE_STRENGTH = 0.7\nSCANLINE_BEAM_WIDTH_MIN = 1.5\nSCANLINE_BEAM_WIDTH_MAX = 2.0\nSCANLINE_BRIGHT_MIN = 0.4\nSCANLINE_BRIGHT_MAX = 0.75\nBRIGHT_BOOST = 1.25\n' },
       // the shader file itself comes with EmulatorJS's own library, loaded alongside it
       get resources() { var lib = window.EJS_SHADERS && window.EJS_SHADERS['crt-easymode.glslp']; return (lib && lib.resources) || []; },
-    } };
+    },
+    // a handheld's LCD: each pixel in its own cell with a thin gap around it (our own shader, below)
+    'julios-lcd': { shader: { type: 'text', value: 'shaders = 1\nshader0 = julios-lcd.glsl\nfilter_linear0 = false\nscale_type0 = viewport\nparameters = "GAP;LIGHT;SHADOW"\nGAP = 0.3\nLIGHT = 0.0\nSHADOW = 0.0\n' },
+      resources: [{ name: 'julios-lcd.glsl', type: 'text', value: LCD_SHADER }] },
+    // the original Game Boy: pale gaps between dark dots, and the dots' faint shadow on the screen behind
+    'julios-dmg': { shader: { type: 'text', value: 'shaders = 1\nshader0 = julios-lcd.glsl\nfilter_linear0 = false\nscale_type0 = viewport\nparameters = "GAP;LIGHT;SHADOW"\nGAP = 0.45\nLIGHT = 1.0\nSHADOW = 0.35\n' },
+      resources: [{ name: 'julios-lcd.glsl', type: 'text', value: LCD_SHADER }] },
+    };
     window.EJS_color = '#8b7dff';
     window.EJS_backgroundColor = '#000000';
     var s = document.createElement('script');
@@ -1617,11 +1630,65 @@
   }
   var held = false;
 
+  // ---- screen filters: what each console's screen actually looked like ----
+  // TV consoles get the CRT shader; handhelds get an LCD grid, plus the console's own colour handling
+  // from its emulator core (the original Game Boy's green, the Game Boy Color and Advance screens' colours,
+  // and the slight blur of their slow LCDs)
+  var TV = { kind: 'crt', name: 'CRT', shader: 'julios-crt' };
+  var FILTERS = {
+    tv: TV,
+    gb: { kind: 'dmg', name: 'Game Boy screen', shader: 'julios-dmg',
+      on: { gambatte_gb_colorization: 'internal', gambatte_gb_internal_palette: 'GB - DMG', gambatte_mix_frames: 'lcd_ghosting' },
+      off: { gambatte_gb_colorization: 'disabled', gambatte_mix_frames: 'disabled' } },
+    gbc: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd',
+      on: { gambatte_gbc_color_correction: 'always', gambatte_mix_frames: 'lcd_ghosting' },
+      off: { gambatte_gbc_color_correction: 'disabled', gambatte_mix_frames: 'disabled' } },
+    gba: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd',
+      on: { mgba_color_correction: 'GBA', mgba_interframe_blending: 'lcd_ghost' },
+      off: { mgba_color_correction: 'OFF', mgba_interframe_blending: 'OFF' } },
+    nds: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+    segaGG: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+    ngp: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+    ngpc: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+    ws: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+    wsc: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+    lynx: { kind: 'lcd', name: 'LCD screen', shader: 'julios-lcd' },
+  };
+  // a Game Boy Color game runs on the Game Boy core, so its own kind comes first
+  function filterFor() { return FILTERS[entry.variant] || FILTERS[entry.core] || FILTERS.tv; }
+  var FILTER_KEY = 'julios:emu-filter:' + rom;
+  function filterOn() { try { return localStorage.getItem(FILTER_KEY) !== '0'; } catch (e) { return true; } }
+  function setFilter(on) {
+    try { localStorage.setItem(FILTER_KEY, on ? '1' : '0'); } catch (e) { /* private mode: just for now */ }
+    applyFilter();
+  }
+  function applyFilter() {
+    if (!started()) return;
+    var f = filterFor(), on = filterOn(), e = emu(), vars = (on ? f.on : f.off) || {};
+    Object.keys(vars).forEach(function (k) { try { e.menuOptionChanged(k, vars[k]); } catch (x) {} });
+    try { e.menuOptionChanged('shader', on ? f.shader : 'disabled'); } catch (x) {}
+  }
+  // the game's own saves: written into this browser's storage every 15 seconds and whenever you leave,
+  // not EmulatorJS's default of every five minutes
+  function flushSaves() { try { if (started()) emu().gameManager.saveSaveFiles(); } catch (e) {} }
+  var setUp = setInterval(function () {
+    if (!started()) return;
+    clearInterval(setUp);
+    try { emu().menuOptionChanged('save-save-interval', '15'); } catch (e) {}
+    applyFilter();
+  }, 300);
+  addEventListener('pagehide', flushSaves);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSaves(); });
+
   window.__juliosEmu = {
     ready: started,
-    // the CRT look (window.EJS_shaders above), run by EmulatorJS on the game's own picture. Off unless you turn it on.
-    crt: function () { try { return (emu().getSettingValue('shader') || 'disabled') !== 'disabled'; } catch (e) { return false; } },
-    setCrt: function (on) { need(); emu().menuOptionChanged('shader', on ? 'julios-crt' : 'disabled'); return !!on; },
+    // the screen filter for this game's console (FILTERS below): on unless you turn it off, remembered per game
+    crt: function () { return filterOn(); },
+    setCrt: function (on) { need(); setFilter(!!on); return filterOn(); },
+    filterName: function () { return filterFor().name; },
+    filterKind: function () { return filterFor().kind; },
+    // the game's own saves (a save point inside the game) go into this browser's storage now, not in a few minutes
+    flush: function () { flushSaves(); },
     system: function () { return cartLabel(entry.variant || entry.core, entry.core).replace(/ (cartridge|disc|HuCard)$/, ''); },
     saves: allSaves,
     save: function () {
@@ -1675,7 +1742,7 @@
   var j = window.__julios;
   if (j) {
     var p = j.pause, r = j.resume;
-    j.pause = function () { try { if (started()) emu().pause(); } catch (e) {} return p.apply(j, arguments); };
+    j.pause = function () { flushSaves(); try { if (started()) emu().pause(); } catch (e) {} return p.apply(j, arguments); };
     j.resume = function () { var out = r.apply(j, arguments); try { if (started()) emu().play(); } catch (e) {} return out; };
   }
 })();

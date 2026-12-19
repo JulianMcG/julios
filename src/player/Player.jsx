@@ -7,7 +7,7 @@ import { MS as NAV_MS, navMoved } from '../navMove.js';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import MoreMenu from './MoreMenu.jsx';
-import { ControlsMenu, SavesMenu, capturing } from './EmuMenus.jsx';
+import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
 import { EMULATOR } from '../emulations.js';
@@ -335,6 +335,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // ---- close (runs when the parent sets `closing`) --------------------------
   useEffect(() => {
     if (!closing) return;
+    // your own game's in-game saves go into storage before the page closes
+    try { iframe.current?.contentWindow?.__juliosEmu?.flush?.(); } catch { /* not ours */ }
     setPhase('closing');
     setMenu(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -466,10 +468,33 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }, 250);
     return () => clearInterval(t);
   }, [game.emulation, loaded, src]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the CRT look for your own games: off unless you turn it on (the game remembers your choice)
+  // the screen filter for your own games, made for the game's console (CRT, Game Boy screen, LCD):
+  // on unless you turn it off, and each game remembers your choice
   const [crt, setCrt] = useState(false);
-  useEffect(() => { if (!emuReady) { setCrt(false); return; } try { setCrt(!!emu().crt()); } catch { setCrt(false); } }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [filterName, setFilterName] = useState('Screen filter');
+  useEffect(() => {
+    if (!emuReady) { setCrt(false); return; }
+    try { setCrt(!!emu().crt()); setFilterName(emu().filterName?.() || 'CRT'); } catch { setCrt(false); }
+  }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleCrt = () => { try { setCrt(emu().setCrt(!crt)); } catch { /* not started yet */ } };
+  // the first time one of your games starts: a quick walk through the buttons along the top
+  const TOUR_SEEN = 'julios:emulator-tour-seen';
+  const [tour, setTour] = useState(false);
+  useEffect(() => {
+    // (preview copies: ?emutour shows it without waiting for the game, to look at)
+    const peek = /[?&]emutour\b/.test(window.location.search) && !/(^|\.)julios\.games$/.test(window.location.hostname);
+    if (peek && game.emulation) { setTour(true); return; }
+    if (!game.emulation || !emuReady || immersive) return;
+    try { if (!localStorage.getItem(TOUR_SEEN)) setTour(true); } catch { /* private mode: skip it */ }
+  }, [game.emulation, emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const endTour = useCallback(() => { setTour(false); try { localStorage.setItem(TOUR_SEEN, '1'); } catch { /* private mode */ } setTimeout(focusGame, 0); }, [focusGame]);
+  const tourSteps = [
+    { id: 'saves', title: 'Saves', text: 'Save the exact moment you’re at, and come back to it whenever you like. Saves you make inside the game are kept too.' },
+    { id: 'controls', title: 'Controls', text: 'See which key presses which button, and change any of them.' },
+    { id: 'filter', title: filterName, text: `Turn the ${filterName} look on or off. Each console gets its own: a CRT for TV consoles, the green screen for Game Boy.` },
+    { id: 'fullscreen', title: 'Full screen', text: 'Play bigger. Move your pointer to the top to bring this bar back.' },
+    { id: 'more', title: 'More', text: 'Pause, mute, restart and the rest live here.' },
+  ];
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
   const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
   // the bar's menus: 'more', or for your own games 'saves' and 'controls'
@@ -542,24 +567,25 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 </Squircle>
               )}
               {game.emulation && <>
-                <Squircle as="button" radius={17} type="button" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
+                <Squircle as="button" radius={17} type="button" data-tour="saves" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
                   <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
-                <Squircle as="button" radius={17} type="button" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
+                <Squircle as="button" radius={17} type="button" data-tour="controls" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
                   <Icon icon={GamepadDirectionalIcon} size={20} />
                 </Squircle>
-                <Squircle as="button" radius={17} type="button" onClick={toggleCrt} title={crt ? 'Turn off the CRT look' : 'CRT look'} aria-label="CRT look" aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
+                <Squircle as="button" radius={17} type="button" data-tour="filter" onClick={toggleCrt} title={crt ? `Turn off the ${filterName} look` : `${filterName} look`} aria-label={`${filterName} look`} aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
                   <Icon icon={Tv01Icon} size={20} />
                 </Squircle>
               </>}
-              <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
+              <Squircle as="button" radius={17} type="button" data-tour="fullscreen" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
               </Squircle>
-              <Squircle as="button" radius={17} type="button" onClick={() => pop('more')} title="More" aria-label="More options" className={menu === 'more' ? 'on' : ''}>
+              <Squircle as="button" radius={17} type="button" data-tour="more" onClick={() => pop('more')} title="More" aria-label="More options" className={menu === 'more' ? 'on' : ''}>
                 <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
               </Squircle>
             </Squircle>
             <AnimatePresence>
+              {tour && !menu && !immersive && phase === 'open' && <EmuTour key="tour" steps={tourSteps} emu={emu} onDone={endTour} />}
               {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side} ready={emuReady} onDone={() => setMenu(false)} />}
               {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
               {(menu === 'more' || menu === 'info') && (
