@@ -834,7 +834,7 @@
   // draws with the fallback, then everything is drawn again (fontsIn below).
   var arts = {}, FONT = "pacaembu, system-ui, sans-serif";
   function nameArt(g, w, h, kind) {
-    var key = [g.name, g.core, g.variant, g.hue, g.tint, g.tint2, g.tag, w, h, kind].join('|');
+    var key = [g.name, g.core, g.variant, g.hue, g.tint, g.tint2, g.tag, g.many, w, h, kind].join('|');
     if (arts[key]) return arts[key];
     var size = kind === 'icon' ? 360 : kind === 'big' ? 600 : 640, k = size / Math.max(w, h), W = Math.round(w * k), H = Math.round(h * k);
     var c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -845,15 +845,27 @@
     gr.addColorStop(0, c1); gr.addColorStop(1, c2);
     x.fillStyle = gr; x.fillRect(0, 0, W, H);
     // the console's cartridge, big and pale in the top corner, where the circle used to be
-    if (kind !== 'disc' && typeof Path2D !== 'undefined') {
-      var sh = shapeFor(g.variant || g.core), sc = Math.min(W, H) * .84 / Math.max(sh.w, sh.h), L = sh.L;
-      // (its label cut out of it, so it reads as a cartridge and not a block)
+    // one cartridge: upright, its label cut out of it so it reads as a cartridge and not a block
+    var outline = function (v, cx, cy, tall, a) {
+      var sh = shapeFor(v), sc = tall / sh.h, L = sh.L;
       var hole = sh.disc ? '' : ' M' + L[0] + ' ' + L[1] + 'h' + L[2] + 'v' + L[3] + 'h' + (-L[2]) + 'Z';
       x.save();
-      x.translate(W * .76, H * .28); x.rotate(-.24); x.scale(sc, sc); x.translate(-sh.w / 2, -sh.h / 2);
-      x.fillStyle = 'rgba(255,255,255,.14)';
+      x.translate(cx, cy); x.scale(sc, sc); x.translate(-sh.w / 2, -sh.h / 2);
+      x.fillStyle = 'rgba(255,255,255,' + (a || .14) + ')';
       x.fill(new Path2D(sh.path + hole), 'evenodd');
       x.restore();
+    };
+    if (typeof Path2D !== 'undefined' && g.many) {
+      // Julio's Emulator's own: a shelf of every kind, in rows across the top
+      var rows = [['nes', 'snes', 'n64', 'gba'], ['gb', 'psx', 'segaMD', 'atari2600', 'nds'], ['lynx', 'pce', 'gbc', 'ws']];
+      rows.forEach(function (r, ri) {
+        var tall = H * (.25 - ri * .02), gap = W * .02, ws = r.map(function (v) { var sh = shapeFor(v); return tall * sh.w / sh.h; });
+        var total = ws.reduce(function (a, b) { return a + b; }, 0) + gap * (r.length - 1), at = W / 2 - total / 2 + (ri % 2 ? W * .06 : -W * .04);
+        r.forEach(function (v, i) { outline(v, at + ws[i] / 2, H * (.12 + ri * .24), tall, .15 - ri * .03); at += ws[i] + gap; });
+      });
+    } else if (kind !== 'disc' && typeof Path2D !== 'undefined') {
+      var one = shapeFor(g.variant || g.core);
+      outline(g.variant || g.core, W * .74, H * .3, Math.min(W, H) * .84 * one.h / Math.max(one.w, one.h));
     }
     var disc = kind === 'disc', fs = disc ? 8.6 * k : Math.min(W * .13, H * .16), pad = W * .08, maxW = disc ? W * .5 : W * .84;
     if (kind === 'icon' || kind === 'big') fs = W * .135;
@@ -1480,7 +1492,7 @@
   if (q.get('icon') === 'emulator' && !/(^|\.)julios\.games$/.test(location.hostname)) {
     fontsIn.then(function () {
       arts = {};
-      var im = new Image(); im.src = nameArt({ name: "Julio's Emulator", core: 'snes', tag: '', tint: [124, 108, 255], tint2: [40, 28, 120] }, 100, 100, 'big');
+      var im = new Image(); im.src = nameArt({ name: "Julio's Emulator", core: 'snes', tag: '', many: true, tint: [124, 108, 255], tint2: [40, 28, 120] }, 100, 100, 'big');
       im.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:600px;z-index:99';
       document.body.appendChild(im);
     });
