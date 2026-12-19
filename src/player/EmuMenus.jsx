@@ -78,24 +78,24 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
       </div>
       <div className="sv-grid">
         <button type="button" className="sv-card sv-new" onClick={save} aria-disabled={!ready || busy || undefined}>
-          <span className="sv-shot"><span className="sv-plus"><Icon icon={busy ? FloppyDiskIcon : Add01Icon} size={22} /></span></span>
+          <Squircle as="span" radius={12} className="sv-shot"><Squircle as="span" radius={22} className="sv-plus"><Icon icon={busy ? FloppyDiskIcon : Add01Icon} size={22} /></Squircle></Squircle>
           <span className="sv-when">{!ready ? 'Starting…' : busy ? 'Saving…' : 'Save now'}</span>
         </button>
         <AnimatePresence initial={false}>
           {(saves || []).map((s, i) => (
             <motion.div key={s.key} className="sv-cell" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ type: 'spring', stiffness: 500, damping: 36 }}>
               <button type="button" className="sv-card" onClick={() => load(s)} aria-disabled={!ready || undefined} aria-label={`Go back to ${when(s.at)}`}>
-                <span className="sv-shot">
+                <Squircle as="span" radius={12} className="sv-shot">
                   {s.thumb ? <img src={s.thumb} alt="" /> : <Icon icon={FloppyDiskIcon} size={20} />}
-                  <span className="sv-go">Go back</span>
-                  {i === 0 && <span className="sv-tag">Latest</span>}
-                </span>
+                  <Squircle as="span" radius={13} className="sv-go">Go back</Squircle>
+                  {i === 0 && <Squircle as="span" radius={10} className="sv-tag">Latest</Squircle>}
+                </Squircle>
                 <span className="sv-when">{when(s.at)}</span>
               </button>
               {doomed === s.key ? (
-                <button type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus>Delete</button>
+                <Squircle as="button" radius={13} type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus>Delete</Squircle>
               ) : (
-                <button type="button" className="sv-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete"><Icon icon={Cancel01Icon} size={13} /></button>
+                <Squircle as="button" radius={12} type="button" className="sv-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete"><Icon icon={Cancel01Icon} size={13} /></Squircle>
               )}
             </motion.div>
           ))}
@@ -113,10 +113,10 @@ export const capturing = { on: false };
 function Key({ b, listening, onPick, big }) {
   const on = listening === b.id;
   return (
-    <button type="button" className={`emu-key${on ? ' listening' : ''}${big ? ' big' : ''}${b.key ? '' : ' none'}`} onClick={() => onPick(b.id)}
+    <Squircle as="button" radius={9} type="button" className={`emu-key${on ? ' listening' : ''}${big ? ' big' : ''}${b.key ? '' : ' none'}`} onClick={() => onPick(b.id)}
       aria-label={`${b.group === 'buttons' ? b.label : `${b.group} ${b.label}`}: ${on ? 'press a key' : b.key || 'no key'}`}>
       {on ? '…' : b.key || '–'}
-    </button>
+    </Squircle>
   );
 }
 function Cross({ name, keys, listening, onPick }) {
@@ -125,7 +125,7 @@ function Cross({ name, keys, listening, onPick }) {
     <div className="emu-cross">
       <div className="emu-cross-grid">
         <span /><Key b={at('Up')} listening={listening} onPick={onPick} /><span />
-        <Key b={at('Left')} listening={listening} onPick={onPick} /><span className="emu-cross-mid" /><Key b={at('Right')} listening={listening} onPick={onPick} />
+        <Key b={at('Left')} listening={listening} onPick={onPick} /><Squircle as="span" radius={8} className="emu-cross-mid" /><Key b={at('Right')} listening={listening} onPick={onPick} />
         <span /><Key b={at('Down')} listening={listening} onPick={onPick} /><span />
       </div>
       <span className="emu-cross-name">{name}</span>
@@ -179,12 +179,12 @@ export function ControlsMenu({ emu, game, side, ready }) {
           </div>
           <div className="emu-buttons">
             {[...buttons].sort((x, y) => (acts[y.label] ? 1 : 0) - (acts[x.label] ? 1 : 0)).map((b) => (
-              <div key={b.id} className={`emu-row${acts[b.label] ? ' known' : ''}`}>
+              <Squircle radius={10} key={b.id} className={`emu-row${acts[b.label] ? ' known' : ''}`}>
                 <span className="emu-btn">
                   {acts[b.label] ? <><span className="emu-act">{acts[b.label]}</span><span className="emu-pad">{b.label}</span></> : b.label}
                 </span>
                 <Key b={b} listening={listening} onPick={pick} big />
-              </div>
+              </Squircle>
             ))}
           </div>
           <div className="m-line" />

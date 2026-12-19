@@ -30,8 +30,11 @@
   .muted { color: var(--muted); }
   .small { font-size: 13px; line-height: 1.45; }
   /* Julio's corners: rounded squares, smoother where the browser can draw it */
-  .sq { border-radius: var(--r, 14px); }
-  @supports (corner-shape: squircle) { .sq { border-radius: calc(var(--r, 14px) * 1.55); corner-shape: superellipse(1.6); } }
+  /* every rounded corner is a Lisse squircle, as on the rest of Julio's (smooth(), below);
+     the CSS radius only shows for the moment before it's drawn */
+  [data-r] { border-radius: 12px; }
+  [data-r="pill"] { border-radius: 999px; }
+  .ring { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
   /* buttons: Julio's pills */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; font-size: 14px; white-space: nowrap; color: var(--text); background: rgb(255 255 255 / .08); border-radius: 999px; transition: background .15s, transform .15s, filter .15s; }
   .btn:hover { background: rgb(255 255 255 / .13); }
@@ -39,7 +42,6 @@
   .btn.strong { background: var(--text); color: var(--bg); }
   .btn.strong:hover { filter: brightness(.9); background: var(--text); }
   .btn.big { height: 46px; padding: 0 24px; font-size: 15px; }
-  .btn.sq, .pill.sq, .more.sq, .menu button.sq, .plus.sq { border-radius: 999px; corner-shape: round; }
   .btn svg { flex: none; }
 
   /* the first screen: a wall of cartridges behind the name, like the Julio's header */
@@ -62,7 +64,7 @@
   .intro .works { margin: 22px 0 0; max-width: 470px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
   /* a file we can't place: which console? */
-  .ask { display: none; margin: 18px auto 0; width: min(640px, 100%); padding: 20px 22px; --r: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px #202228; flex-direction: column; gap: 14px; }
+  .ask { display: none; margin: 18px auto 0; position: relative; width: min(640px, 100%); padding: 20px 22px; background: var(--surface); flex-direction: column; gap: 14px; }
   .ask.on { display: flex; }
   .ask p { margin: 0; font-size: 15px; }
   .ask p b { font-weight: 400; color: var(--text-2); overflow-wrap: anywhere; }
@@ -78,29 +80,29 @@
   .lib h2 span { font-size: 14.5px; color: var(--muted); letter-spacing: 0; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, 150px); gap: 22px 16px; }
   .card { position: relative; width: 150px; text-align: left; color: inherit; display: flex; flex-direction: column; outline: none; }
-  .icon { --rx: 0deg; --ry: 0deg; --s: 1; position: relative; width: 150px; height: 150px; --r: 12px; overflow: hidden; background: var(--surface);
-    transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s)); transition: transform .55s cubic-bezier(.2,.8,.2,1), box-shadow .4s ease; }
+  .icon { --rx: 0deg; --ry: 0deg; --s: 1; position: relative; display: block; width: 150px; height: 150px;
+    transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s)); transition: transform .55s cubic-bezier(.2,.8,.2,1), filter .4s ease; }
+  .icon .face { position: absolute; inset: 0; overflow: hidden; background: var(--surface); }
   .icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .icon::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); pointer-events: none; }
   .icon .glare { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .35s;
     background: radial-gradient(ellipse 120% 75% at var(--gx, 50%) var(--gy, 4%), rgb(255 255 255 / .13), rgb(255 255 255 / .05) 40%, transparent 80%);
     -webkit-mask-image: linear-gradient(#000, rgb(0 0 0 / .6) 25%, transparent 55%); mask-image: linear-gradient(#000, rgb(0 0 0 / .6) 25%, transparent 55%); }
-  .card:hover .icon, .card:focus-visible .icon, .card.open .icon { --s: 1.07; transition: transform .16s ease-out, box-shadow .3s ease; box-shadow: 0 14px 22px rgb(0 0 0 / .45); }
+  .card:hover .icon, .card:focus-visible .icon, .card.open .icon { --s: 1.07; transition: transform .16s ease-out, filter .3s ease; filter: drop-shadow(0 14px 20px rgb(0 0 0 / .45)); }
   .card:hover .glare { opacity: 1; }
   .card:active .icon { --s: 1.02; transition-duration: .1s; }
   .card .nm { margin: 9px 2px 0; font-size: 14px; line-height: 1.3; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s; }
   .card .sy { margin: 1px 2px 0; font-size: 13px; color: var(--muted); }
   .card:hover .nm { color: #fff; }
   /* ... on the icon, for Edit and Remove */
-  .more { position: absolute; top: 8px; right: 8px; z-index: 2; width: 30px; height: 30px; display: grid; place-items: center; --r: 10px; color: #fff;
+  .more { position: absolute; top: 8px; right: 8px; z-index: 2; width: 30px; height: 30px; display: grid; place-items: center; color: #fff;
     background: rgb(16 17 21 / .62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 0; transform: scale(.9); transition: opacity .15s, transform .15s, background .15s; }
   .card:hover .more, .card.open .more, .more:focus-visible { opacity: 1; transform: scale(1); }
   .more:hover { background: rgb(16 17 21 / .85); }
-  .menu { position: absolute; top: 44px; right: -6px; z-index: 5; width: 208px; padding: 6px; --r: 16px; background: var(--surface-2, #26262c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 18px 40px rgb(0 0 0 / .5);
-    display: none; flex-direction: column; gap: 2px; transform-origin: top right; animation: pop .16s cubic-bezier(.2,.9,.3,1.2); }
-  .card.open .menu { display: flex; }
+  .menu-wrap { position: absolute; top: 44px; right: -6px; z-index: 5; display: none; filter: drop-shadow(0 18px 28px rgb(0 0 0 / .5)); transform-origin: top right; animation: pop .16s cubic-bezier(.2,.9,.3,1.2); }
+  .card.open .menu-wrap { display: block; }
+  .menu { position: relative; width: 208px; padding: 6px; background: var(--surface-2, #26262c); display: flex; flex-direction: column; gap: 2px; }
   @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } }
-  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; white-space: nowrap; padding: 9px 10px; --r: 10px; font-size: 14px; text-align: left; color: var(--text); transition: background .12s; }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; white-space: nowrap; padding: 9px 10px; font-size: 14px; text-align: left; color: var(--text); transition: background .12s; }
   .menu button:hover { background: rgb(255 255 255 / .07); }
   .menu button.bad { color: #ff8a8a; }
   .menu button.sure { background: #e5484d; color: #fff; }
@@ -113,9 +115,9 @@
   .add:hover .plus { background: var(--text); color: var(--bg); }
 
   /* dragging a file over the page */
-  .over-sheet { position: fixed; inset: 10px; z-index: 8; pointer-events: none; opacity: 0; border-radius: 22px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .35); transition: opacity .2s; }
+  .over-sheet { position: fixed; inset: 10px; z-index: 8; pointer-events: none; opacity: 0; transition: opacity .2s; }
   body.over .over-sheet { opacity: 1; }
-  .drop-pill { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); height: 40px; padding: 0 18px; display: flex; align-items: center; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 14.5px; }
+  .drop-pill { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); height: 40px; padding: 0 18px; display: flex; align-items: center; background: var(--text); color: var(--bg); font-size: 14.5px; }
   /* a cartridge jumping out of the wall */
   .hop { position: fixed; z-index: 15; pointer-events: none; transform-origin: 50% 50%; }
 
@@ -167,7 +169,7 @@
   .stage.quick { transition: none; }
   .stage.quick .meta, .stage.quick .close { animation: rise-in .5s .25s cubic-bezier(.2,.8,.2,1) both; }
   @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
-  .close { position: absolute; top: 18px; left: 18px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: var(--text); transition: background .15s, transform .15s; }
+  .close { position: absolute; top: 18px; left: 18px; width: 40px; height: 40px; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: var(--text); transition: background .15s, transform .15s; }
   .close:hover { background: rgb(255 255 255 / .15); }
   .close:active { transform: scale(.94); }
   .scene { position: relative; perspective: 1400px; perspective-origin: 50% 40%; display: grid; place-items: center; }
@@ -248,13 +250,13 @@
     <h1>Julio's Emulator</h1>
     <p class="lede">Drop in a game you own and play it right here.</p>
     <div class="cta">
-      <label class="btn strong big" for="file">Choose a game file</label>
+      <label class="btn strong big" data-r="pill" for="file">Choose a game file</label>
       <span class="hint">or drop one anywhere</span>
     </div>
     <p class="works">NES, Super Nintendo, N64, Game Boy, GBA, DS, Sega, PlayStation, Atari and more. Your games stay in this browser.</p>
     <input type="file" id="file">
   </section>
-  <div class="ask sq" id="ask">
+  <div class="ask" id="ask" data-r="22" data-b="#202228">
     <p>Which console is <b id="askname"></b> for?</p>
     <div class="systems" id="systems"></div>
   </div>
@@ -264,10 +266,10 @@
     <div class="grid" id="list"></div>
   </section>
 </div>
-<div class="over-sheet" aria-hidden="true"><span class="drop-pill">Drop it to add it</span></div>
+<div class="over-sheet" aria-hidden="true" data-r="22" data-b="rgba(255,255,255,.35)" data-bw="1.5"><span class="drop-pill" data-r="pill">Drop it to add it</span></div>
 
 <div class="stage" id="stage" role="dialog" aria-modal="true" aria-labelledby="ctitle">
-  <button type="button" class="close" id="ccancel" aria-label="Cancel" title="Cancel">
+  <button type="button" class="close" data-r="pill" id="ccancel" aria-label="Cancel" title="Cancel">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
   </button>
   <div class="scene" id="scene">
@@ -283,14 +285,14 @@
       </div>
     </div>
     <div class="view actions">
-      <button type="button" class="pill ghost sq" id="cedit">Edit</button>
-      <button type="button" class="pill sq" id="cadd">Add game</button>
+      <button type="button" class="pill ghost" data-r="pill" id="cedit">Edit</button>
+      <button type="button" class="pill" data-r="pill" id="cadd">Add game</button>
     </div>
     <div class="edit">
-      <input class="name" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
+      <input class="name" data-r="14" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
       <div class="row">
-        <button type="button" class="pill ghost sq" id="cpic">Change picture</button>
-        <button type="button" class="pill sq" id="cdone">Done</button>
+        <button type="button" class="pill ghost" data-r="pill" id="cpic">Change picture</button>
+        <button type="button" class="pill" data-r="pill" id="cdone">Done</button>
       </div>
       <input type="file" id="picfile" accept="image/*">
     </div>
@@ -301,6 +303,31 @@
 <div class="gone"><p>That game isn't on this computer anymore.<br><span class="muted small">Games you add stay in the browser you added them in.</span></p></div>
 <script>
 (function () {
+  // ---- corners: Lisse squircles (the @lisse/core path module, MIT, copied into ./lisse),
+  // the same smooth corners as everywhere else on Julio's. An element with data-r
+  // (a radius, or "pill") is clipped to the squircle; data-b draws a hairline along it.
+  var lisse = null, SVGNS = 'http://www.w3.org/2000/svg';
+  var lro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(function (es) { es.forEach(function (e) { lapply(e.target); }); }) : null;
+  function lapply(el) {
+    if (!lisse) return;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    var r = el.dataset.r === 'pill' ? Math.min(w, h) / 2 : +el.dataset.r, o = { radius: r, smoothing: .6 };
+    el.style.clipPath = lisse.generateClipPath(w, h, o);
+    el.style.borderRadius = '0';
+    if (el.dataset.b) {
+      var sv = el.__ring;
+      if (!sv || !sv.isConnected) { sv = el.__ring = document.createElementNS(SVGNS, 'svg'); sv.setAttribute('class', 'ring'); sv.setAttribute('aria-hidden', 'true'); sv.appendChild(document.createElementNS(SVGNS, 'path')); el.appendChild(sv); }
+      sv.setAttribute('width', w); sv.setAttribute('height', h); sv.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      var p = sv.firstChild;
+      p.setAttribute('d', lisse.generatePath(w, h, o)); p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', el.dataset.b); p.setAttribute('stroke-width', 2 * (+el.dataset.bw || 1));
+    }
+  }
+  function smooth(el) { if (!el.__ls) { el.__ls = true; if (lro) lro.observe(el); } lapply(el); return el; }
+  function smoothIn(root) { (root || document).querySelectorAll('[data-r]').forEach(smooth); }
+  import('./lisse/path.js').then(function (m) { lisse = m; document.querySelectorAll('[data-r]').forEach(lapply); }).catch(function () {});
+
   // ---- systems: EmulatorJS core names, and the file endings that tell us which ----
   var SYSTEMS = [
     ['nes', 'NES', 'NES', ['nes', 'fds', 'unif', 'unf']],
@@ -990,7 +1017,7 @@
   }
   SYSTEMS.forEach(function (s) {
     var b = document.createElement('button');
-    b.className = 'btn sq'; b.type = 'button'; b.textContent = s[1];
+    b.className = 'btn'; b.dataset.r = 'pill'; b.type = 'button'; b.textContent = s[1];
     b.onclick = function () { if (waiting) { var f = waiting; waiting = null; $('ask').classList.remove('on'); begin(f, s[0]); } };
     $('systems').appendChild(b);
   });
@@ -1028,10 +1055,10 @@
     var KINDS = ['nes', 'snes', 'n64', 'gb', 'gba', 'segaMD', 'psx', 'nes', 'snes', 'n64', 'gbc', 'gba', 'nds', 'segaGG', 'atari2600', 'snes', 'nes', 'gb', 'segaMS', 'pce', 'n64', 'vb', 'lynx', 'ngpc', 'ws', 'atari7800', 'sega32x', 'coleco'];
     var CORE = { gbc: 'gb', ngpc: 'ngp', wsc: 'ws' };
     function rng(seed) { var h = seed | 0; return function () { h = (h + 0x6d2b79f5) | 0; var t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-    var faces = {};
+    var faces = {}, faceNow = {};
     function face(v) {
       if (!faces[v]) faces[v] = new Promise(function (ok) {
-        var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); };
+        var im = new Image(); im.onload = function () { faceNow[v] = im; ok(im); }; im.onerror = function () { ok(null); };
         im.src = front(shapeFor(v), { name: ' ', core: CORE[v] || v, hue: 220 }, null);
       });
       return faces[v];
@@ -1078,6 +1105,7 @@
       var g = L.canvas.getContext('2d'), b = t.box, p = 8;
       g.clearRect((b.x - p) * L.k, (b.y - p) * L.k, (b.w + p * 2) * L.k, (b.h + p * 2) * L.k);
     }
+    Object.keys(SHAPES).forEach(face);
     fetch('/games.json').then(function (r) { return r.json(); }).then(function (data) {
       var seen = {}, pool = (data.games || []).filter(function (x) { return x.icon && !seen[x.slug] && (seen[x.slug] = 1); });
       var pick = rng(7), games = [];
@@ -1091,7 +1119,7 @@
             var row = grid[r], twoOn = c > 1 && row[c - 1] && row[c - 2], twoOff = c > 1 && !row[c - 1] && !row[c - 2], stacked = r > 1 && grid[r - 1][c] && grid[r - 2][c];
             var v = twoOn || stacked ? false : twoOff ? true : rand() < L.fill;
             row.push(v);
-            if (v) tiles.push({ r: r, c: c, v: KINDS[(kind++ * 7 + li) % KINDS.length], game: games[next++ % games.length] });
+            if (v) tiles.push({ r: r, c: c, v: KINDS[(kind++ * 11 + li * 3) % KINDS.length], game: games[next++ % games.length] });
           }
         }
         return Object.assign({}, L, { sx: sx, sy: sy, period: cols * sx, height: L.rows * sy, tiles: tiles });
@@ -1144,21 +1172,28 @@
     function matches(v, want, core) { return v === want || (CORE[v] || v) === core; }
     // a cartridge for this console jumps out of the front wall; resolves with where it is when the stage takes over
     function jump(want, core, at) {
-      if (/[?&]try=/.test(location.search)) document.title = 'jump ' + want + ' walls=' + !!walls + ' W=' + Math.round(W) + ' H=' + Math.round(H);
       if (!walls || window.scrollY > H * .6) return Promise.resolve(null);
       var L = walls[2], now = performance.now(), q = geom(L, 2, now), best = null;
       var cos = Math.cos(TILT), sin = Math.sin(TILT), target = at || { x: W / 2, y: H * .42 }, top = cv.getBoundingClientRect().top;
+      var near = null;
       L.tiles.forEach(function (t) {
-        if (!t.box || !matches(t.v, want, core)) return;
+        if (!t.box) return;
         for (var n = -1; n <= 2; n++) {
           var px = (t.box.x + t.box.w / 2 - q.off + n * L.period - q.wallW / 2) * q.shrink, py = (t.box.y + t.box.h / 2 - L.height / 2) * q.shrink;
           var x = q.cx + px * cos - py * sin, y = q.cy + px * sin + py * cos + top;
           if (x < 60 || x > W - 60 || y < 60 || y > window.innerHeight - 60) continue;
           var d = Math.hypot(x - target.x, y - target.y);
-          if (!best || d < best.d) best = { t: t, x: x, y: y, d: d };
+          if (!near || d < near.d) near = { t: t, x: x, y: y, d: d };
+          if (matches(t.v, want, core) && d < Math.max(W, 900) * .55 && (!best || d < best.d)) best = { t: t, x: x, y: y, d: d };
         }
       });
-      if (/[?&]try=/.test(location.search)) document.title += ' best=' + (best ? Math.round(best.x) + ',' + Math.round(best.y) : 'none') + ' n=' + L.tiles.filter(function (t) { return matches(t.v, want, core); }).length;
+      if (!best && near && faceNow[want]) {
+        // no cartridge for that console close by: the nearest one becomes one, the same size
+        clearCell(L, near.t); near.t.v = want; near.t.face = faceNow[want];
+        var b = cellBox(L, near.t), s0 = shapeFor(want), k0 = Math.min(b.w / s0.w, b.h / s0.h);
+        near.t.box = { x: b.x + (b.w - s0.w * k0) / 2, y: b.y + b.h - s0.h * k0, w: s0.w * k0, h: s0.h * k0 };
+        best = near;
+      }
       if (!best) return Promise.resolve(null);
       var t = best.t, w = t.box.w * q.shrink, h = t.box.h * q.shrink;
       // the same cartridge, sharp, over its place on the wall
@@ -1215,15 +1250,17 @@
     if (!l.length) return;
     l.forEach(function (g) {
       var card = el('div', 'card'); card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', 'Play ' + g.name);
-      var ic = el('span', 'icon sq');
+      var ic = el('span', 'icon'), fc = el('span', 'face');
+      fc.dataset.r = '12'; fc.dataset.b = 'rgba(255,255,255,.1)';
       var img = document.createElement('img'); img.alt = ''; img.draggable = false;
       img.src = g.icon || nameIcon(Object.assign({}, g, { tint: g.tint, tint2: g.tint2 }));
-      ic.appendChild(img); ic.appendChild(el('span', 'glare'));
-      var more = el('button', 'more sq', ICONS.dots); more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
-      var menu = el('div', 'menu sq'); menu.setAttribute('role', 'menu');
-      var mPlay = el('button', 'sq', ICONS.play + 'Play'), mEdit = el('button', 'sq', ICONS.edit + 'Edit'), mRm = el('button', 'sq bad', ICONS.bin + 'Remove');
-      [mPlay, mEdit, mRm].forEach(function (b) { b.type = 'button'; menu.appendChild(b); });
-      card.appendChild(ic); card.appendChild(more); card.appendChild(menu);
+      fc.appendChild(img); fc.appendChild(el('span', 'glare')); ic.appendChild(fc);
+      var more = el('button', 'more', ICONS.dots); more.dataset.r = 'pill'; more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
+      var wrap = el('div', 'menu-wrap'), menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
+      menu.dataset.r = '16'; menu.dataset.b = 'rgba(255,255,255,.06)'; wrap.appendChild(menu);
+      var mPlay = el('button', '', ICONS.play + 'Play'), mEdit = el('button', '', ICONS.edit + 'Edit'), mRm = el('button', 'bad', ICONS.bin + 'Remove');
+      [mPlay, mEdit, mRm].forEach(function (b) { b.type = 'button'; b.dataset.r = '10'; menu.appendChild(b); });
+      card.appendChild(ic); card.appendChild(more); card.appendChild(wrap);
       card.appendChild(el('span', 'nm')).textContent = g.name;
       card.appendChild(el('span', 'sy')).textContent = (byCore[g.core] || [0, g.core])[1];
       var play = function () { shut(); if (inJulios) tell({ type: 'emulation-open', id: g.id }); else location.search = '?rom=' + g.id; };
@@ -1233,7 +1270,7 @@
         e.stopPropagation();
         if (openCard === card) return shut();
         shut(); card.classList.add('open'); openCard = card;
-        mRm.className = 'sq bad'; mRm.innerHTML = ICONS.bin + 'Remove';
+        mRm.className = 'bad'; mRm.innerHTML = ICONS.bin + 'Remove';
       };
       mPlay.onclick = play;
       mEdit.onclick = function () {
@@ -1243,7 +1280,7 @@
       };
       mRm.onclick = function (e) {
         e.stopPropagation();
-        if (!mRm.classList.contains('sure')) { mRm.className = 'sq sure'; mRm.innerHTML = ICONS.bin + 'Remove from this browser'; return; }
+        if (!mRm.classList.contains('sure')) { mRm.className = 'sure'; mRm.innerHTML = ICONS.bin + 'Remove from this browser'; return; }
         shut();
         card.style.transition = 'opacity .25s, transform .25s'; card.style.opacity = '0'; card.style.transform = 'scale(.92)';
         del(g.id).catch(function () {}).then(function () {
@@ -1254,6 +1291,7 @@
       tiltCard(card);
       grid.appendChild(card);
     });
+    smoothIn(grid);
   }
   // three real cartridges, for the drop card and the sheet you drop on
   (function () {
@@ -1282,6 +1320,7 @@
     var go = function () { take(new File([bytes], q.get('try'))); };
     Promise.race([wall.ready, new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () { setTimeout(go, 900); });
   }, 300);
+  smoothIn(document);
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
   get(rom).then(function (blob) {
