@@ -17,6 +17,17 @@ export function freshness(game, now = Date.now()) {
   return null;
 }
 
+// Explore's New row (and its See all page): the games added over the last couple of
+// weeks, newest first. Games from the site's launch have no `added`, so they never
+// show here. The row only shows once it has a few games in it (see Explore.jsx).
+export const NEW_DAYS = 14;
+export function newest(data, now = Date.now()) {
+  const when = (g) => (g.added ? Date.parse(g.added) : NaN);
+  return data.games
+    .filter((g) => { const t = when(g); return t <= now && now - t < NEW_DAYS * DAY; })
+    .sort((a, b) => when(b) - when(a));
+}
+
 // The tab's colours, made from the icon's own: color[0] is the average of the top
 // half of the icon (the dev panel's readIcon), which is where the tab sits. Worked
 // out in OKLCH so the hue stays the icon's. Deep shows in dark mode, Light in light.
