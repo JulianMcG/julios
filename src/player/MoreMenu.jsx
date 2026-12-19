@@ -37,9 +37,9 @@ function Heart({ on }) {
   );
 }
 
-function Tile({ icon, name, on, fresh, ...rest }) {
+function Tile({ icon, name, on, ...rest }) {
   return (
-    <button type="button" className={`m-tile${on ? ' on' : ''}${fresh ? ' fresh-tile' : ''}`} {...rest}>
+    <button type="button" className={`m-tile${on ? ' on' : ''}`} {...rest}>
       {icon === FavouriteIcon ? <Heart on={on} /> : <Icon icon={icon} size={22} />}<span>{name}</span>
     </button>
   );
@@ -52,8 +52,8 @@ function Item({ icon, name, children, ...rest }) {
   );
 }
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls, onControls, infoNew, onInfo }) {
-  const [page, setPage] = useState(null);       // 'controls' | 'info' | null
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls, onControls, startPage = null }) {
+  const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
   const copy = async () => {
     try {
@@ -72,9 +72,13 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
       <Squircle radius={16} className="m-menu" border="#2a2b31">
         {page ? (
           <>
-            <Squircle as="button" type="button" radius={10} className="m-item m-back" onClick={() => setPage(null)}>
-              <Icon icon={ArrowLeft01Icon} size={18} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
-            </Squircle>
+            {startPage && page === startPage ? (
+              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={18} /><span className="lbl">{game.name}</span></div>
+            ) : (
+              <Squircle as="button" type="button" radius={10} className="m-item m-back" onClick={() => setPage(null)}>
+                <Icon icon={ArrowLeft01Icon} size={18} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+              </Squircle>
+            )}
             <div className="m-page">
               {page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>No controls listed yet. Most games show them on their start screen.</p>) : (
                 <>
@@ -88,7 +92,7 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
           <>
             <div className="m-tiles">
               <Tile icon={FavouriteIcon} name={favorite ? 'Favorited' : 'Favorite'} on={favorite} aria-pressed={favorite} onClick={() => { onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' }); }} />
-              <Tile icon={InformationCircleIcon} name="Info" fresh={infoNew} onClick={() => { setPage('info'); onInfo?.(); }} />
+              <Tile icon={InformationCircleIcon} name="Info" onClick={() => setPage('info')} />
               <Tile icon={KeyboardIcon} name="Controls" onClick={() => (onControls ? onControls() : setPage('controls'))} />
             </div>
             <div className="m-line" />

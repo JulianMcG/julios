@@ -153,14 +153,12 @@
 .m-tile { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; line-height: 14px; color: var(--text-2); transition: color 0.15s; }
 .m-tile:hover, .m-tile.on { color: var(--text); }
 .m-tile.on svg { color: #ff5c72; }
-/* a tab with something new to read (Julio's Emulator's Info): full white, with a dot */
-.m-tile.fresh-tile { position: relative; color: var(--text); }
-.m-tile.fresh-tile::after { content: ''; position: absolute; top: 12px; left: calc(50% + 9px); width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--surface); }
 .m-item { width: 100%; height: 40px; display: flex; align-items: center; gap: 11px; padding: 0 10px; font-size: 14.5px; text-align: left; color: var(--text); transition: background 0.15s; }
 .m-item:hover { background: rgb(var(--ink) / 0.07); }
 .m-item > svg { flex: none; color: var(--text-2); }
 .m-item .p-switch { margin-left: auto; }
 .m-item > .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+.m-title-only, .m-title-only:hover { background: none; cursor: default; }
 .m-line { height: 1px; margin: 6px 10px; background: rgb(var(--ink) / 0.08); }
 .p-switch.small { width: 46px; height: 22px; }
 .p-switch.small .p-knob { width: 27px; height: 17px; top: 2.5px; left: 2.5px; }

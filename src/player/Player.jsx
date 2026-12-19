@@ -18,7 +18,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PlayIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
-  FloppyDiskIcon, GameController01Icon,
+  FloppyDiskIcon, GameController01Icon, InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
@@ -471,7 +471,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // the bar's menus: 'more', or for your own games 'saves' and 'controls'
   const pop = (name) => setMenu((v) => (v === name ? false : name));
 
-  // Julio's Emulator: what it plays is in More > Info, so that tab stands out until it's been opened once
+  // Julio's Emulator: what it plays is behind an Info button in the bar, marked with a dot until it's been opened once
   const INFO_SEEN = 'julios:emulator-info-seen';
   const [infoNew, setInfoNew] = useState(() => { try { return game.slug === EMULATOR && !localStorage.getItem(INFO_SEEN); } catch { return false; } });
   useEffect(() => { try { setInfoNew(game.slug === EMULATOR && !localStorage.getItem(INFO_SEEN)); } catch { setInfoNew(false); } }, [game.slug]);
@@ -543,16 +543,22 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
               </Squircle>
-              <Squircle as="button" radius={17} type="button" onClick={() => pop('more')} title="More" aria-label={infoNew ? 'More options, with info about Julio’s Emulator' : 'More options'} className={`${menu === 'more' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
+              {game.slug === EMULATOR && (
+                <Squircle as="button" radius={17} type="button" onClick={() => { seeInfo(); pop('info'); }} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={`${menu === 'info' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
+                  <Icon icon={InformationCircleIcon} size={20} />
+                </Squircle>
+              )}
+              <Squircle as="button" radius={17} type="button" onClick={() => pop('more')} title="More" aria-label="More options" className={menu === 'more' ? 'on' : ''}>
                 <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
               </Squircle>
             </Squircle>
             <AnimatePresence>
               {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side} ready={emuReady} onDone={() => setMenu(false)} />}
               {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
-              {menu === 'more' && (
+              {(menu === 'more' || menu === 'info') && (
                 <MoreMenu
-                  key="more"
+                  key={menu}
+                  startPage={menu === 'info' ? 'info' : null}
                   game={game}
                   side={side}
                   favorite={favorite}
@@ -561,8 +567,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   onAmbient={() => setAmbientHere(!ambient)}
                   onRestart={restart}
                   onReport={() => actions.report(counts)}
-                  infoNew={infoNew}
-                  onInfo={seeInfo}
                   // your own emulated games have a controls menu of their own
                   onControls={game.emulation ? () => setMenu('controls') : undefined}
                   // pause and mute live in this menu (a game on another website can't be paused or muted from here)
