@@ -18,7 +18,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PlayIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
-  FloppyDiskIcon, GameController01Icon, InformationCircleIcon,
+  FloppyDiskIcon, GameController01Icon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
@@ -466,6 +466,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }, 250);
     return () => clearInterval(t);
   }, [game.emulation, loaded, src]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the CRT look for your own games: off unless you turn it on (the game remembers your choice)
+  const [crt, setCrt] = useState(false);
+  useEffect(() => { if (!emuReady) { setCrt(false); return; } try { setCrt(!!emu().crt()); } catch { setCrt(false); } }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleCrt = () => { try { setCrt(emu().setCrt(!crt)); } catch { /* not started yet */ } };
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
   const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
   // the bar's menus: 'more', or for your own games 'saves' and 'controls'
@@ -532,6 +536,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         <div className="player-right">
           <div className="ctl-wrap" ref={moreRef}>
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
+              {game.slug === EMULATOR && (
+                <Squircle as="button" radius={17} type="button" onClick={() => { seeInfo(); pop('info'); }} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={`${menu === 'info' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
+                  <Icon icon={InformationCircleIcon} size={20} />
+                </Squircle>
+              )}
               {game.emulation && <>
                 <Squircle as="button" radius={17} type="button" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
                   <Icon icon={FloppyDiskIcon} size={20} />
@@ -539,15 +548,13 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 <Squircle as="button" radius={17} type="button" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
                   <Icon icon={GameController01Icon} size={20} />
                 </Squircle>
+                <Squircle as="button" radius={17} type="button" onClick={toggleCrt} title={crt ? 'Turn off the CRT look' : 'CRT look'} aria-label="CRT look" aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
+                  <Icon icon={Tv01Icon} size={20} />
+                </Squircle>
               </>}
               <Squircle as="button" radius={17} type="button" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
               </Squircle>
-              {game.slug === EMULATOR && (
-                <Squircle as="button" radius={17} type="button" onClick={() => { seeInfo(); pop('info'); }} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={`${menu === 'info' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
-                  <Icon icon={InformationCircleIcon} size={20} />
-                </Squircle>
-              )}
               <Squircle as="button" radius={17} type="button" onClick={() => pop('more')} title="More" aria-label="More options" className={menu === 'more' ? 'on' : ''}>
                 <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
               </Squircle>

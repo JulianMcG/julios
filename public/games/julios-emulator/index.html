@@ -35,6 +35,8 @@
   [data-r] { border-radius: 12px; }
   [data-r="pill"] { border-radius: 999px; }
   .ring { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  /* Pacaembu sits low in its box: the site lifts button words by this much (styles.css .lbl) */
+  .lbl { position: relative; top: -0.085em; }
   :focus { outline: none; }
   .btn:focus-visible, .more:focus-visible, .pill:focus-visible, .close:focus-visible, .menu button:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); }
   .btn.strong:focus-visible, .pill:not(.ghost):focus-visible { box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 4px var(--text); }
@@ -136,6 +138,7 @@
   @property --c1 { syntax: '<color>'; inherits: true; initial-value: rgb(35 72 255); }
   @property --c2 { syntax: '<color>'; inherits: true; initial-value: rgb(20 40 190); }
   body { --c1: rgb(35 72 255); --c2: rgb(20 40 190); transition: --c1 1.6s ease, --c2 1.6s ease; }
+  body.instant { transition: none !important; }
   .aura { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: linear-gradient(#0a0a10 0%, #0b0b13 45%, color-mix(in oklab, var(--c2) 22%, #0a0a10) 100%); }
   body.playing .aura { display: none; }
   .aura { opacity: 0; transition: opacity .8s ease; }
@@ -181,21 +184,29 @@
   .shadow { position: absolute; left: 50%; bottom: -54px; width: 70%; height: 30px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .55), transparent); filter: blur(5px); animation: shadow 6s ease-in-out infinite; transition: opacity .3s; }
   .scene.still .shadow { animation: none; }
   @keyframes shadow { 50% { transform: translateX(-50%) scale(.88); opacity: .7; } }
-  .meta { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(460px, 100%); transition: opacity .35s, transform .35s; }
-  .title { margin: 0; font-weight: 400; font-size: 30px; letter-spacing: -0.02em; text-align: center; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sys { font-size: 14.5px; color: rgb(255 255 255 / .6); }
+  .meta { display: flex; flex-direction: column; align-items: center; width: min(480px, 100%); transition: opacity .35s, transform .35s; }
+  .head { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .title { margin: 0; height: 52px; line-height: 52px; font-weight: 400; font-size: 30px; letter-spacing: -0.02em; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name-field { position: absolute; left: 50%; top: 0; width: min(440px, 100%); height: 52px; transform: translateX(-50%); display: none; background: rgb(255 255 255 / .07); transition: background .15s; }
+  .name-field:focus-within { background: rgb(255 255 255 / .1); }
+  .name { width: 100%; height: 100%; padding: 0 18px; text-align: center; font: inherit; font-size: 30px; letter-spacing: -0.02em; color: var(--text); background: none; border: 0; outline: none; }
+  .name::selection { background: rgb(255 255 255 / .25); }
+  .sys { margin-top: 2px; font-size: 14.5px; color: rgb(255 255 255 / .6); }
   .status { font-size: 13px; color: rgb(255 255 255 / .5); min-height: 18px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .status .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
-  .actions { display: flex; gap: 10px; margin-top: 20px; }
-  .actions .pill { height: 46px; padding: 0 24px; font-size: 15px; }
+  .actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+  .actions .pill { height: 46px; min-width: 112px; padding: 0 24px; gap: 8px; font-size: 15px; }
   .actions .pill.ghost { background: rgb(255 255 255 / .12); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
-  .edit { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
-  .stage.editing .edit { display: flex; }
+  .actions .pill.ghost:hover { background: rgb(255 255 255 / .18); }
+  .actions .pill svg { margin-left: -4px; opacity: .9; }
+  .edit { display: none; }
+  .stage.editing .title { visibility: hidden; }
+  .stage.editing .name-field { display: block; animation: field-in-x .22s cubic-bezier(.2,.8,.2,1); }
+  @keyframes field-in-x { from { opacity: 0; transform: translateX(-50%) translateY(4px); } }
+  .stage.editing .edit { display: flex; animation: field-in .22s cubic-bezier(.2,.8,.2,1); }
   .stage.editing .view { display: none; }
-  .name { width: 100%; text-align: center; font: inherit; font-size: 24px; letter-spacing: -0.02em; color: var(--text); background: rgb(255 255 255 / .08); border: 0; outline: none; padding: 11px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); transition: box-shadow .15s, background .15s; }
-  .name:focus { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); background: rgb(255 255 255 / .1); }
-  .edit .row { display: flex; gap: 10px; }
+  @keyframes field-in { from { opacity: 0; transform: translateY(4px); } }
   .stage.leaving .meta, .stage.leaving .close { opacity: 0; transform: translateY(12px); pointer-events: none; }
   .morph { position: fixed; z-index: 20; overflow: hidden; pointer-events: none; box-shadow: 0 0 0 1px rgb(255 255 255 / .1) inset, 0 30px 60px -20px rgb(0 0 0 / .6); }
   .morph img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -245,7 +256,7 @@
     <p class="lede">Drop a game you own anywhere on this page, or choose one.</p>
     <div class="cta">
       <span class="cta-col">
-        <label class="btn strong big" data-r="pill" for="file">Choose a game file</label>
+        <label class="btn strong big" data-r="pill" for="file"><span class="lbl">Choose a game file</span></label>
       </span>
     </div>
     <input type="file" id="file">
@@ -255,7 +266,7 @@
       <h3 id="askhead">Which console is it for?</h3>
       <span class="file" id="askname"></span>
       <div class="systems" id="systems"></div>
-      <div class="row"><button type="button" class="btn" data-r="pill" id="askno">Cancel</button></div>
+      <div class="row"><button type="button" class="btn" data-r="pill" id="askno"><span class="lbl">Cancel</span></button></div>
     </div>
   </div>
   <p class="error small" id="error"></p>
@@ -264,7 +275,7 @@
     <div class="grid" id="list"></div>
   </section>
 </div>
-<div class="over-sheet" aria-hidden="true" data-r="22" data-b="rgba(255,255,255,.35)" data-bw="1.5"><span class="drop-pill" data-r="pill">Drop it to add it</span></div>
+<div class="over-sheet" aria-hidden="true" data-r="22" data-b="rgba(255,255,255,.35)" data-bw="1.5"><span class="drop-pill" data-r="pill"><span class="lbl">Drop it to add it</span></span></div>
 
 <div class="stage" id="stage" role="dialog" aria-modal="true" aria-labelledby="ctitle">
   <button type="button" class="close" data-r="pill" id="ccancel" aria-label="Cancel" title="Cancel">
@@ -275,25 +286,21 @@
     <div class="shadow"></div>
   </div>
   <div class="meta">
-    <div class="view">
-      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
-        <h2 class="title" id="ctitle"></h2>
-        <span class="sys" id="csys"></span>
-        <span class="status" id="cstatus"></span>
-      </div>
+    <div class="head">
+      <h2 class="title" id="ctitle"></h2>
+      <span class="name-field" data-r="16" data-b="rgba(255,255,255,.14)"><input class="name" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name"></span>
+      <span class="sys" id="csys"></span>
+      <span class="status" id="cstatus"></span>
     </div>
-    <div class="view actions">
-      <button type="button" class="pill ghost" data-r="pill" id="cedit">Edit</button>
-      <button type="button" class="pill" data-r="pill" id="cadd">Add game</button>
+    <div class="actions view">
+      <button type="button" class="pill ghost" data-r="pill" id="cedit"><span class="lbl">Edit</span></button>
+      <button type="button" class="pill" data-r="pill" id="cadd"><span class="lbl">Add game</span></button>
     </div>
-    <div class="edit">
-      <input class="name" data-r="14" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
-      <div class="row">
-        <button type="button" class="pill ghost" data-r="pill" id="cpic">Change picture</button>
-        <button type="button" class="pill" data-r="pill" id="cdone">Done</button>
-      </div>
-      <input type="file" id="picfile" accept="image/*">
+    <div class="actions edit">
+      <button type="button" class="pill ghost" data-r="pill" id="cpic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="1.5"/><path d="M2.5 12c0-4.48 0-6.72 1.39-8.11C5.28 2.5 7.52 2.5 12 2.5s6.72 0 8.11 1.39C21.5 5.28 21.5 7.52 21.5 12s0 6.72-1.39 8.11C18.72 21.5 16.48 21.5 12 21.5s-6.72 0-8.11-1.39C2.5 18.72 2.5 16.48 2.5 12Z"/><path d="M5 21c4.37-5.23 9.27-12.12 16.5-7.46"/></svg><span class="lbl">Change picture</span></button>
+      <button type="button" class="pill" data-r="pill" id="cdone"><span class="lbl">Done</span></button>
     </div>
+    <input type="file" id="picfile" accept="image/*">
   </div>
 </div>
 
@@ -570,12 +577,21 @@
       path: 'M3 0H65Q68 0 68 3V52Q68 55 65 55H3Q0 55 0 52V3Q0 0 3 0Z', L: [6, 15.5, 56, 35.5, 1.2],
       deco: function (s) { return lines(s, 4, 64, range(3, 12, 2.2)) + well(s, 5.2, 14.7, 57.6, 37.1, 1.4); } },
     // PlayStation: a disc, its label printed round the hole in the middle
-    psx: { w: 120, h: 120, t: 1.4, c: '#d9dadd', e: '#8e9095', disc: true,
+    // a PlayStation disc as it really looks from the label side: the print runs out to
+    // the rim, a clear plastic hub in the middle with its stacking ring, black underneath
+    psx: { w: 120, h: 120, t: 1.2, c: '#151517', e: '#060607', disc: true,
       path: 'M60 0A60 60 0 1 1 59.99 0ZM60 52.5A7.5 7.5 0 1 0 60.01 52.5Z', L: [0, 0, 120, 120, 60],
       deco: function () {
-        return '<circle cx="60" cy="60" r="18.5" fill="rgba(230,232,236,.9)"/><circle cx="60" cy="60" r="18.5" fill="none" stroke="rgba(0,0,0,.18)" stroke-width=".5"/>' +
-          '<circle cx="60" cy="60" r="12" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".4"/>' +
-          '<circle cx="60" cy="60" r="59.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".6"/>';
+        return '<defs><radialGradient id="hub" cx=".5" cy=".5" r=".5"><stop offset=".42" stop-color="#3a3d44"/><stop offset=".8" stop-color="#2a2c31"/><stop offset="1" stop-color="#45484f"/></radialGradient></defs>' +
+          '<circle cx="60" cy="60" r="19" fill="url(#hub)"/>' +
+          '<circle cx="60" cy="60" r="12.4" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".9"/>' +
+          '<circle cx="60" cy="60" r="8" fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".4"/>';
+      },
+      over: function () {
+        // the print's edge, the rim, and the gloss across the top
+        return '<circle cx="60" cy="60" r="19.2" fill="none" stroke="rgba(0,0,0,.45)" stroke-width=".6"/>' +
+          '<circle cx="60" cy="60" r="59.4" fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".5"/>' +
+          '<path d="M60 0A60 60 0 1 1 59.99 0ZM60 41A19 19 0 1 0 60.01 41Z" fill="url(#gloss)" fill-rule="evenodd"/>';
       } },
     // Atari 2600: black, label on top, heavy grip ribs below
     atari2600: { w: 80, h: 100, t: 22, c: '#1d1d20', e: '#0a0a0c',
@@ -615,19 +631,23 @@
       ? '<clipPath id="lc"><path d="M60 1A59 59 0 1 1 59.99 1ZM60 41A19 19 0 1 0 60.01 41Z" clip-rule="evenodd"/></clipPath>'
       : '<clipPath id="lc"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + L[4] + '"/></clipPath>';
     var body;
-    if (art) {
+    if (art && s.disc) {
+      // a disc's print is the cover without its spine (the strip down the left of a PlayStation cover)
+      body = '<rect x="0" y="0" width="120" height="120" fill="#111"/><image href="' + art + '" x="-18" y="0" width="138" height="120" preserveAspectRatio="xMidYMid slice"/>';
+    } else if (art) {
       body = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#111"/><image href="' + art + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"/>';
     } else {
       var c1 = g.tint ? 'rgb(' + g.tint.join(',') + ')' : 'hsl(' + (g.hue == null ? 225 : g.hue) + ' 78% 56%)';
       var c2 = g.tint2 ? 'rgb(' + g.tint2.join(',') + ')' : 'hsl(' + (((g.hue == null ? 225 : g.hue) + 40) % 360) + ' 70% 22%)';
-      var fs = Math.min(w * .13, h * .16), max = Math.max(6, Math.floor(w * .84 / (fs * .56)));
+      var fs = s.disc ? 8.6 : Math.min(w * .13, h * .16), max = s.disc ? 16 : Math.max(6, Math.floor(w * .84 / (fs * .56)));
       var words = (g.name || '?').split(/\s+/), lns = [], cur = '';
       words = words.map(function (wd) { return wd.length > max ? wd.slice(0, max - 1) + '…' : wd; });
       words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length > max && cur) { lns.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); });
       if (cur) lns.push(cur);
-      if (lns.length > 3) { lns = lns.slice(0, 3); lns[2] = lns[2].replace(/.{0,2}$/, '…'); }
+      var most = s.disc ? 2 : 3;
+      if (lns.length > most) { lns = lns.slice(0, most); lns[most - 1] = lns[most - 1].replace(/.{0,2}$/, '…'); }
       var tx = s.disc ? 60 : x + w * .08, anchor = s.disc ? 'middle' : 'start';
-      var ty = s.disc ? 98 - (lns.length - 1) * fs * 1.06 : y + h - h * .09 - (lns.length - 1) * fs * 1.06;
+      var ty = s.disc ? 87 + fs : y + h - h * .09 - (lns.length - 1) * fs * 1.06;
       body = '<defs><radialGradient id="lg" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></radialGradient></defs>' +
         '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#lg)"/>' +
         '<circle cx="' + f2(x + w * .85) + '" cy="' + f2(y + h * .12) + '" r="' + f2(Math.min(w, h) * .55) + '" fill="rgba(255,255,255,.12)"/>' +
@@ -644,11 +664,18 @@
       '<defs><clipPath id="body"><path d="' + s.path + '" clip-rule="evenodd"/></clipPath>' +
       '<linearGradient id="bd" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="' + (lt ? .22 : .09) + '"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="' + (lt ? .14 : .28) + '"/></linearGradient>' +
       (s.disc ? '<radialGradient id="dz" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#e8eaee"/><stop offset=".62" stop-color="#b9c4d6"/><stop offset=".8" stop-color="#e3d6f0"/><stop offset="1" stop-color="#c7e3e0"/></radialGradient>' : '') +
+      (s.disc ? '<linearGradient id="gloss" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".38" stop-color="#fff" stop-opacity=".04"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>' : '') +
       '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>' +
       '<g clip-path="url(#body)">' + (s.under ? s.under() : '') +
-      '<path d="' + s.path + '" fill="' + (s.disc ? 'url(#dz)' : fill) + '" fill-rule="evenodd"/>' + s.deco(s) + label(s, g, art) +
-      '<path d="' + s.path + '" fill="url(#bd)" fill-rule="evenodd"/></g>' +
+      '<path d="' + s.path + '" fill="' + fill + '" fill-rule="evenodd"/>' + s.deco(s) + label(s, g, art) +
+      (s.over ? s.over(s) : '') + '<path d="' + s.path + '" fill="url(#bd)" fill-rule="evenodd"/></g>' +
       '<path d="' + s.path + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .55 : .16) + ')" stroke-width="' + sw + '"/></svg>');
+  }
+  var slabs = {};
+  function slabPic(s, fill) {
+    var k = (s.path.length) + ':' + s.w + 'x' + s.h + ':' + fill;
+    if (!slabs[k]) { var url = slab(s, fill), im = new Image(); im.src = url; slabs[k] = { url: url, ready: im.decode ? im.decode().catch(function () {}) : Promise.resolve() }; }
+    return slabs[k];
   }
   function slab(s, fill) {
     return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s.w + ' ' + s.h + '" width="' + s.w * 2 + '" height="' + s.h * 2 + '"><path d="' + s.path + '" fill="' + fill + '" fill-rule="evenodd"/></svg>');
@@ -782,10 +809,12 @@
     return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="300" height="300"><defs><linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + label(s, g, null) + '</svg>');
   }
   var colour = function (a) { return 'rgb(' + a.join(' ') + ')'; };
-  function setAura(g) {
-    var b = document.body.style;
-    if (g && g.tint) { b.setProperty('--c1', colour(g.tint)); b.setProperty('--c2', colour(g.tint2 || g.tint)); }
-    else { b.removeProperty('--c1'); b.removeProperty('--c2'); }
+  function setAura(g, now) {
+    if (!g || !g.tint) return;           // (no new colours: keep the last ones, so a fade-out stays that colour)
+    var body = document.body, b = body.style;
+    if (now) body.classList.add('instant');
+    b.setProperty('--c1', colour(g.tint)); b.setProperty('--c2', colour(g.tint2 || g.tint));
+    if (now) { getComputedStyle(body).getPropertyValue('--c1'); body.classList.remove('instant'); }
   }
   function hueColours(g) {
     if (!g.tint) { g.tint = hsl2rgb(g.hue, .8, .55); g.tint2 = hsl2rgb(g.hue + 35, .72, .3); g.made = true; }
@@ -809,13 +838,16 @@
     cartEl.style.setProperty('--mask', 'url("' + slab(s, '#000') + '")');
     cartEl.dataset.k = k;
     // the body: thin slices one behind another, so its sides read as solid from any angle
-    var n = Math.min(44, Math.max(6, Math.round(D / 1.1))), back = slab(s, shade(s.e, .72));
+    var n = Math.min(44, Math.max(6, Math.round(D / 1.1))), waits = [];
     for (var i = n; i >= 1; i--) {
       var im = document.createElement('img'), t = i / n;
-      im.src = i === n ? back : slab(s, shade(s.e, 1.08 - t * .3)); im.alt = '';
+      // (a few shades in bands: few pictures to decode, so the sides are there from the first frame)
+      var pic = slabPic(s, i === n ? shade(s.e, .72) : shade(s.e, 1.08 - Math.round(t * 5) / 5 * .3));
+      im.src = pic.url; im.alt = ''; waits.push(pic.ready);
       im.style.transform = 'translateZ(' + (-D * t).toFixed(2) + 'px)';
       cartEl.appendChild(im);
     }
+    cartEl.__ready = Promise.all(waits);
     var face = document.createElement('img'); face.alt = ''; face.className = 'face';
     var art = document.createElement('img'); art.alt = ''; art.className = 'art';
     var sheen = document.createElement('div'); sheen.className = 'sheen';
@@ -825,9 +857,9 @@
   function paint(g) {
     var s = shapeFor(g.variant || g.core), face = cartEl.querySelector('.face'), art = cartEl.querySelector('.art');
     if (!face) return;
+    setAura(g, !document.body.classList.contains('staging') || !stage.classList.contains('in'));
     face.src = front(s, g, null);
     if (g.art) { art.src = front(s, g, g.art); cartEl.classList.add('has-art'); } else cartEl.classList.remove('has-art');
-    setAura(g);
   }
   function shine() { cartEl.classList.remove('shine'); void cartEl.offsetWidth; cartEl.classList.add('shine'); }
   var status = function (t, busy) { $('cstatus').innerHTML = (busy ? '<span class="dot"></span>' : '') + esc(t || ''); };
@@ -837,7 +869,7 @@
     cur = { g: g, file: opts.file || null, edit: !!opts.edit, named: !!opts.edit };
     showName(g);
     $('csys').textContent = cartLabel(g.variant || g.core, g.core);
-    $('cadd').textContent = opts.edit ? 'Save' : 'Add game';
+    $('cadd').firstChild.textContent = opts.edit ? 'Save' : 'Add game';
     status('');
     stage.classList.remove('leaving', 'editing');
     scene.classList.remove('still');
@@ -847,17 +879,20 @@
     var from = opts.from || { x: window.innerWidth / 2, y: window.innerHeight * .15 };
     var r = scene.getBoundingClientRect();
     var dx = from.x - (r.left + r.width / 2), dy = from.y - (r.top + r.height / 2);
-    cartEl.style.opacity = '';
-    cartEl.style.filter = '';
+    cartEl.style.opacity = ''; cartEl.style.filter = '';
+    scene.style.transition = 'none'; scene.style.opacity = '0'; scene.style.filter = '';
+    document.querySelector('.shadow').style.opacity = '';
     cartEl.style.transition = 'none';
     cartEl.style.transform = tf(dx, dy, -420, .3, -230, 55);
     void cartEl.offsetWidth;
-    requestAnimationFrame(function () {
-      stage.classList.add('in');
+    var go = Promise.race([cartEl.__ready || Promise.resolve(), new Promise(function (ok) { setTimeout(ok, 400); })]);
+    stage.classList.add('in');
+    go.then(function () { requestAnimationFrame(function () {
+      scene.style.transition = 'opacity .25s ease'; scene.style.opacity = '1';
       cartEl.style.transition = 'transform 1.25s cubic-bezier(.14,1.12,.3,1)';
       cartEl.style.transform = tf(0, 0, 0, 1, tilt.x, tilt.y);
       setTimeout(function () { if (cur && cur.g === g) { look = true; if (g.art) shine(); } }, 1250);
-    });
+    }); });
   }
   // it leans toward the pointer
   stage.addEventListener('pointermove', function (e) {
@@ -870,10 +905,11 @@
   function leave() {
     look = null;
     stage.classList.add('leaving');
-    cartEl.style.transition = 'transform .5s cubic-bezier(.55,0,.75,.2), opacity .4s';
+    cartEl.style.transition = 'transform .5s cubic-bezier(.55,0,.75,.2)';
     cartEl.style.transform = tf(0, -window.innerHeight * .8, -260, .6, 140, 40);
-    cartEl.style.opacity = '0';
-    setTimeout(function () { stage.classList.remove('in'); setAura(null); }, 120);
+    // (fade the scene, never the cartridge: fading a 3D thing flattens it)
+    scene.style.transition = 'opacity .4s ease .1s'; scene.style.opacity = '0';
+    setTimeout(function () { stage.classList.remove('in'); }, 120);
     return new Promise(function (ok) { setTimeout(function () { document.body.classList.remove('staging'); cartEl.innerHTML = ''; cur = null; ok(); }, 520); });
   }
   // Add: the cartridge turns to face you, its plastic falls away, and the label
@@ -898,7 +934,9 @@
         var to = { x: cx - S / 2, y: cy - S / 2, w: S, h: S, r: iconRadius(S) };
         // the label lifts off the plastic...
         m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
-        cartEl.animate([{ opacity: 1, filter: 'blur(0px)', transform: cartEl.style.transform }, { opacity: 0, filter: 'blur(10px)', transform: tf(0, 26, -80, .9, 0, 0) }],
+        cartEl.animate([{ transform: cartEl.style.transform }, { transform: tf(0, 26, -80, .9, 0, 0) }],
+          { duration: 520, delay: 80, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+        scene.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(10px)' }],
           { duration: 520, delay: 80, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
         document.querySelector('.shadow').style.opacity = '0';
         // ...and settles into a square
@@ -990,7 +1028,7 @@
         var r = done.rect;
         tell({ type: 'emulation-added', id: g.id, from: { x: r.x, y: r.y, w: r.w, h: r.h, r: r.r } });
         // the page around us takes the icon from here; tidy up behind it
-        setTimeout(function () { done.el.remove(); document.body.classList.remove('staging'); stage.classList.remove('in'); cartEl.innerHTML = ''; cur = null; setAura(null); draw(); }, 1400);
+        setTimeout(function () { done.el.remove(); document.body.classList.remove('staging'); stage.classList.remove('in'); cartEl.innerHTML = ''; cur = null; scene.getAnimations().forEach(function (x) { x.cancel(); }); draw(); }, 1400);
       });
     }).catch(function () { status('That game couldn’t be saved in this browser. It may be out of space.'); });
   };
@@ -1010,7 +1048,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && waiting) noAsk(); });
   SYSTEMS.forEach(function (s) {
     var b = document.createElement('button');
-    b.className = 'btn'; b.dataset.r = 'pill'; b.type = 'button'; b.textContent = s[1];
+    b.className = 'btn'; b.dataset.r = 'pill'; b.type = 'button'; b.innerHTML = '<span class="lbl"></span>'; b.firstChild.textContent = s[1];
     b.onclick = function () { if (waiting) { var f = waiting; waiting = null; $('ask').classList.remove('on'); begin(f, s[0]); } };
     $('systems').appendChild(b);
   });
@@ -1188,7 +1226,7 @@
       var more = el('button', 'more', ICONS.dots); more.dataset.r = 'pill'; more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
       var wrap = el('div', 'menu-wrap'), menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
       menu.dataset.r = '16'; menu.dataset.b = 'rgba(255,255,255,.06)'; wrap.appendChild(menu);
-      var mPlay = el('button', '', ICONS.play + 'Play'), mEdit = el('button', '', ICONS.edit + 'Edit'), mRm = el('button', 'bad', ICONS.bin + 'Remove');
+      var mPlay = el('button', '', ICONS.play + '<span class="lbl">Play</span>'), mEdit = el('button', '', ICONS.edit + '<span class="lbl">Edit</span>'), mRm = el('button', 'bad', ICONS.bin + '<span class="lbl">Remove</span>');
       [mPlay, mEdit, mRm].forEach(function (b) { b.type = 'button'; b.dataset.r = '10'; menu.appendChild(b); });
       card.appendChild(ic); card.appendChild(more); card.appendChild(wrap);
       card.appendChild(el('span', 'nm')).textContent = g.name;
@@ -1200,7 +1238,7 @@
         e.stopPropagation();
         if (openCard === card) return shut();
         shut(); card.classList.add('open'); openCard = card;
-        mRm.className = 'bad'; mRm.innerHTML = ICONS.bin + 'Remove';
+        mRm.className = 'bad'; mRm.innerHTML = ICONS.bin + '<span class="lbl">Remove</span>';
       };
       mPlay.onclick = play;
       mEdit.onclick = function () {
@@ -1210,7 +1248,7 @@
       };
       mRm.onclick = function (e) {
         e.stopPropagation();
-        if (!mRm.classList.contains('sure')) { mRm.className = 'sure'; mRm.innerHTML = ICONS.bin + 'Remove from this browser'; return; }
+        if (!mRm.classList.contains('sure')) { mRm.className = 'sure'; mRm.innerHTML = ICONS.bin + '<span class="lbl">Remove from this browser</span>'; return; }
         shut();
         card.style.transition = 'opacity .25s, transform .25s'; card.style.opacity = '0'; card.style.transform = 'scale(.92)';
         del(g.id).catch(function () {}).then(function () {
@@ -1348,6 +1386,10 @@
 
   window.__juliosEmu = {
     ready: started,
+    // the CRT look: a real CRT shader from RetroArch's library (crt-geom: curved glass, scanlines,
+    // the phosphor mask), run by EmulatorJS on the game's own picture. Off unless you turn it on.
+    crt: function () { try { return (emu().getSettingValue('shader') || 'disabled') !== 'disabled'; } catch (e) { return false; } },
+    setCrt: function (on) { need(); emu().menuOptionChanged('shader', on ? 'crt-geom.glslp' : 'disabled'); return !!on; },
     system: function () { return cartLabel(entry.variant || entry.core, entry.core).replace(/ (cartridge|disc|HuCard)$/, ''); },
     saves: allSaves,
     save: function () {

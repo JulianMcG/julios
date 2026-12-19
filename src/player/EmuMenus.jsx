@@ -87,13 +87,13 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
               <button type="button" className="sv-card" onClick={() => load(s)} aria-disabled={!ready || undefined} aria-label={`Go back to ${when(s.at)}`}>
                 <Squircle as="span" radius={12} className="sv-shot">
                   {s.thumb ? <img src={s.thumb} alt="" /> : <Icon icon={FloppyDiskIcon} size={20} />}
-                  <Squircle as="span" radius={13} className="sv-go">Go back</Squircle>
-                  {i === 0 && <Squircle as="span" radius={10} className="sv-tag">Latest</Squircle>}
+                  <Squircle as="span" radius={13} className="sv-go"><span className="lbl">Go back</span></Squircle>
+                  {i === 0 && <Squircle as="span" radius={10} className="sv-tag"><span className="lbl">Latest</span></Squircle>}
                 </Squircle>
                 <span className="sv-when">{when(s.at)}</span>
               </button>
               {doomed === s.key ? (
-                <Squircle as="button" radius={13} type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus>Delete</Squircle>
+                <Squircle as="button" radius={13} type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus><span className="lbl">Delete</span></Squircle>
               ) : (
                 <Squircle as="button" radius={12} type="button" className="sv-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete"><Icon icon={Cancel01Icon} size={13} /></Squircle>
               )}
