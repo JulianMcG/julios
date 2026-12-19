@@ -38,7 +38,7 @@
   /* Pacaembu sits low in its box: the site lifts button words by this much (styles.css .lbl) */
   .lbl { position: relative; top: -0.085em; }
   :focus { outline: none; }
-  .btn:focus-visible, .more:focus-visible, .pill:focus-visible, .close:focus-visible, .menu button:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); }
+  .btn:focus-visible, .pill:focus-visible, .close:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); }
   .btn.strong:focus-visible, .pill:not(.ghost):focus-visible { box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 4px var(--text); }
   .card:focus-visible .face { box-shadow: inset 0 0 0 2px #fff; }
   .card:focus-visible .nm { color: #fff; }
@@ -97,25 +97,27 @@
   .icon .face .ring { z-index: 1; }
   .icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .card:active .icon { --s: .98; transition-duration: .1s; }
-  .card .nm { margin: 9px 2px 0; font-size: 14px; line-height: 1.3; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s; }
+  .card .row { position: relative; display: flex; align-items: center; margin: 9px 0 0; }
+  .card .nm { flex: 1; min-width: 0; margin: 0 2px; font-size: 14px; line-height: 1.3; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s; }
   .card .sy { margin: 1px 2px 0; font-size: 13px; color: var(--muted); }
   .card:hover .nm { color: #fff; }
-  /* ... on the icon, for Edit and Remove */
-  .more { position: absolute; top: 8px; right: 8px; z-index: 2; width: 30px; height: 30px; display: grid; place-items: center; color: var(--text);
-    background: #26272d; box-shadow: 0 2px 8px rgb(0 0 0 / .35); opacity: 0; transition: opacity .15s, background .15s; }
-  .card:hover .more, .card.open .more, .more:focus-visible { opacity: 1; }
-  .more:hover, .card.open .more { background: #313137; }
-  /* the menu: the same as the player bar's menus (m-menu in panel.css) */
-  .menu-wrap { position: absolute; top: 44px; right: -2px; z-index: 5; display: none; filter: drop-shadow(0 16px 30px rgb(0 0 0 / .45)); transform-origin: top right; }
-  .card.open .menu-wrap { display: block; animation: menu-in .2s cubic-bezier(.2,.9,.3,1.1); }
-  @keyframes menu-in { from { opacity: 0; transform: scale(.95) translateY(-5px); } }
-  .menu { position: relative; width: 220px; padding: 6px; background: var(--surface); display: flex; flex-direction: column; }
-  .menu button { width: 100%; height: 40px; display: flex; align-items: center; gap: 11px; padding: 0 10px; font-size: 14.5px; text-align: left; white-space: nowrap; color: var(--text); transition: background .15s, color .15s; }
-  .menu button:hover { background: rgb(255 255 255 / .07); }
-  .menu button svg { flex: none; color: var(--text-2); }
-  .menu .line { height: 1px; margin: 6px 10px; background: rgb(255 255 255 / .08); }
-  .menu button.sure { background: #e5484d; color: #fff; }
-  .menu button.sure svg { color: #fff; }
+  /* the ... beside the name, as in the dev panel's game list: there when you point at the game */
+  .dots { flex: none; display: grid; place-items: center; width: 26px; height: 22px; margin: -2px -4px -2px 0; color: var(--muted); opacity: 0; transition: color .15s, opacity .15s; }
+  .dots:hover, .card.open .dots { color: var(--text); }
+  .card:is(:hover, :focus-within, .open) .dots { opacity: 1; }
+  @media (hover: none) { .dots { opacity: 1; } }
+  .dots:focus-visible { opacity: 1; outline: 2px solid var(--text); outline-offset: -2px; border-radius: 6px; }
+  /* its menu: a copy of the dev panel's (dv-pop and m-menu in panel.css) */
+  .pop-shade { position: fixed; inset: 0; z-index: 30; }
+  .pop { position: fixed; z-index: 31; filter: drop-shadow(0 12px 28px rgb(0 0 0 / .4)); animation: pop-fade .1s ease-out; }
+  @keyframes pop-fade { from { opacity: 0; } }
+  .pop-in { min-width: 150px; padding: 5px; background: #25252b; display: flex; flex-direction: column; }
+  .pop-in button.it { width: 100%; height: 32px; display: flex; align-items: center; gap: 9px; padding: 0 14px 0 9px; font-size: 14px; text-align: left; white-space: nowrap; color: var(--text-2); transition: background .15s, color .15s; }
+  .pop-in button.it:hover, .pop-in button.it:focus-visible { color: var(--text); background: rgb(255 255 255 / .07); outline: none; }
+  .pop-in button.it svg { flex: none; width: 17px; height: 17px; }
+  .sure { width: 248px; padding: 9px 8px 7px; }
+  .sure p { margin: 0 2px 14px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+  .sure > div { display: flex; gap: 6px; }
 
   /* dragging a file over the page */
   .over-sheet { position: fixed; inset: 10px; z-index: 8; pointer-events: none; opacity: 0; transition: opacity .2s; }
@@ -198,30 +200,30 @@
   .actions .pill.ghost { background: rgb(255 255 255 / .12); }
   .actions .pill.ghost:hover { background: rgb(255 255 255 / .18); }
   .actions .pill svg { margin-left: -4px; opacity: .9; }
+  /* editing: a flat panel under the cartridge, the same parts as the game details in Julio's dev panel */
   .edit { display: none; }
-  .stage.editing .edit { display: block; animation: field-in .3s .5s cubic-bezier(.2,.8,.2,1) both; }
-  .stage.editing .head { display: none; }
-  .edit-hint { margin: 0; position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: rgb(255 255 255 / .5); }
-  .stage.editing .meta { position: static; }
-  .stage.editing .view { display: none; }
-  @keyframes field-in { from { opacity: 0; transform: translateY(4px); } }
-  /* the back of the cartridge, where you edit it: a strip of tape you write the name on, and a button to add box art */
-  @font-face { font-family: 'Caveat'; src: url(fonts/caveat-bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
-  .cart .face, .cart .art, .cart .sheen { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-  .cart .back { position: absolute; inset: 0; transform: translateZ(var(--back)) rotateY(180deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; pointer-events: none; }
-  .stage.editing .cart .back { pointer-events: auto; }
-  .cart .back > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  /* a real strip of cloth tape (a photo), with the name written on it in pen */
-  .tape-wrap { position: absolute; left: 50%; transform: translate(-50%, -50%) rotate(-2.2deg); filter: drop-shadow(0 1px 1.2px rgb(0 0 0 / .35)); }
-  .tape { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0 9% 10% 6%; box-sizing: border-box; background: url(tape.webp) center / 100% 100% no-repeat; }
-  .tape input { width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: none; text-align: center; font-family: 'Caveat', 'Bradley Hand', cursive; font-weight: 700; color: #1b1c24; caret-color: #1b1c24; text-overflow: ellipsis; mix-blend-mode: multiply; opacity: .93; letter-spacing: .005em; }
-  .tape input::selection { background: rgb(40 90 255 / .22); }
-  .art-wrap { position: absolute; left: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 3px rgb(0 0 0 / .45)); }
-  .art-btn { display: inline-flex; align-items: center; gap: .45em; padding: 0 1.05em; height: 100%; white-space: nowrap; color: #2b2c31; font-weight: 500;
-    background: linear-gradient(#fbfbfc, #dcdde1); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgb(0 0 0 / .16), inset 0 0 0 1px rgb(0 0 0 / .1); transition: transform .08s, box-shadow .08s, background .15s; }
-  .art-btn:hover { background: linear-gradient(#ffffff, #e4e5e9); }
-  .art-btn:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(0 0 0 / .18), inset 0 0 0 1px rgb(0 0 0 / .12); background: linear-gradient(#e6e7ea, #f4f4f6); }
-  .art-btn svg { flex: none; width: 1.2em; height: 1.2em; color: #4a4c53; }
+  .stage.editing .view, .stage.editing .head { display: none; }
+  .stage.editing .edit { display: block; animation: field-in .22s cubic-bezier(.2,.8,.2,1); }
+  @keyframes field-in { from { opacity: 0; transform: translateY(6px); } }
+  .editor { width: min(360px, 100%); background: #17181c; color: var(--text); text-align: left; }
+  .ed-who { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+  .ed-pic { flex: none; position: relative; width: 44px; height: 44px; overflow: hidden; background: #25252b; color: var(--muted); display: grid; place-items: center; transition: transform .15s, color .15s; }
+  .ed-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ed-pic:hover, .ed-pic.hot { color: var(--text); }
+  .ed-pic.hot { transform: scale(1.12); }
+  .ed-title { flex: 1; min-width: 0; border: 0; outline: none; padding: 0 0 .085em; background: none; font: inherit; font-size: 20px; line-height: 28px; letter-spacing: -0.02em; color: var(--text); text-overflow: ellipsis; }
+  .ed-title::placeholder { color: #83848d; }
+  .ed-sec { padding: 14px 16px 16px; border-top: 1px solid #303037; }
+  .ed-sec h3 { margin: 0 0 10px; font-size: 14px; font-weight: 400; color: var(--text); }
+  .ed-row { display: flex; gap: 6px; }
+  .ed-btn { flex: 1; height: 34px; padding: 0 14px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: 14px; color: var(--text); background: #3a3a41; transition: background .15s, opacity .15s; }
+  .ed-btn:hover { background: #45454d; }
+  .ed-btn.strong { background: var(--text); color: #17181c; }
+  .ed-btn.strong:hover { background: #fff; }
+  .ed-btn[hidden] { display: none; }
+  .ed-btn:focus-visible, .ed-pic:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); outline: none; }
+  .ed-note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+  .ed-note:empty { display: none; }
   .stage.leaving .meta, .stage.leaving .close { opacity: 0; transform: translateY(12px); pointer-events: none; }
   .morph { position: fixed; z-index: 20; overflow: hidden; pointer-events: none; box-shadow: 0 0 0 1px rgb(255 255 255 / .1) inset, 0 30px 60px -20px rgb(0 0 0 / .6); }
   .morph img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -310,7 +312,23 @@
       <button type="button" class="pill ghost" data-r="pill" id="cedit"><span class="lbl">Edit</span></button>
       <button type="button" class="pill" data-r="pill" id="cadd"><span class="lbl">Add game</span></button>
     </div>
-    <p class="edit-hint edit">Press Enter or click outside the cartridge when you’re done.</p>
+    <div class="editor edit" data-r="16" data-b="#303037">
+      <div class="ed-who">
+        <button type="button" class="ed-pic" data-r="10" id="epic" aria-label="Choose box art" title="Click, or drop a picture here"></button>
+        <input class="ed-title" id="ename" maxlength="60" placeholder="Name" aria-label="Name" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="ed-sec">
+        <h3>Box art</h3>
+        <div class="ed-row">
+          <button type="button" class="ed-btn" data-r="17" id="echoose"><span class="lbl">Choose picture</span></button>
+          <button type="button" class="ed-btn" data-r="17" id="eclear"><span class="lbl">Remove</span></button>
+        </div>
+        <p class="ed-note" id="enote"></p>
+      </div>
+      <div class="ed-sec">
+        <div class="ed-row"><button type="button" class="ed-btn strong" data-r="17" id="edone"><span class="lbl">Done</span></button></div>
+      </div>
+    </div>
     <input type="file" id="picfile" accept="image/*">
   </div>
 </div>
@@ -682,29 +700,6 @@
       (s.over ? s.over(s) : '') + '<path d="' + s.path + '" fill="url(#bd)" fill-rule="evenodd"/></g>' +
       '<path d="' + s.path + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .55 : .16) + ')" stroke-width="' + sw + '"/></svg>');
   }
-  // the back: the same outline turned round, its moulding, and for a disc the shiny data side
-  function backFace(s) {
-    var w = s.w, h = s.h, lt = light(s.c), flip = 'transform="translate(' + w + ',0) scale(-1,1)"', out;
-    var defs = '<defs><clipPath id="bb"><path d="' + s.path + '" ' + flip + ' clip-rule="evenodd"/></clipPath>' +
-      '<linearGradient id="bg" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="' + (lt ? .2 : .08) + '"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="' + (lt ? .16 : .3) + '"/></linearGradient>' +
-      '<radialGradient id="rb" cx=".5" cy=".5" r=".5"><stop offset=".33" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#8f7bff" stop-opacity=".22"/><stop offset=".72" stop-color="#46e0c8" stop-opacity=".16"/><stop offset=".9" stop-color="#ffb05c" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>';
-    if (s.disc) {
-      out = '<path d="' + s.path + '" fill="#111216" fill-rule="evenodd"/>' +
-        '<circle cx="60" cy="60" r="59" fill="url(#rb)"/>' +
-        '<circle cx="60" cy="60" r="20.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width=".4"/>' +
-        '<circle cx="60" cy="60" r="19" fill="#2c2e33"/><circle cx="60" cy="60" r="12.4" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".9"/>';
-    } else {
-      var px = w * .12, py = h * .14, pw = w * .76, ph = h * .58, sx = w / 2, sy = h * .84;
-      out = '<g clip-path="url(#bb)"><path d="' + s.path + '" ' + flip + ' fill="' + (s.clear ? 'rgba(199,203,209,.75)' : s.c) + '"/>' +
-        '<rect x="' + f2(px) + '" y="' + f2(py) + '" width="' + f2(pw) + '" height="' + f2(ph) + '" rx="' + f2(Math.min(w, h) * .025) + '" fill="' + shade(s.c, .93) + '" stroke="rgba(0,0,0,' + (lt ? .16 : .35) + ')" stroke-width="' + f2(w / 300) + '"/>' +
-        '<rect x="' + f2(px) + '" y="' + f2(py) + '" width="' + f2(pw) + '" height="' + f2(ph) + '" rx="' + f2(Math.min(w, h) * .025) + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .45 : .1) + ')" stroke-width="' + f2(w / 400) + '" transform="translate(' + f2(w / 500) + ' ' + f2(w / 400) + ')"/>' +
-        '<circle cx="' + f2(sx) + '" cy="' + f2(sy) + '" r="' + f2(w * .022) + '" fill="' + shade(s.c, .55) + '"/><circle cx="' + f2(sx) + '" cy="' + f2(sy) + '" r="' + f2(w * .022) + '" fill="none" stroke="rgba(255,255,255,' + (lt ? .5 : .12) + ')" stroke-width="' + f2(w / 500) + '"/>' +
-        '<path d="M' + f2(sx - w * .011) + ' ' + f2(sy) + 'h' + f2(w * .022) + 'M' + f2(sx) + ' ' + f2(sy - w * .011) + 'v' + f2(w * .022) + '" stroke="' + shade(s.c, .3) + '" stroke-width="' + f2(w / 260) + '"/>' +
-        '<path d="' + s.path + '" ' + flip + ' fill="url(#bg)"/></g>';
-    }
-    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w * 6 + '" height="' + h * 6 + '">' + defs + out +
-      '<path d="' + s.path + '" ' + flip + ' fill="none" stroke="rgba(255,255,255,' + (lt ? .5 : .14) + ')" stroke-width="' + f2(Math.max(.35, w / 260)) + '"/></svg>');
-  }
   var slabs = {};
   function slabPic(s, fill) {
     var k = (s.path.length) + ':' + s.w + 'x' + s.h + ':' + fill;
@@ -859,12 +854,10 @@
   var cur = null;        // { g (the entry), file (new games only), edit (an existing one) }
   var tilt = { x: -20, y: 8 }, lean = { x: 16, y: 6 }, look = null;
   var tf = function (x, y, z, s, rx, ry) { return 'translate3d(' + x + 'px,' + y + 'px,' + z + 'px) scale(' + s + ') rotateX(' + ry + 'deg) rotateY(' + rx + 'deg)'; };
-  function place(rx, ry, ms, ease, y, k) {
+  function place(rx, ry, ms, ease) {
     cartEl.style.transition = ms === 0 ? 'none' : 'transform ' + (ms || 500) + 'ms ' + (ease || 'cubic-bezier(.2,.8,.25,1)');
-    cartEl.style.transform = tf(0, y || 0, 0, k || 1, rx, ry);
+    cartEl.style.transform = tf(0, 0, 0, 1, rx, ry);
   }
-  // editing: the back, straight on and bigger, with the words below out of the way
-  var backPose = function () { return { y: Math.min(90, window.innerHeight * .1), k: Math.min(1.3, (window.innerHeight * .7) / Math.max(1, parseFloat(cartEl.style.height))) }; };
   function build(g) {
     var s = shapeFor(g.variant || g.core);
     var maxH = Math.min(window.innerHeight * .44, 360), maxW = Math.min(window.innerWidth * .6, 400);
@@ -888,43 +881,6 @@
     var art = document.createElement('img'); art.alt = ''; art.className = 'art';
     var sheen = document.createElement('div'); sheen.className = 'sheen';
     cartEl.appendChild(face); cartEl.appendChild(art); cartEl.appendChild(sheen);
-    // the back, facing the other way at the back of the body
-    var back = document.createElement('div'); back.className = 'back';
-    back.style.setProperty('--back', (-D - .4).toFixed(2) + 'px');
-    var bim = document.createElement('img'); bim.alt = ''; bim.src = backFace(s); back.appendChild(bim);
-    var tw = Math.min(W * (s.disc ? .6 : .64), H * .95), th = tw * .576; // the photo's proportions
-    var tapeWrap = document.createElement('label'), tape = document.createElement('span'), name = document.createElement('input');
-    tapeWrap.className = 'tape-wrap'; tape.className = 'tape';
-    Object.assign(tapeWrap.style, { top: (H * (s.disc ? .27 : .34)) + 'px', width: tw + 'px', height: th + 'px' });
-    name.spellcheck = false; name.autocomplete = 'off'; name.maxLength = 60; name.setAttribute('aria-label', 'Game name');
-    name.value = g.name;
-    // the name shrinks to fit the tape, the way you'd write smaller to fit it on
-    var biggest = Math.max(14, th * .4);
-    var fit = function () {
-      var c = fit.c || (fit.c = document.createElement('canvas').getContext('2d')), size = biggest;
-      for (; size > 10; size -= .5) { c.font = '700 ' + size + "px 'Caveat', cursive"; if (c.measureText(name.value || ' ').width <= tw * .76) break; }
-      name.style.fontSize = size + 'px';
-    };
-    fit(); if (document.fonts && document.fonts.load) document.fonts.load('700 ' + biggest + "px 'Caveat'").then(fit, function () {});
-    name.addEventListener('input', fit);
-    name.addEventListener('input', function () {
-      if (!cur) return;
-      cur.named = true;
-      cur.g.name = this.value.trim() || tidy(cur.g.file);
-      $('ctitle').textContent = cur.g.name;
-      if (!cur.g.art) paint(cur.g);
-    });
-    name.addEventListener('keydown', function (e) { if (e.key === 'Enter') doneEditing(); if (e.key === 'Escape') { e.stopPropagation(); doneEditing(); } });
-    tape.appendChild(name); tapeWrap.appendChild(tape); back.appendChild(tapeWrap);
-    var bh = Math.max(26, Math.min(36, H * .11)), artWrap = document.createElement('span'), artBtn = document.createElement('button');
-    artWrap.className = 'art-wrap'; artBtn.type = 'button'; artBtn.className = 'art-btn'; artBtn.dataset.r = 'pill';
-    Object.assign(artWrap.style, { top: (H * (s.disc ? .79 : .64)) + 'px', height: bh + 'px' });
-    artBtn.style.fontSize = Math.max(11.5, bh * .42) + 'px';
-    artBtn.innerHTML = ICONS.image + '<span class="lbl"></span>';
-    artBtn.onclick = function () { $('picfile').click(); };
-    artWrap.appendChild(artBtn); back.appendChild(artWrap);
-    cartEl.appendChild(back);
-    smoothIn(back);
     paint(g);
   }
   function paint(g) {
@@ -933,12 +889,11 @@
     setAura(g, !document.body.classList.contains('tinted'));
     face.src = front(s, g, null);
     if (g.art) { art.src = front(s, g, g.art); cartEl.classList.add('has-art'); } else cartEl.classList.remove('has-art');
-    var ab = cartEl.querySelector('.art-btn .lbl');
-    if (ab) ab.textContent = g.art ? 'Change box art' : 'Add box art';
+    if (stage.classList.contains('editing')) fillEditor(g);
   }
   function shine() { cartEl.classList.remove('shine'); void cartEl.offsetWidth; cartEl.classList.add('shine'); }
   var status = function (t, busy) { $('cstatus').innerHTML = (busy ? '<span class="dot"></span>' : '') + esc(t || ''); };
-  function showName(g) { $('ctitle').textContent = g.name; var n = cartEl.querySelector('.tape input'); if (n && document.activeElement !== n) n.value = g.name; }
+  function showName(g) { $('ctitle').textContent = g.name; var n = $('ename'); if (document.activeElement !== n) n.value = g.name; }
 
   var tintWait = 0;
   function tinted() { clearTimeout(tintWait); document.body.classList.add('tinted'); }
@@ -956,6 +911,7 @@
     clearTimeout(tintWait);
     tintWait = setTimeout(tinted, opts.edit || g.art ? 0 : 2500);
     build(g);
+    if (opts.edit) startEditing(true);
     // it flies in from where it was dropped, turning over as it comes
     var from = opts.from || { x: window.innerWidth / 2, y: window.innerHeight * .15 };
     var r = scene.getBoundingClientRect();
@@ -971,13 +927,7 @@
     go.then(function () { requestAnimationFrame(function () {
       scene.style.transition = 'opacity .25s ease'; scene.style.opacity = '1';
       cartEl.style.transition = 'transform 1.25s cubic-bezier(.14,1.12,.3,1)';
-      if (opts.edit) {
-        // straight to its back, ready to edit
-        var bp = backPose();
-        stage.classList.add('editing');
-        cartEl.style.transform = tf(0, bp.y, 0, bp.k, 180, 0);
-        turning = setTimeout(function () { var n = nameBox(); if (n) { n.focus(); n.select(); } }, 1260);
-      } else cartEl.style.transform = tf(0, 0, 0, 1, tilt.x, tilt.y);
+      cartEl.style.transform = opts.edit ? tf(0, 0, 0, 1, 0, 0) : tf(0, 0, 0, 1, tilt.x, tilt.y);
       setTimeout(function () { if (cur && cur.g === g && !opts.edit) { look = true; if (g.art) shine(); } }, 1250);
     }); });
   }
@@ -1063,45 +1013,82 @@
       }).catch(function () { if (cur && cur.g === g) { tinted(); status('No box art found. Edit to pick a picture.'); } });
     });
   }
-  var nameBox = function () { return cartEl.querySelector('.tape input'); };
-  var turning = 0;
-  function startEditing(ms) {
+  // ---- editing: the name and the box art, in a flat panel; the cartridge shows each change as you make it ----
+  var turning = 0, before = null;
+  function fillEditor(g) {
+    $('epic').innerHTML = g.art ? '<img alt="" src="' + g.icon + '">' : ICONS.image;
+    $('echoose').firstChild.textContent = g.art ? 'Change picture' : 'Choose picture';
+    $('eclear').hidden = !g.art;
+  }
+  function startEditing(fromMenu) {
     if (!cur || stage.classList.contains('leaving') || stage.classList.contains('editing')) return;
+    var g = cur.g;
+    before = { name: g.name, art: g.art, icon: g.icon, tint: g.tint, tint2: g.tint2, mine: g.mine, made: g.made };
     stage.classList.add('editing');
+    $('edone').firstChild.textContent = cur.edit ? 'Save' : 'Done';
+    $('enote').textContent = '';
+    $('ename').value = g.name;
+    fillEditor(g);
+    smoothIn(stage);
+    // it turns to face you and holds still while you work on it
     look = null; clearTimeout(turning);
-    var bp = backPose();
-    place(180, 0, ms || 850, 'cubic-bezier(.3,.9,.25,1)', bp.y, bp.k);
-    turning = setTimeout(function () { var n = nameBox(); if (n) { n.focus(); n.select(); } }, (ms || 850) + 10);
+    if (!fromMenu) place(0, 0, 650, 'cubic-bezier(.3,.9,.25,1)');
+    setTimeout(function () { var n = $('ename'); n.focus(); n.select(); }, fromMenu ? 900 : 80);
   }
   function doneEditing() {
     if (!cur || !stage.classList.contains('editing')) return;
-    var n = nameBox();
-    cur.g.name = (n && n.value.trim()) || tidy(cur.g.file);
+    cur.g.name = $('ename').value.trim() || tidy(cur.g.file);
     showName(cur.g);
-    if (n) n.blur();
+    $('ename').blur();
+    if (cur.edit) return $('cadd').onclick();
     stage.classList.remove('editing');
-    look = null; clearTimeout(turning);
-    place(tilt.x, tilt.y, 850, 'cubic-bezier(.3,.9,.25,1)');
-    turning = setTimeout(function () { if (cur) look = true; }, 860);
+    clearTimeout(turning);
+    place(tilt.x, tilt.y, 750, 'cubic-bezier(.3,.9,.25,1)');
+    turning = setTimeout(function () { if (cur) look = true; }, 760);
+  }
+  function undoEditing() {
+    if (!cur || !stage.classList.contains('editing')) return;
+    if (cur.edit) return leave();
+    Object.assign(cur.g, before); showName(cur.g); paint(cur.g);
+    stage.classList.remove('editing');
+    place(tilt.x, tilt.y, 750); turning = setTimeout(function () { if (cur) look = true; }, 760);
   }
   $('cedit').onclick = function () { startEditing(); };
-  stage.addEventListener('pointerdown', function (e) {
-    if (stage.classList.contains('editing') && !cartEl.contains(e.target) && !$('ccancel').contains(e.target)) doneEditing();
+  $('edone').onclick = doneEditing;
+  $('ename').addEventListener('input', function () {
+    if (!cur) return;
+    cur.named = true;
+    cur.g.name = this.value.trim() || tidy(cur.g.file);
+    $('ctitle').textContent = cur.g.name;
+    if (!cur.g.art) paint(cur.g);
   });
-  $('picfile').onchange = function () {
-    var f = this.files[0]; this.value = '';
+  $('ename').addEventListener('keydown', function (e) { if (e.key === 'Enter') doneEditing(); });
+  $('epic').onclick = $('echoose').onclick = function () { $('picfile').click(); };
+  $('eclear').onclick = function () {
+    if (!cur) return;
+    var g = cur.g;
+    delete g.art; g.icon = null; g.mine = true; g.made = true; g.tint = null; g.tint2 = null;
+    hueColours(g); paint(g);
+  };
+  function takePicture(f) {
     if (!f || !cur) return;
     var g = cur.g, url = URL.createObjectURL(f);
+    $('enote').textContent = '';
     pictures(url).then(function (p) {
       URL.revokeObjectURL(url);
       if (!cur || cur.g !== g) return;
       g.art = p.art; g.icon = p.icon; g.tint = p.tint; g.tint2 = p.tint2; g.mine = true; g.made = false;
       paint(g); shine(); status('');
-    }).catch(function () { status('That picture couldn’t be opened. Try a PNG or JPEG.'); });
-  };
+    }).catch(function () { $('enote').textContent = 'That picture couldn’t be opened. Try a PNG or JPEG.'; });
+  }
+  // a picture held over the box art square lifts it; dropped anywhere while editing, it becomes the box art
+  ['dragover', 'dragenter'].forEach(function (t) { $('epic').addEventListener(t, function (e) { e.preventDefault(); this.classList.add('hot'); }); });
+  $('epic').addEventListener('dragleave', function () { this.classList.remove('hot'); });
+  $('picfile').onchange = function () { var f = this.files[0]; this.value = ''; takePicture(f); };
   $('ccancel').onclick = function () { if (cur) leave(); };
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && cur && !stage.classList.contains('editing') && !stage.classList.contains('leaving')) leave();
+    if (e.key !== 'Escape' || !cur || stage.classList.contains('leaving')) return;
+    if (stage.classList.contains('editing')) undoEditing(); else leave();
   });
   $('cadd').onclick = function () {
     if (!cur || stage.classList.contains('leaving')) return;
@@ -1157,7 +1144,10 @@
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) {
     e.preventDefault(); depth = 0; document.body.classList.remove('over');
-    if (document.body.classList.contains('playing') || cur) return;
+    $('epic').classList.remove('hot');
+    if (document.body.classList.contains('playing')) return;
+    var dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (cur) { if (stage.classList.contains('editing') && dropped && /^image\//.test(dropped.type)) takePicture(dropped); return; }
     take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0], { x: e.clientX, y: e.clientY });
   });
   $('file').onchange = function () { take(this.files[0]); this.value = ''; };
@@ -1302,10 +1292,38 @@
     image: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" color="currentColor"><circle cx="7.5" cy="7.5" r="1.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z" stroke="currentColor" stroke-width="1.5"/><path d="M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424" stroke="currentColor" stroke-width="1.5"/></svg>',
     plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
   };
-  var openCard = null;
-  function shut() { if (openCard) { openCard.classList.remove('open'); openCard = null; } }
-  document.addEventListener('pointerdown', function (e) { if (openCard && !openCard.contains(e.target)) shut(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
+  // the ... menu, drawn like the dev panel's: at the ..., or where you right-click
+  var openCard = null, popEl = null;
+  function shut() {
+    if (popEl) { popEl.remove(); popEl = null; }
+    if (openCard) { openCard.classList.remove('open'); openCard = null; }
+  }
+  function pop(card, by, fill, width) {
+    shut();
+    openCard = card; card.classList.add('open');
+    popEl = el('div');
+    var shade = el('div', 'pop-shade'), box = el('div', 'pop'), inner = el('div', 'pop-in');
+    shade.addEventListener('pointerdown', function (e) { e.preventDefault(); shut(); });
+    shade.addEventListener('contextmenu', function (e) { e.preventDefault(); shut(); });
+    inner.dataset.r = '12'; inner.dataset.b = '#36363d'; inner.setAttribute('role', 'menu');
+    box.appendChild(inner); popEl.appendChild(shade); popEl.appendChild(box); document.body.appendChild(popEl);
+    fill(inner);
+    var w = width || Math.max(150, inner.offsetWidth), room = window.innerHeight - by.bottom - 16, up = room < inner.offsetHeight + 8 && by.top > room;
+    box.style.left = Math.max(12, Math.min(by.left, window.innerWidth - 12 - w)) + 'px';
+    if (up) box.style.bottom = (window.innerHeight - by.top + 4) + 'px'; else box.style.top = (by.bottom + 4) + 'px';
+    smoothIn(box);
+    var first = inner.querySelector('button'); if (first) first.focus({ preventScroll: true });
+  }
+  function item(icon, text, go) {
+    var b = el('button', 'it', icon + '<span class="lbl"></span>'); b.type = 'button'; b.dataset.r = '8'; b.setAttribute('role', 'menuitem');
+    b.lastChild.textContent = text; b.onclick = go; return b;
+  }
+  function edBtn(text, strong, go) {
+    var b = el('button', 'ed-btn' + (strong ? ' strong' : ''), '<span class="lbl"></span>'); b.type = 'button'; b.dataset.r = '17';
+    b.firstChild.textContent = text; b.onclick = go; return b;
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && popEl) { e.stopPropagation(); var c = openCard; shut(); if (c) c.focus(); } }, true);
+  window.addEventListener('resize', function () { shut(); });
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   // on preview copies only: ?empty=1 shows the first visit, as if no games were added
   var showEmpty = /[?&]empty=1/.test(location.search) && !/(^|\.)julios\.games$/.test(location.hostname);
@@ -1322,32 +1340,19 @@
       var img = document.createElement('img'); img.alt = ''; img.draggable = false;
       img.src = g.icon || nameIcon(Object.assign({}, g, { tint: g.tint, tint2: g.tint2 }));
       fc.appendChild(img); ic.appendChild(fc);
-      var more = el('button', 'more', ICONS.dots); more.dataset.r = 'pill'; more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
-      var wrap = el('div', 'menu-wrap'), menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
-      menu.dataset.r = '16'; menu.dataset.b = '#2a2b31'; wrap.appendChild(menu);
-      var mPlay = el('button', '', ICONS.play + '<span class="lbl">Play</span>'), mEdit = el('button', '', ICONS.edit + '<span class="lbl">Edit</span>'), mRm = el('button', '', ICONS.bin + '<span class="lbl">Remove</span>');
-      [mPlay, mEdit, el('div', 'line'), mRm].forEach(function (b) { if (b.tagName === 'BUTTON') { b.type = 'button'; b.dataset.r = '10'; } menu.appendChild(b); });
-      card.appendChild(ic); card.appendChild(more); card.appendChild(wrap);
-      card.appendChild(el('span', 'nm')).textContent = g.name;
+      card.appendChild(ic);
+      var row = el('span', 'row'), nm = el('span', 'nm'), dots = el('button', 'dots', ICONS.dots);
+      nm.textContent = g.name;
+      dots.type = 'button'; dots.title = 'More'; dots.setAttribute('aria-haspopup', 'menu'); dots.setAttribute('aria-label', 'More for ' + g.name);
+      row.appendChild(nm); row.appendChild(dots); card.appendChild(row);
       card.appendChild(el('span', 'sy')).textContent = (byCore[g.core] || [0, g.core])[1];
       var play = function () { shut(); if (inJulios) tell({ type: 'emulation-open', id: g.id }); else location.search = '?rom=' + g.id; };
-      card.onclick = function (e) { if (menu.contains(e.target) || more.contains(e.target)) return; play(); };
-      card.onkeydown = function (e) { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); play(); } };
-      more.onclick = function (e) {
-        e.stopPropagation();
-        if (openCard === card) return shut();
-        shut(); card.classList.add('open'); openCard = card;
-        mRm.className = ''; mRm.innerHTML = ICONS.bin + '<span class="lbl">Remove</span>';
-      };
-      mPlay.onclick = play;
-      mEdit.onclick = function () {
+      var edit = function () {
         shut();
         var r = ic.getBoundingClientRect();
         openStage(Object.assign({}, g), { edit: true, from: { x: r.left + r.width / 2, y: r.top + r.height / 2 } });
       };
-      mRm.onclick = function (e) {
-        e.stopPropagation();
-        if (!mRm.classList.contains('sure')) { mRm.className = 'sure'; mRm.innerHTML = ICONS.bin + '<span class="lbl">Remove from this browser</span>'; return; }
+      var remove = function () {
         shut();
         card.style.transition = 'opacity .25s, transform .25s'; card.style.opacity = '0'; card.style.transform = 'scale(.92)';
         del(g.id).catch(function () {}).then(function () {
@@ -1355,6 +1360,26 @@
           setTimeout(draw, 220); tell({ type: 'emulation-changed', id: g.id });
         });
       };
+      var menuAt = function (by) {
+        pop(card, by, function (m) {
+          m.appendChild(item(ICONS.edit, 'Edit', edit));
+          m.appendChild(item(ICONS.bin, 'Remove from this browser', function () {
+            // the same question the dev panel asks before it removes a game
+            pop(card, by, function (q) {
+              q.classList.add('sure');
+              var p = el('p'); p.textContent = 'Remove ' + g.name + ' from this browser?';
+              var btns = el('div');
+              btns.appendChild(edBtn('Cancel', false, shut)); btns.appendChild(edBtn('Remove', true, remove));
+              q.appendChild(p); q.appendChild(btns);
+              setTimeout(function () { btns.lastChild.focus(); }, 0);
+            }, 248);
+          }));
+        });
+      };
+      card.onclick = function (e) { if (dots.contains(e.target)) return; play(); };
+      card.onkeydown = function (e) { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); play(); } };
+      dots.onclick = function (e) { e.stopPropagation(); if (openCard === card) return shut(); var r = dots.getBoundingClientRect(); menuAt({ left: r.left, top: r.top, bottom: r.bottom }); };
+      card.oncontextmenu = function (e) { e.preventDefault(); menuAt({ left: e.clientX, top: e.clientY, bottom: e.clientY }); };
       grid.appendChild(card);
     });
     smoothIn(grid);
