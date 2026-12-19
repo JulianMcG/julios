@@ -207,21 +207,31 @@
   @keyframes field-in { from { opacity: 0; transform: translateY(6px); } }
   .editor { width: min(360px, 100%); background: #17181c; color: var(--text); text-align: left; }
   .ed-who { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-  .ed-pic { flex: none; position: relative; width: 44px; height: 44px; overflow: hidden; background: #25252b; color: var(--muted); display: grid; place-items: center; transition: transform .15s, color .15s; }
+  /* the game's icon, which is its box art: click it or drop a picture on it to change it */
+  .ed-art { flex: none; position: relative; transition: transform .15s; }
+  .ed-art.hot { transform: scale(1.1); }
+  .ed-pic { position: relative; display: block; width: 56px; height: 56px; overflow: hidden; background: #25252b; }
   .ed-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .ed-pic:hover, .ed-pic.hot { color: var(--text); }
-  .ed-pic.hot { transform: scale(1.12); }
+  .ed-pic::after { content: ''; position: absolute; inset: 0; background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .15s; }
+  .ed-pic > svg { position: absolute; left: 50%; top: 50%; z-index: 1; width: 20px; height: 20px; transform: translate(-50%, -50%); color: #fff; opacity: 0; transition: opacity .15s; }
+  .ed-art:is(:hover, .hot) .ed-pic::after, .ed-art:is(:hover, .hot) .ed-pic > svg { opacity: 1; }
+  .ed-x { position: absolute; top: -6px; right: -6px; z-index: 2; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #3a3a41; box-shadow: 0 0 0 2px #17181c; opacity: 0; transition: opacity .15s, background .15s; }
+  .ed-x svg { width: 11px; height: 11px; }
+  .ed-x:hover { background: #4a4a52; }
+  .ed-art:hover .ed-x, .ed-x:focus-visible { opacity: 1; }
+  .ed-x[hidden] { display: none; }
+  .ed-who .ed-note { flex-basis: 100%; margin: 2px 0 0; }
+  .ed-who { flex-wrap: wrap; }
   .ed-title { flex: 1; min-width: 0; border: 0; outline: none; padding: 0 0 .085em; background: none; font: inherit; font-size: 20px; line-height: 28px; letter-spacing: -0.02em; color: var(--text); text-overflow: ellipsis; }
   .ed-title::placeholder { color: #83848d; }
   .ed-sec { padding: 14px 16px 16px; border-top: 1px solid #303037; }
-  .ed-sec h3 { margin: 0 0 10px; font-size: 14px; font-weight: 400; color: var(--text); }
   .ed-row { display: flex; gap: 6px; }
   .ed-btn { flex: 1; height: 34px; padding: 0 14px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: 14px; color: var(--text); background: #3a3a41; transition: background .15s, opacity .15s; }
   .ed-btn:hover { background: #45454d; }
   .ed-btn.strong { background: var(--text); color: #17181c; }
   .ed-btn.strong:hover { background: #fff; }
   .ed-btn[hidden] { display: none; }
-  .ed-btn:focus-visible, .ed-pic:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); outline: none; }
+  .ed-btn:focus-visible, .ed-pic:focus-visible, .ed-x:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); outline: none; }
   .ed-note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
   .ed-note:empty { display: none; }
   .stage.leaving .meta, .stage.leaving .close { opacity: 0; transform: translateY(12px); pointer-events: none; }
@@ -314,15 +324,11 @@
     </div>
     <div class="editor edit" data-r="16" data-b="#303037">
       <div class="ed-who">
-        <button type="button" class="ed-pic" data-r="10" id="epic" aria-label="Choose box art" title="Click, or drop a picture here"></button>
+        <span class="ed-art" id="eart">
+          <button type="button" class="ed-pic" data-r="12" id="epic" aria-label="Change the icon" title="Click, or drop a picture here"></button>
+          <button type="button" class="ed-x" id="eclear" aria-label="Remove the picture" title="Remove the picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </span>
         <input class="ed-title" id="ename" maxlength="60" placeholder="Name" aria-label="Name" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="ed-sec">
-        <h3>Box art</h3>
-        <div class="ed-row">
-          <button type="button" class="ed-btn" data-r="17" id="echoose"><span class="lbl">Choose picture</span></button>
-          <button type="button" class="ed-btn" data-r="17" id="eclear"><span class="lbl">Remove</span></button>
-        </div>
         <p class="ed-note" id="enote"></p>
       </div>
       <div class="ed-sec">
@@ -1016,8 +1022,9 @@
   // ---- editing: the name and the box art, in a flat panel; the cartridge shows each change as you make it ----
   var turning = 0, before = null;
   function fillEditor(g) {
-    $('epic').innerHTML = g.art ? '<img alt="" src="' + g.icon + '">' : ICONS.image;
-    $('echoose').firstChild.textContent = g.art ? 'Change picture' : 'Choose picture';
+    // the icon it'll have: its box art, or the one made from its name
+    var im = document.createElement('img'); im.alt = ''; im.src = g.art && g.icon && !g.made ? g.icon : nameIcon(g);
+    $('epic').innerHTML = ICONS.image; $('epic').insertBefore(im, $('epic').firstChild);
     $('eclear').hidden = !g.art;
   }
   function startEditing(fromMenu) {
@@ -1063,7 +1070,7 @@
     if (!cur.g.art) paint(cur.g);
   });
   $('ename').addEventListener('keydown', function (e) { if (e.key === 'Enter') doneEditing(); });
-  $('epic').onclick = $('echoose').onclick = function () { $('picfile').click(); };
+  $('epic').onclick = function () { $('picfile').click(); };
   $('eclear').onclick = function () {
     if (!cur) return;
     var g = cur.g;
@@ -1082,8 +1089,8 @@
     }).catch(function () { $('enote').textContent = 'That picture couldn’t be opened. Try a PNG or JPEG.'; });
   }
   // a picture held over the box art square lifts it; dropped anywhere while editing, it becomes the box art
-  ['dragover', 'dragenter'].forEach(function (t) { $('epic').addEventListener(t, function (e) { e.preventDefault(); this.classList.add('hot'); }); });
-  $('epic').addEventListener('dragleave', function () { this.classList.remove('hot'); });
+  ['dragover', 'dragenter'].forEach(function (t) { $('eart').addEventListener(t, function (e) { e.preventDefault(); this.classList.add('hot'); }); });
+  $('eart').addEventListener('dragleave', function () { this.classList.remove('hot'); });
   $('picfile').onchange = function () { var f = this.files[0]; this.value = ''; takePicture(f); };
   $('ccancel').onclick = function () { if (cur) leave(); };
   document.addEventListener('keydown', function (e) {
@@ -1144,7 +1151,7 @@
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) {
     e.preventDefault(); depth = 0; document.body.classList.remove('over');
-    $('epic').classList.remove('hot');
+    $('eart').classList.remove('hot');
     if (document.body.classList.contains('playing')) return;
     var dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (cur) { if (stage.classList.contains('editing') && dropped && /^image\//.test(dropped.type)) takePicture(dropped); return; }
