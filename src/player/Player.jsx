@@ -488,12 +488,13 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     try { if (!localStorage.getItem(TOUR_SEEN)) setTour(true); } catch { /* private mode: skip it */ }
   }, [game.emulation, emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const endTour = useCallback(() => { setTour(false); try { localStorage.setItem(TOUR_SEEN, '1'); } catch { /* private mode */ } setTimeout(focusGame, 0); }, [focusGame]);
+  const tourIntro = { title: `${game.name} is ready`, text: 'Everything for your game lives in the bar up top. Here’s a quick look before you play.' };
   const tourSteps = [
-    { id: 'saves', title: 'Saves', text: 'Save the exact moment you’re at, and come back to it whenever you like. Saves you make inside the game are kept too.' },
-    { id: 'controls', title: 'Controls', text: 'See which key presses which button, and change any of them.' },
-    { id: 'filter', title: filterName, text: `Turn the ${filterName} look on or off. Each console gets its own: a CRT for TV consoles, the green screen for Game Boy.` },
-    { id: 'fullscreen', title: 'Full screen', text: 'Play bigger. Move your pointer to the top to bring this bar back.' },
-    { id: 'more', title: 'More', text: 'Pause, mute, restart and the rest live here.' },
+    { id: 'saves', icon: FloppyDiskIcon, title: 'Save anywhere', text: 'Keep the exact moment you’re at and jump back to it later. Saves made inside the game stay too.' },
+    { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
+    { id: 'filter', icon: Tv01Icon, title: filterName, text: filterName === 'CRT' ? 'The glow and scanlines of an old TV. Turn it off for a sharp picture.' : 'The look of the console’s own screen. Turn it off for a sharp picture.' },
+    { id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: 'Play bigger. Move to the top of the screen to bring this bar back.' },
+    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: 'Pause, mute and restart are in here.' },
   ];
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
   const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
@@ -585,7 +586,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               </Squircle>
             </Squircle>
             <AnimatePresence>
-              {tour && !menu && !immersive && phase === 'open' && <EmuTour key="tour" steps={tourSteps} emu={emu} onDone={endTour} />}
+              {tour && !menu && !immersive && phase === 'open' && <EmuTour key="tour" steps={tourSteps} intro={tourIntro} emu={emu} onDone={endTour} />}
               {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side} ready={emuReady} onDone={() => setMenu(false)} />}
               {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
               {(menu === 'more' || menu === 'info') && (

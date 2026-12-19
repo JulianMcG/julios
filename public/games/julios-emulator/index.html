@@ -1540,6 +1540,29 @@
     };
     window.EJS_color = '#8b7dff';
     window.EJS_backgroundColor = '#000000';
+    // the game starts the moment it opens: EmulatorJS would otherwise put up a "Click to resume" box
+    // whenever the browser holds the sound back. The game runs anyway; the sound comes on with the
+    // first click or key press (or at once, where the browser allows it)
+    var quietStart = setInterval(function () {
+      var E = window.EmulatorJS;
+      if (!E || !E.prototype) return;
+      clearInterval(quietStart);
+      E.prototype.checkStarted = function () {
+        var self = this, tries = 0;
+        var wake = function () {
+          try {
+            var al = self.Module && self.Module.AL, ctx = al && al.currentCtx;
+            if (ctx && ctx.sources) ctx.sources.forEach(function (src) { var c = src.gain && src.gain.context; if (c && c.state === 'suspended') c.resume().catch(function () {}); });
+          } catch (e) { /* not ready yet */ }
+        };
+        wake();
+        var t = setInterval(function () { wake(); if (++tries > 40) clearInterval(t); }, 250);
+        ['pointerdown', 'keydown', 'touchstart'].forEach(function (k) {
+          addEventListener(k, wake, true);
+          try { if (inJulios) parent.addEventListener(k, wake, true); } catch (e) { /* not ours */ }
+        });
+      };
+    }, 50);
     var s = document.createElement('script');
     s.src = CDN + 'loader.js';
     s.onerror = function () { document.body.classList.remove('playing'); document.body.classList.add('missing'); document.querySelector('.gone p').textContent = 'The emulator couldn’t load. Check your connection and try again.'; };

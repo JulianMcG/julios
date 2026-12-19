@@ -209,60 +209,99 @@ export function ControlsMenu({ emu, game, side, ready }) {
   );
 }
 
-// The first time a game of yours starts: a few quick notes on the buttons along the top,
-// one at a time, each pointing at its button. The game holds still meanwhile.
-export function EmuTour({ steps, emu, onDone }) {
+// The first time a game of yours starts: the page dims, and a spotlight walks across the buttons
+// along the top, one at a time, with a short note under each. The game holds still meanwhile.
+// Arrow keys or Return to move along, Esc to leave it.
+export function EmuTour({ steps, intro, emu, onDone }) {
   useHold(emu);
-  const [at, setAt] = useState(0);
-  const [box, setBox] = useState(null);
-  const step = steps[at];
+  const [at, setAt] = useState(-1);          // -1: the opening card, before the first button
+  const [hole, setHole] = useState(null);
+  const step = at >= 0 ? steps[at] : null;
+  const last = at === steps.length - 1;
+  const next = () => (last ? onDone() : setAt((i) => i + 1));
+  const back = () => setAt((i) => Math.max(-1, i - 1));
+
   useEffect(() => {
+    if (!step) { setHole(null); return undefined; }
     const place = () => {
       const el = document.querySelector(`[data-tour="${step.id}"]`);
-      if (!el) { setBox(null); return; }
-      const r = el.getBoundingClientRect();
-      setBox({ x: r.left + r.width / 2, y: r.bottom, cy: r.top + r.height / 2 });
+      if (!el) { setHole(null); return; }
+      const r = el.getBoundingClientRect(), pad = 5;
+      setHole({ x: r.left - pad, y: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 });
     };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [step.id]);
+  }, [step]);
   useEffect(() => {
-    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onDone(); } };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onDone(); }
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); back(); }
+    };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [onDone]);
-  const last = at === steps.length - 1;
-  const W = 280;
-  const left = box ? Math.min(window.innerWidth - W - 12, Math.max(12, box.x - W / 2)) : window.innerWidth / 2 - W / 2;
-  // on the page itself, so the bar's own movement can't carry it off its button
+  });
+
+  const W = 300;
+  const cx = hole ? hole.x + hole.w / 2 : window.innerWidth / 2;
+  const left = hole ? Math.min(window.innerWidth - W - 16, Math.max(16, cx - W / 2)) : window.innerWidth / 2 - 180;
+  const top = hole ? hole.y + hole.h + 16 : window.innerHeight * 0.36;
+  const spring = { type: 'spring', stiffness: 380, damping: 36 };
+
   return createPortal(
-    <>
-      {box && <span className="emu-tour-ring" style={{ left: box.x, top: box.cy }} aria-hidden="true" />}
+    <div className="tour" role="dialog" aria-modal="true" aria-label="A quick look around">
+      <motion.div className="tour-shade" initial={{ opacity: 0 }} animate={{ opacity: hole ? 0 : 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+      {/* the spotlight: a clear window on the button, everything else dimmed by its shadow */}
       <motion.div
-        key={step.id}
-        className="emu-tour"
-        role="dialog"
-        aria-label={step.title}
-        style={{ left, top: box ? box.y + 14 : 90, width: W }}
-        initial={{ opacity: 0, y: -6, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 36 }}
+        className="tour-hole"
+        initial={false}
+        animate={hole ? { left: hole.x, top: hole.y, width: hole.w, height: hole.h, opacity: 1 } : { left: cx - 20, top: 20, width: 40, height: 40, opacity: 0 }}
+        transition={spring}
+      />
+      <div className="tour-block" onClick={(e) => e.stopPropagation()} />
+      <motion.div
+        className={`tour-card${hole ? '' : ' wide'}`}
+        initial={{ opacity: 0, y: 8, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1, left, top }}
+        transition={spring}
+        style={{ width: hole ? W : 360 }}
       >
-        {box && <span className="emu-tour-arrow" style={{ left: box.x - left }} aria-hidden="true" />}
-        <Squircle radius={16} className="emu-tour-card" border="#36363d">
-          <span className="emu-tour-count">{at + 1} of {steps.length}</span>
-          <span className="emu-tour-title">{step.title}</span>
-          <span className="emu-tour-text">{step.text}</span>
-          <div className="emu-tour-row">
-            {!last && <button type="button" className="emu-tour-skip" onClick={onDone}>Skip</button>}
-            <Squircle as="button" radius={15} type="button" className="emu-tour-next" onClick={() => (last ? onDone() : setAt(at + 1))} autoFocus>
-              <span className="lbl">{last ? 'Got it' : 'Next'}</span>
-            </Squircle>
+        {hole && <motion.span className="tour-nib" initial={false} animate={{ left: cx - left }} transition={spring} aria-hidden="true" />}
+        <Squircle radius={20} className="tour-in" border="#ffffff" borderOpacity={0.09}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={at} className="tour-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
+              {step ? (
+                <>
+                  <Squircle as="span" radius={13} className="tour-icon"><Icon icon={step.icon} size={21} /></Squircle>
+                  <span className="tour-title">{step.title}</span>
+                  <span className="tour-text">{step.text}</span>
+                </>
+              ) : (
+                <>
+                  <span className="tour-kicker">Julio’s Emulator</span>
+                  <span className="tour-title big">{intro.title}</span>
+                  <span className="tour-text">{intro.text}</span>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+          <div className="tour-foot">
+            <span className="tour-dots" aria-hidden="true">
+              {steps.map((x, i) => <span key={x.id} className={i === at ? 'on' : i < at ? 'past' : ''} />)}
+            </span>
+            <span className="tour-acts">
+              {at < 0
+                ? <button type="button" className="tour-quiet" onClick={onDone}>Skip</button>
+                : <button type="button" className="tour-quiet" onClick={back}>Back</button>}
+              <Squircle as="button" radius={16} type="button" className="tour-go" onClick={next} autoFocus>
+                <span className="lbl">{at < 0 ? 'Show me' : last ? 'Start playing' : 'Next'}</span>
+              </Squircle>
+            </span>
           </div>
         </Squircle>
       </motion.div>
-    </>,
+    </div>,
     document.body,
   );
 }
