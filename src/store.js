@@ -100,7 +100,10 @@ export const actions = {
     favorites: s.favorites.includes(slug) ? s.favorites.filter((x) => x !== slug) : [slug, ...s.favorites],
   })),
   report: (slug) => setState((s) => ({ reports: [...s.reports, { slug, at: Date.now() }] })),
-  clearHistory: () => setState({ history: [], lastPlayed: {}, playtime: {}, days: {}, shown: {}, shownOn: '' }),
+  clearHistory: () => {
+    try { localStorage.removeItem('julios:emu-played'); } catch { /* blocked */ }   // when your emulated games were played
+    return setState({ history: [], lastPlayed: {}, playtime: {}, days: {}, shown: {}, shownOn: '' });
+  },
   setNav: (navPosition) => setState({ navPosition }),
   toggleAmbient: () => setState((s) => ({ ambient: !s.ambient })),
 };

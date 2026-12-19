@@ -181,7 +181,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
     actions.played(counts);
-    if (game.emulation) markPlayed(game.slug);
+    if (game.emulation && getState().remember !== false) markPlayed(game.slug);   // (not when they've turned history off)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
