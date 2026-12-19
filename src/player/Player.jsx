@@ -478,7 +478,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleCrt = () => { try { setCrt(emu().setCrt(!crt)); } catch { /* not started yet */ } };
   // the first time one of your games starts: a quick walk through the buttons along the top
-  const TOUR_SEEN = 'julios:emulator-tour-seen';
+  const TOUR_SEEN = 'julios:emulator-tour-seen-2';   // (bumped: the new walkthrough plays once more for anyone who saw the first one)
   const [tour, setTour] = useState(false);
   useEffect(() => {
     // (preview copies: ?emutour shows it without waiting for the game, to look at)
