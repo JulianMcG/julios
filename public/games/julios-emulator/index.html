@@ -142,7 +142,7 @@
   .aura { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: linear-gradient(#0a0a10 0%, #0b0b13 45%, color-mix(in oklab, var(--c2) 22%, #0a0a10) 100%); }
   body.playing .aura { display: none; }
   .aura { opacity: 0; transition: opacity .8s ease; }
-  body.staging .aura { opacity: 1; }
+  body.staging.tinted .aura { opacity: 1; }   /* (only once the game's own colours are known) */
   .aura i { position: absolute; display: block; }
   .aura .beam { bottom: -6vh; width: 30vw; height: 86vh; border-radius: 50%; filter: blur(46px); mix-blend-mode: screen;
     background: radial-gradient(50% 60% at 50% 100%, color-mix(in oklab, var(--c1) 80%, transparent), color-mix(in oklab, var(--c2) 40%, transparent) 55%, transparent 80%); }
@@ -857,7 +857,7 @@
   function paint(g) {
     var s = shapeFor(g.variant || g.core), face = cartEl.querySelector('.face'), art = cartEl.querySelector('.art');
     if (!face) return;
-    setAura(g, !document.body.classList.contains('staging') || !stage.classList.contains('in'));
+    setAura(g, !document.body.classList.contains('tinted'));
     face.src = front(s, g, null);
     if (g.art) { art.src = front(s, g, g.art); cartEl.classList.add('has-art'); } else cartEl.classList.remove('has-art');
   }
@@ -865,6 +865,8 @@
   var status = function (t, busy) { $('cstatus').innerHTML = (busy ? '<span class="dot"></span>' : '') + esc(t || ''); };
   function showName(g) { $('ctitle').textContent = g.name; $('cname').value = g.name; }
 
+  var tintWait = 0;
+  function tinted() { clearTimeout(tintWait); document.body.classList.add('tinted'); }
   function openStage(g, opts) {
     cur = { g: g, file: opts.file || null, edit: !!opts.edit, named: !!opts.edit };
     showName(g);
@@ -873,7 +875,11 @@
     status('');
     stage.classList.remove('leaving', 'editing');
     scene.classList.remove('still');
+    document.body.classList.remove('tinted');
     document.body.classList.add('staging');
+    // the glow comes up once the box art has given its colours (an edited game has them already)
+    clearTimeout(tintWait);
+    tintWait = setTimeout(tinted, opts.edit || g.art ? 0 : 2500);
     build(g);
     // it flies in from where it was dropped, turning over as it comes
     var from = opts.from || { x: window.innerWidth / 2, y: window.innerHeight * .15 };
@@ -963,16 +969,16 @@
       status('Looking for its box art', true);
       findArt(g, hd.title).then(function (hit) {
         if (!cur || cur.g !== g) return null;
-        if (!hit) { status('No box art found. Edit to pick a picture.'); return null; }
+        if (!hit) { tinted(); status('No box art found. Edit to pick a picture.'); return null; }
         return pictures(hit.url).then(function (p) {
           if (!cur || cur.g !== g || g.mine) return;
           g.art = p.art; g.icon = p.icon; g.tint = p.tint; g.tint2 = p.tint2; g.made = false;
           // its proper name, if the file's was only a close match and you haven't typed one
           if (!hit.close && !cur.named && norm(tidy(hit.name)) !== norm(g.name)) { g.name = tidy(hit.name); showName(g); }
-          paint(g); setTimeout(shine, 250);
+          paint(g); tinted(); setTimeout(shine, 250);
           status('');
         });
-      }).catch(function () { if (cur && cur.g === g) status('No box art found. Edit to pick a picture.'); });
+      }).catch(function () { if (cur && cur.g === g) { tinted(); status('No box art found. Edit to pick a picture.'); } });
     });
   }
   $('cedit').onclick = function () { if (!cur) return; stage.classList.add('editing'); setTimeout(function () { $('cname').focus(); $('cname').select(); }, 30); };
@@ -1293,6 +1299,15 @@
     window.EJS_gameID = (hue(entry.id) * 7919 + entry.id.length) % 2147483647 || 1;   // keeps its settings apart from other games'
     window.EJS_pathtodata = CDN;
     window.EJS_startOnLoaded = true;
+    // the CRT look: EasyMode's CRT shader from RetroArch's library (its scanlines and phosphor mask),
+    // tuned gentler than its defaults so it reads like a good TV at any window size
+    window.EJS_shaders = { 'julios-crt': {
+      shader: { type: 'text', value: 'shaders = 1\nshader0 = crt-easymode.glsl\nfilter_linear0 = false\n' +
+        'parameters = "SHARPNESS_H;MASK_STRENGTH;SCANLINE_STRENGTH;SCANLINE_BEAM_WIDTH_MIN;SCANLINE_BEAM_WIDTH_MAX;SCANLINE_BRIGHT_MIN;SCANLINE_BRIGHT_MAX;BRIGHT_BOOST"\n' +
+        'SHARPNESS_H = 0.6\nMASK_STRENGTH = 0.12\nSCANLINE_STRENGTH = 0.7\nSCANLINE_BEAM_WIDTH_MIN = 1.5\nSCANLINE_BEAM_WIDTH_MAX = 2.0\nSCANLINE_BRIGHT_MIN = 0.4\nSCANLINE_BRIGHT_MAX = 0.75\nBRIGHT_BOOST = 1.25\n' },
+      // the shader file itself comes with EmulatorJS's own library, loaded alongside it
+      get resources() { var lib = window.EJS_SHADERS && window.EJS_SHADERS['crt-easymode.glslp']; return (lib && lib.resources) || []; },
+    } };
     window.EJS_color = '#8b7dff';
     window.EJS_backgroundColor = '#000000';
     var s = document.createElement('script');
@@ -1386,10 +1401,9 @@
 
   window.__juliosEmu = {
     ready: started,
-    // the CRT look: a real CRT shader from RetroArch's library (crt-geom: curved glass, scanlines,
-    // the phosphor mask), run by EmulatorJS on the game's own picture. Off unless you turn it on.
+    // the CRT look (window.EJS_shaders above), run by EmulatorJS on the game's own picture. Off unless you turn it on.
     crt: function () { try { return (emu().getSettingValue('shader') || 'disabled') !== 'disabled'; } catch (e) { return false; } },
-    setCrt: function (on) { need(); emu().menuOptionChanged('shader', on ? 'crt-geom.glslp' : 'disabled'); return !!on; },
+    setCrt: function (on) { need(); emu().menuOptionChanged('shader', on ? 'julios-crt' : 'disabled'); return !!on; },
     system: function () { return cartLabel(entry.variant || entry.core, entry.core).replace(/ (cartridge|disc|HuCard)$/, ''); },
     saves: allSaves,
     save: function () {
