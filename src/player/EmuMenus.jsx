@@ -3,6 +3,7 @@
 // page through the window.__juliosEmu it offers once a game of yours is playing,
 // and the game holds still while either is open.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Cancel01Icon, FloppyDiskIcon, GameController01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { gameActions } from '../gameControls.js';
@@ -234,7 +235,8 @@ export function EmuTour({ steps, emu, onDone }) {
   const last = at === steps.length - 1;
   const W = 280;
   const left = box ? Math.min(window.innerWidth - W - 12, Math.max(12, box.x - W / 2)) : window.innerWidth / 2 - W / 2;
-  return (
+  // on the page itself, so the bar's own movement can't carry it off its button
+  return createPortal(
     <>
       {box && <span className="emu-tour-ring" style={{ left: box.x, top: box.cy }} aria-hidden="true" />}
       <motion.div
@@ -260,6 +262,7 @@ export function EmuTour({ steps, emu, onDone }) {
           </div>
         </Squircle>
       </motion.div>
-    </>
+    </>,
+    document.body,
   );
 }
