@@ -220,7 +220,15 @@ export function EmuTour({ steps, intro, emu, onDone }) {
   const [hole, setHole] = useState(null);
   const step = at >= 0 ? steps[at] : null;
   const last = at === steps.length - 1;
-  const [cart] = useState(() => { try { return emu()?.cartridge?.(230, 170) || null; } catch { return null; } });
+  // the game's cartridge, from the emulator page (asked again for a moment if the page isn't ready yet)
+  const [cart, setCart] = useState(null);
+  useEffect(() => {
+    let tries = 0;
+    const ask = () => { try { const c = emu()?.cartridge?.(230, 170); if (c) { setCart(c); return true; } } catch { /* not yet */ } return false; };
+    if (ask()) return undefined;
+    const t = setInterval(() => { if (ask() || ++tries > 30) clearInterval(t); }, 300);
+    return () => clearInterval(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const next = () => (last ? onDone() : setAt((i) => i + 1));
   const back = () => setAt((i) => Math.max(-1, i - 1));
 
