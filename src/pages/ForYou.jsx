@@ -6,6 +6,7 @@ import { actions, getState, useStore } from '../store.js';
 import { useRoute } from '../router.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
+import { EMULATOR, useEmulations } from '../emulations.js';
 
 // The page is worked out from a snapshot of what they've played, retaken a
 // moment after a game closes: otherwise it would reshuffle behind the game, and
@@ -32,6 +33,9 @@ export default function ForYou({ data }) {
   const get = (slugs) => slugs.map((s) => data.bySlug[s]).filter(Boolean);
   const recent = get(snap.history);
   const favorites = get(snap.favorites);
+  // once My Emulations is showing, Julio's Emulator lives there and not here
+  const emulating = useEmulations().length > 0;
+  const jump = emulating ? recent.filter((g) => g.slug !== EMULATOR) : recent;
 
   const shown = picks.map((r) => r.game.slug).join(' ');
   useEffect(() => { if (!fresh && shown) actions.suggested(shown.split(' ')); }, [fresh, shown]);
@@ -44,7 +48,7 @@ export default function ForYou({ data }) {
         <h1>{recent.length ? 'Welcome back' : 'Welcome'}{user?.username && <>, <Name name={user.username} /></>}</h1>
       </div>
       {recent.length < 3 && <Tastes chosen={snap.tastes} onPick={(k) => { actions.toggleTaste(k); retake(); }} />}
-      <Row title="Jump back in" games={recent.slice(0, 20)} startOver={snap} />
+      <Row title="Jump back in" games={jump.slice(0, 20)} startOver={snap} />
       <MyEmulations data={data} />
       <Row title={fresh ? 'Good places to start' : 'Picked for you'} games={picks.map((r) => r.game)} />
       {favorites.length > 0 && <Row title="Favorites" games={favorites} />}
