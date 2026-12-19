@@ -24,46 +24,108 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'pacaembu', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   body { overflow-x: hidden; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-  .home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 56px 24px; gap: 28px; transition: opacity .35s, filter .35s, transform .35s; }
-  body.staging .home { opacity: 0; filter: blur(8px); transform: scale(.97); pointer-events: none; }
-  h1 { margin: 0; font-weight: 400; font-size: 28px; letter-spacing: -0.02em; }
+  .home { position: relative; z-index: 1; min-height: 100%; display: flex; flex-direction: column; padding: 44px 48px 64px; gap: 0; transition: opacity .35s, filter .35s, transform .35s; }
+  body.staging .home { opacity: 0; filter: blur(8px); transform: scale(.98); pointer-events: none; }
+  h1 { margin: 0; font-weight: 400; font-size: 30px; letter-spacing: -0.02em; }
   .muted { color: var(--muted); }
-  .drop {
-    position: relative; width: min(560px, 100%); padding: 46px 28px 40px; border-radius: 24px; text-align: center; cursor: pointer;
-    background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
-    display: flex; flex-direction: column; align-items: center; gap: 12px; transition: box-shadow .2s, background .2s, transform .2s;
-  }
-  .drop:hover { background: #1d1d24; }
-  body.over .drop { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .5); background: #202028; transform: scale(1.015); }
-  .ghosts { position: relative; width: 150px; height: 92px; margin-bottom: 6px; }
-  .ghosts span { position: absolute; bottom: 0; border-radius: 6px 6px 4px 4px; background: linear-gradient(#34353d, #24252b); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 10px 20px rgb(0 0 0 / .35); transition: transform .35s cubic-bezier(.2,.9,.3,1.2); }
-  .ghosts span::after { content: ''; position: absolute; left: 14%; right: 14%; top: 26%; bottom: 22%; border-radius: 3px; background: rgb(255 255 255 / .07); }
-  .ghosts span:nth-child(1) { left: 8px; width: 52px; height: 70px; transform: rotate(-12deg); }
-  .ghosts span:nth-child(2) { left: 47px; width: 58px; height: 84px; z-index: 1; background: linear-gradient(#45464f, #2c2d34); }
-  .ghosts span:nth-child(3) { right: 8px; width: 50px; height: 62px; transform: rotate(11deg); }
-  .drop:hover .ghosts span:nth-child(1), body.over .ghosts span:nth-child(1) { transform: rotate(-18deg) translate(-6px, -4px); }
-  .drop:hover .ghosts span:nth-child(2), body.over .ghosts span:nth-child(2) { transform: translateY(-8px); }
-  .drop:hover .ghosts span:nth-child(3), body.over .ghosts span:nth-child(3) { transform: rotate(17deg) translate(6px, -4px); }
-  .drop .big { font-size: 20px; }
-  .drop p { margin: 0; line-height: 1.45; }
-  .pill { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 999px; background: #fff; color: #111; font-size: 14.5px; transition: filter .15s, transform .15s, background .15s; white-space: nowrap; }
-  .pill.ghost { background: rgb(255 255 255 / 0.08); color: var(--text); }
-  .pill.ghost:hover { background: rgb(255 255 255 / 0.13); }
-  .pill:not(.ghost):hover { filter: brightness(0.92); }
-  .pill:active { transform: scale(.97); }
-  .pill.small { height: 32px; padding: 0 14px; font-size: 13.5px; }
   .small { font-size: 13px; line-height: 1.45; }
-  .ask { width: min(560px, 100%); display: none; flex-direction: column; gap: 12px; }
+  /* Julio's corners: rounded squares, smoother where the browser can draw it */
+  .sq { border-radius: var(--r, 14px); }
+  @supports (corner-shape: squircle) { .sq { border-radius: calc(var(--r, 14px) * 1.55); corner-shape: superellipse(1.6); } }
+  /* buttons, as in the Julio's panel */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; font-size: 14px; white-space: nowrap; color: var(--text); background: rgb(255 255 255 / .08); --r: 12px; transition: background .15s, transform .15s, filter .15s; }
+  .btn:hover { background: rgb(255 255 255 / .13); }
+  .btn:active { transform: scale(.97); }
+  .btn.strong { background: var(--text); color: var(--bg); }
+  .btn.strong:hover { filter: brightness(.9); background: var(--text); }
+  .btn.big { height: 46px; padding: 0 22px; font-size: 15px; --r: 15px; }
+  .btn svg { flex: none; }
+
+  /* the top: the name, and Add a game once there's a list */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  .top p { margin: 6px 0 0; font-size: 14.5px; color: var(--muted); }
+  .top .btn { display: none; }
+  body.has-games .top .btn { display: inline-flex; }
+
+  /* the first visit: one calm card to drop a game on */
+  .drop { position: relative; margin: 34px auto 0; width: min(640px, 100%); padding: 40px 32px 34px; text-align: center; cursor: pointer; --r: 28px;
+    background: var(--surface); box-shadow: inset 0 0 0 1px #202228; display: flex; flex-direction: column; align-items: center; transition: background .2s, box-shadow .2s; }
+  body.has-games .drop { display: none; }
+  .drop:hover { background: #1d1d23; }
+  .carts { position: relative; width: 260px; height: 150px; margin-bottom: 22px; pointer-events: none; }
+  .carts img { position: absolute; bottom: 0; left: 50%; display: block; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .45)); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .carts .c1 { width: 86px; transform: translateX(-138%) rotate(-11deg); }
+  .carts .c2 { width: 108px; transform: translateX(-50%) translateY(-6px); z-index: 1; }
+  .carts .c3 { width: 72px; transform: translateX(42%) rotate(10deg); }
+  .drop:hover .c1, body.over .c1 { transform: translateX(-150%) translateY(-8px) rotate(-15deg); }
+  .drop:hover .c2, body.over .c2 { transform: translateX(-50%) translateY(-16px); }
+  .drop:hover .c3, body.over .c3 { transform: translateX(54%) translateY(-8px) rotate(14deg); }
+  .drop h2 { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.02em; }
+  .drop .works { margin: 8px 0 22px; font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 420px; }
+  .drop .note { margin: 18px 0 0; font-size: 13px; color: var(--text-4, #6b6c75); }
+
+  /* a file we can't place: which console? */
+  .ask { display: none; margin: 18px auto 0; width: min(640px, 100%); padding: 20px 22px; --r: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px #202228; flex-direction: column; gap: 14px; }
   .ask.on { display: flex; }
+  .ask p { margin: 0; font-size: 15px; }
+  .ask p b { font-weight: 400; color: var(--text-2); overflow-wrap: anywhere; }
   .systems { display: flex; flex-wrap: wrap; gap: 8px; }
-  .list { width: min(560px, 100%); display: flex; flex-direction: column; gap: 2px; }
-  .list h2 { font-weight: 400; font-size: 17px; margin: 0 0 8px; }
-  .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .item .ic { width: 44px; height: 44px; border-radius: 6px; flex: none; object-fit: cover; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
-  .item .nm { flex: 1; min-width: 0; }
-  .item .nm b { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item .acts { display: flex; gap: 6px; }
-  .error { color: #ff8a8a; min-height: 1em; margin: 0; }
+  .systems .btn { height: 34px; padding: 0 13px; font-size: 13.5px; --r: 11px; }
+  .error { color: #ff8a8a; margin: 14px auto 0; text-align: center; min-height: 0; }
+  .error:empty { display: none; }
+
+  /* your games, as Julio's game icons */
+  .lib { display: none; margin-top: 30px; }
+  body.has-games .lib { display: block; }
+  .lib h2 { margin: 0 0 15px; font-size: 20px; font-weight: 400; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 9px; }
+  .lib h2 span { font-size: 14.5px; color: var(--muted); letter-spacing: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 150px); gap: 22px 16px; }
+  .card { position: relative; width: 150px; text-align: left; color: inherit; display: flex; flex-direction: column; outline: none; }
+  .icon { --rx: 0deg; --ry: 0deg; --s: 1; position: relative; width: 150px; height: 150px; --r: 12px; overflow: hidden; background: var(--surface);
+    transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s)); transition: transform .55s cubic-bezier(.2,.8,.2,1), box-shadow .4s ease; }
+  .icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .icon::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); pointer-events: none; }
+  .icon .glare { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .35s;
+    background: radial-gradient(ellipse 120% 75% at var(--gx, 50%) var(--gy, 4%), rgb(255 255 255 / .13), rgb(255 255 255 / .05) 40%, transparent 80%);
+    -webkit-mask-image: linear-gradient(#000, rgb(0 0 0 / .6) 25%, transparent 55%); mask-image: linear-gradient(#000, rgb(0 0 0 / .6) 25%, transparent 55%); }
+  .card:hover .icon, .card:focus-visible .icon, .card.open .icon { --s: 1.07; transition: transform .16s ease-out, box-shadow .3s ease; box-shadow: 0 14px 22px rgb(0 0 0 / .45); }
+  .card:hover .glare { opacity: 1; }
+  .card:active .icon { --s: 1.02; transition-duration: .1s; }
+  .card .nm { margin: 9px 2px 0; font-size: 14px; line-height: 1.3; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s; }
+  .card .sy { margin: 1px 2px 0; font-size: 13px; color: var(--muted); }
+  .card:hover .nm { color: #fff; }
+  /* ... on the icon, for Edit and Remove */
+  .more { position: absolute; top: 8px; right: 8px; z-index: 2; width: 30px; height: 30px; display: grid; place-items: center; --r: 10px; color: #fff;
+    background: rgb(16 17 21 / .62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 0; transform: scale(.9); transition: opacity .15s, transform .15s, background .15s; }
+  .card:hover .more, .card.open .more, .more:focus-visible { opacity: 1; transform: scale(1); }
+  .more:hover { background: rgb(16 17 21 / .85); }
+  .menu { position: absolute; top: 44px; right: -6px; z-index: 5; width: 196px; padding: 6px; --r: 16px; background: var(--surface-2, #26262c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 18px 40px rgb(0 0 0 / .5);
+    display: none; flex-direction: column; gap: 2px; transform-origin: top right; animation: pop .16s cubic-bezier(.2,.9,.3,1.2); }
+  .card.open .menu { display: flex; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; --r: 10px; font-size: 14px; text-align: left; color: var(--text); transition: background .12s; }
+  .menu button:hover { background: rgb(255 255 255 / .07); }
+  .menu button.bad { color: #ff8a8a; }
+  .menu button.sure { background: #e5484d; color: #fff; }
+  .menu svg { flex: none; opacity: .85; }
+  /* the first tile: add another */
+  .add .icon { display: grid; place-items: center; background: transparent; box-shadow: inset 0 0 0 1px #2a2b31; transition: background .2s, transform .55s cubic-bezier(.2,.8,.2,1); }
+  .add .icon::after { display: none; }
+  .add:hover .icon { background: var(--surface); box-shadow: inset 0 0 0 1px #2a2b31; }
+  .add .plus { width: 44px; height: 44px; --r: 14px; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: var(--text); transition: background .2s; }
+  .add:hover .plus { background: var(--text); color: var(--bg); }
+
+  /* dragging a file over the page */
+  .over-sheet { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .2s; background: rgb(16 17 21 / .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  body.over .over-sheet { opacity: 1; }
+  body.over:not(.has-games) .over-sheet { opacity: 0; }
+  .over-sheet .box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 40px 60px; --r: 30px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .22); transform: scale(.96); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  body.over .over-sheet .box { transform: scale(1); }
+  .over-sheet .carts { margin-bottom: 14px; }
+  .over-sheet b { font-weight: 400; font-size: 22px; letter-spacing: -0.02em; }
+  .over-sheet span { font-size: 14.5px; color: var(--muted); }
+  body.over:not(.has-games) .drop { background: #202027; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .35); }
+
   #game { position: fixed; inset: 0; display: none; }
   body.playing #game { display: block; }
   body.playing .home { display: none; }
@@ -71,35 +133,12 @@
   body.missing .gone { display: grid; }
   body.missing .home, body.missing #game { display: none; }
   input[type=file] { display: none; }
-
-  /* ---- the glow behind everything: the game's own colours, always moving ---- */
-  @property --c1 { syntax: '<color>'; inherits: true; initial-value: rgb(35 72 255); }
-  @property --c2 { syntax: '<color>'; inherits: true; initial-value: rgb(20 40 190); }
-  body { --c1: rgb(35 72 255); --c2: rgb(20 40 190); transition: --c1 1.6s ease, --c2 1.6s ease; background: #0a0a10; }
-  .aura { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: linear-gradient(#0a0a10 0%, #0b0b13 45%, color-mix(in oklab, var(--c2) 22%, #0a0a10) 100%); }
-  body.playing .aura { display: none; }
-  .aura i { position: absolute; display: block; }
-  .aura .beam { bottom: -6vh; width: 30vw; height: 86vh; border-radius: 50%; filter: blur(46px); mix-blend-mode: screen;
-    background: radial-gradient(50% 60% at 50% 100%, color-mix(in oklab, var(--c1) 80%, transparent), color-mix(in oklab, var(--c2) 40%, transparent) 55%, transparent 80%); }
-  .aura .b1 { left: -6vw; opacity: .7; animation: drift1 19s ease-in-out infinite; }
-  .aura .b2 { left: 34vw; opacity: .5; height: 70vh; animation: drift2 23s ease-in-out infinite; }
-  .aura .b3 { right: -6vw; opacity: .65; animation: drift3 17s ease-in-out infinite; }
-  .aura .wash { left: -10vw; right: -10vw; bottom: -14vh; height: 56vh; filter: blur(44px); opacity: .8;
-    background: radial-gradient(60% 75% at 50% 100%, color-mix(in oklab, var(--c1) 92%, white) 0%, var(--c1) 30%, color-mix(in oklab, var(--c2) 70%, transparent) 62%, transparent 85%); animation: breathe 11s ease-in-out infinite; }
-  .aura .horizon { left: -30vw; right: -30vw; bottom: -66vh; height: 78vh; border-radius: 50%; filter: blur(16px);
-    background: radial-gradient(closest-side, #fff 62%, color-mix(in oklab, var(--c1) 35%, white) 80%, color-mix(in oklab, var(--c1) 85%, transparent) 92%, transparent); animation: rise 9s ease-in-out infinite; }
-  .aura .grain { inset: 0; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
-  @keyframes drift1 { 0%, 100% { transform: translate(0, 0) scaleY(1); } 50% { transform: translate(9vw, -3vh) scaleY(1.12); } }
-  @keyframes drift2 { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .5; } 50% { transform: translate(-8vw, 2vh) scale(1.15); opacity: .3; } }
-  @keyframes drift3 { 0%, 100% { transform: translate(0, 0) scaleY(1.05); } 50% { transform: translate(-10vw, -4vh) scaleY(.92); } }
-  @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.06, 1.12); opacity: 1; } }
-  @keyframes rise { 0%, 100% { transform: translateY(0) scaleX(1); } 50% { transform: translateY(-2.5vh) scaleX(1.04); } }
-  @media (prefers-reduced-motion: reduce) { .aura i { animation: none !important; } }
-  .home { position: relative; z-index: 1; }
-  .drop { background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
-  .drop:hover { background: rgb(255 255 255 / .08); }
-  body.over .drop { background: rgb(255 255 255 / .12); }
-  .item { border-top-color: rgb(255 255 255 / .08); }
+  /* the old pill buttons, still used on the stage */
+  .pill { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; --r: 13px; background: var(--text); color: var(--bg); font-size: 14.5px; transition: filter .15s, transform .15s, background .15s; white-space: nowrap; }
+  .pill.ghost { background: rgb(255 255 255 / 0.08); color: var(--text); }
+  .pill.ghost:hover { background: rgb(255 255 255 / 0.13); }
+  .pill:not(.ghost):hover { filter: brightness(0.9); }
+  .pill:active { transform: scale(.97); }
 
   /* ---- the stage: a dropped game, as its cartridge, before it's added ---- */
   .stage { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 24px; opacity: 0; transition: opacity .4s; }
@@ -180,23 +219,33 @@
 </style>
 </head>
 <body>
-<div class="aura" aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="wash"></i><i class="horizon"></i><i class="grain"></i></div>
 <div class="home">
-  <h1>Julio's Emulator</h1>
-  <label class="drop" id="drop">
-    <span class="ghosts" aria-hidden="true"><span></span><span></span><span></span></span>
-    <span class="big">Drag a game file here</span>
-    <p class="muted small">NES, SNES, N64, Game Boy, GBA, DS, Virtual Boy, Sega, PlayStation, Atari and more.<br>Your games stay in this browser. Nothing is uploaded.</p>
-    <span class="pill small" style="margin-top:6px">Choose a file</span>
+  <header class="top">
+    <div>
+      <h1>Julio's Emulator</h1>
+      <p>Play the games you own, right in your browser.</p>
+    </div>
+    <label class="btn strong big sq" for="file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a game</label>
+  </header>
+  <label class="drop sq" id="drop">
+    <span class="carts" aria-hidden="true"><img class="c1" alt=""><img class="c2" alt=""><img class="c3" alt=""></span>
+    <h2>Drop a game file here</h2>
+    <p class="works">Works with NES, Super Nintendo, N64, Game Boy, Game Boy Advance, DS, Sega, PlayStation, Atari and more.</p>
+    <span class="btn strong big sq">Choose a file</span>
+    <p class="note">Your games and saves stay in this browser.</p>
     <input type="file" id="file">
   </label>
-  <div class="ask" id="ask">
-    <p>Which system is <b id="askname"></b> for?</p>
+  <div class="ask sq" id="ask">
+    <p>Which console is <b id="askname"></b> for?</p>
     <div class="systems" id="systems"></div>
   </div>
   <p class="error small" id="error"></p>
-  <div class="list" id="list"></div>
+  <section class="lib" id="lib">
+    <h2>Your games <span id="count"></span></h2>
+    <div class="grid" id="list"></div>
+  </section>
 </div>
+<div class="over-sheet" aria-hidden="true"><div class="box sq"><span class="carts"><img class="c1" alt=""><img class="c2" alt=""><img class="c3" alt=""></span><b>Drop it to add it</b><span>It'll turn into its cartridge first.</span></div></div>
 
 <div class="stage" id="stage" role="dialog" aria-modal="true" aria-labelledby="ctitle">
   <button type="button" class="close" id="ccancel" aria-label="Cancel" title="Cancel">
@@ -215,14 +264,14 @@
       </div>
     </div>
     <div class="view actions">
-      <button type="button" class="pill ghost" id="cedit">Edit</button>
-      <button type="button" class="pill" id="cadd">Add game</button>
+      <button type="button" class="pill ghost sq" id="cedit">Edit</button>
+      <button type="button" class="pill sq" id="cadd">Add game</button>
     </div>
     <div class="edit">
       <input class="name" id="cname" spellcheck="false" autocomplete="off" maxlength="60" aria-label="Game name">
       <div class="row">
-        <button type="button" class="pill ghost" id="cpic">Change picture</button>
-        <button type="button" class="pill" id="cdone">Done</button>
+        <button type="button" class="pill ghost sq" id="cpic">Change picture</button>
+        <button type="button" class="pill sq" id="cdone">Done</button>
       </div>
       <input type="file" id="picfile" accept="image/*">
     </div>
@@ -688,11 +737,7 @@
     return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="300" height="300"><defs><linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + label(s, g, null) + '</svg>');
   }
   var colour = function (a) { return 'rgb(' + a.join(' ') + ')'; };
-  function setAura(g) {
-    var b = document.body.style;
-    if (g && g.tint) { b.setProperty('--c1', colour(g.tint)); b.setProperty('--c2', colour(g.tint2 || g.tint)); }
-    else { b.removeProperty('--c1'); b.removeProperty('--c2'); }
-  }
+  function setAura() {}   // (the page stays the plain Julio's dark; no glow)
   function hueColours(g) {
     if (!g.tint) { g.tint = hsl2rgb(g.hue, .8, .55); g.tint2 = hsl2rgb(g.hue + 35, .72, .3); g.made = true; }
   }
@@ -912,7 +957,7 @@
   }
   SYSTEMS.forEach(function (s) {
     var b = document.createElement('button');
-    b.className = 'pill ghost small'; b.type = 'button'; b.textContent = s[1];
+    b.className = 'btn sq'; b.type = 'button'; b.textContent = s[1];
     b.onclick = function () { if (waiting) { var f = waiting; waiting = null; $('ask').classList.remove('on'); begin(f, s[0]); } };
     $('systems').appendChild(b);
   });
@@ -929,40 +974,95 @@
   });
   $('file').onchange = function () { take(this.files[0]); this.value = ''; };
 
-  // your games, on the drop screen
+  // your games, on the first screen, as Julio's game icons
+  var ICONS = {
+    edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>',
+    bin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+    play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4.5v15l12.5-7.5L7 4.5Z"/></svg>',
+    dots: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+  };
+  var openCard = null;
+  function shut() { if (openCard) { openCard.classList.remove('open'); openCard = null; } }
+  document.addEventListener('pointerdown', function (e) { if (openCard && !openCard.contains(e.target)) shut(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
+  function tilt(card) {
+    var ic = card.querySelector('.icon');
+    card.addEventListener('pointermove', function (e) {
+      var r = ic.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      ic.style.setProperty('--ry', ((x - .5) * 10).toFixed(2) + 'deg');
+      ic.style.setProperty('--rx', ((.5 - y) * 10).toFixed(2) + 'deg');
+      ic.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
+      ic.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
+    });
+    card.addEventListener('pointerleave', function () { ic.style.removeProperty('--rx'); ic.style.removeProperty('--ry'); });
+  }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function draw() {
-    var l = list(), el = $('list');
-    el.innerHTML = '';
+    var l = list(), grid = $('list');
+    grid.innerHTML = ''; openCard = null;
+    document.body.classList.toggle('has-games', l.length > 0);
+    $('count').textContent = l.length ? String(l.length) : '';
     if (!l.length) return;
-    var h = document.createElement('h2'); h.textContent = 'Your games'; el.appendChild(h);
+    // first, a tile to add another
+    var add = el('label', 'card add'); add.htmlFor = 'file'; add.tabIndex = 0;
+    add.appendChild(el('span', 'icon sq', '<span class="plus sq">' + ICONS.plus + '</span>'));
+    add.appendChild(el('span', 'nm', 'Add a game'));
+    add.appendChild(el('span', 'sy', 'Drop or choose a file'));
+    add.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+    grid.appendChild(add);
     l.forEach(function (g) {
-      var row = document.createElement('div'); row.className = 'item';
-      var ic;
-      if (g.icon) { ic = document.createElement('img'); ic.src = g.icon; ic.alt = ''; }
-      else { ic = document.createElement('span'); ic.style.background = 'linear-gradient(135deg, hsl(' + g.hue + ' 70% 58%), hsl(' + ((g.hue + 40) % 360) + ' 60% 28%))'; }
-      ic.className = 'ic';
-      var nm = document.createElement('span'); nm.className = 'nm';
-      var b = document.createElement('b'); b.textContent = g.name;
-      var s = document.createElement('span'); s.className = 'muted small'; s.textContent = (byCore[g.core] || [0, g.core])[1];
-      nm.appendChild(b); nm.appendChild(s);
-      var acts = document.createElement('span'); acts.className = 'acts';
-      var play = document.createElement('button'); play.className = 'pill small'; play.type = 'button'; play.textContent = 'Play';
-      play.onclick = function () { if (inJulios) tell({ type: 'emulation-open', id: g.id }); else location.search = '?rom=' + g.id; };
-      var ed = document.createElement('button'); ed.className = 'pill ghost small'; ed.type = 'button'; ed.textContent = 'Edit';
-      ed.onclick = function (e) {
+      var card = el('div', 'card'); card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', 'Play ' + g.name);
+      var ic = el('span', 'icon sq');
+      var img = document.createElement('img'); img.alt = ''; img.draggable = false;
+      img.src = g.icon || nameIcon(Object.assign({}, g, { tint: g.tint, tint2: g.tint2 }));
+      ic.appendChild(img); ic.appendChild(el('span', 'glare'));
+      var more = el('button', 'more sq', ICONS.dots); more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
+      var menu = el('div', 'menu sq'); menu.setAttribute('role', 'menu');
+      var mPlay = el('button', 'sq', ICONS.play + 'Play'), mEdit = el('button', 'sq', ICONS.edit + 'Edit name and picture'), mRm = el('button', 'sq bad', ICONS.bin + 'Remove');
+      [mPlay, mEdit, mRm].forEach(function (b) { b.type = 'button'; menu.appendChild(b); });
+      card.appendChild(ic); card.appendChild(more); card.appendChild(menu);
+      card.appendChild(el('span', 'nm')).textContent = g.name;
+      card.appendChild(el('span', 'sy')).textContent = (byCore[g.core] || [0, g.core])[1];
+      var play = function () { shut(); if (inJulios) tell({ type: 'emulation-open', id: g.id }); else location.search = '?rom=' + g.id; };
+      card.onclick = function (e) { if (menu.contains(e.target) || more.contains(e.target)) return; play(); };
+      card.onkeydown = function (e) { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); play(); } };
+      more.onclick = function (e) {
+        e.stopPropagation();
+        if (openCard === card) return shut();
+        shut(); card.classList.add('open'); openCard = card;
+        mRm.className = 'sq bad'; mRm.innerHTML = ICONS.bin + 'Remove';
+      };
+      mPlay.onclick = play;
+      mEdit.onclick = function () {
+        shut();
         var r = ic.getBoundingClientRect();
         openStage(Object.assign({}, g), { edit: true, from: { x: r.left + r.width / 2, y: r.top + r.height / 2 } });
       };
-      var rm = document.createElement('button'); rm.className = 'pill ghost small'; rm.type = 'button'; rm.textContent = 'Remove';
-      rm.onclick = function () {
-        if (!confirm('Remove ' + g.name + ' from this browser? Its saves stay.')) return;
-        del(g.id).catch(function () {}).then(function () { setList(list().filter(function (x) { return x.id !== g.id; })); draw(); tell({ type: 'emulation-changed', id: g.id }); });
+      mRm.onclick = function (e) {
+        e.stopPropagation();
+        if (!mRm.classList.contains('sure')) { mRm.className = 'sq sure'; mRm.innerHTML = ICONS.bin + 'Remove from this browser'; return; }
+        shut();
+        card.style.transition = 'opacity .25s, transform .25s'; card.style.opacity = '0'; card.style.transform = 'scale(.92)';
+        del(g.id).catch(function () {}).then(function () {
+          setList(list().filter(function (x) { return x.id !== g.id; }));
+          setTimeout(draw, 220); tell({ type: 'emulation-changed', id: g.id });
+        });
       };
-      acts.appendChild(play); acts.appendChild(ed); acts.appendChild(rm);
-      row.appendChild(ic); row.appendChild(nm); row.appendChild(acts);
-      el.appendChild(row);
+      tilt(card);
+      grid.appendChild(card);
     });
   }
+  // three real cartridges, for the drop card and the sheet you drop on
+  (function () {
+    var trio = [['gb', 205, 'gbc'], ['snes', 352, 'snes'], ['n64', 28, 'n64']];
+    document.querySelectorAll('.carts').forEach(function (box) {
+      trio.forEach(function (t, i) {
+        var g = { name: ' ', core: t[0], hue: t[1] };
+        box.querySelector('.c' + (i + 1)).src = front(shapeFor(t[2]), g, null);
+      });
+    });
+  })();
   window.addEventListener('storage', function (e) { if (e.key === LIST) draw(); });
 
   // ---- playing one ----
