@@ -56,7 +56,7 @@
   .wall { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1s ease; }
   .wall.ready { opacity: .78; }
   .desk { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s ease; }
-  .desk.ready { opacity: 1; }
+  .desk.ready { opacity: .9; }
   .wall-veil { position: absolute; inset: 0; background:
       radial-gradient(ellipse 46% 34% at 50% 47%, rgb(16 17 21 / .86), rgb(16 17 21 / .5) 60%, transparent 100%),
       linear-gradient(rgb(16 17 21 / .15), transparent 30%, transparent 62%, var(--bg) 96%); }
@@ -279,7 +279,7 @@
 <body>
 <div class="aura" aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="wash"></i><i class="horizon"></i><i class="grain"></i></div>
 <div class="home">
-  <div class="backdrop" aria-hidden="true"><canvas class="wall" id="wall"></canvas><div class="wall-veil"></div><canvas class="desk" id="desk"></canvas></div>
+  <div class="backdrop" aria-hidden="true"><canvas class="wall" id="wall"></canvas><canvas class="desk" id="desk"></canvas><div class="wall-veil"></div></div>
   <section class="intro">
     <h1>Julio's Emulator</h1>
     <p class="lede">Drop a game you own anywhere on this page, or choose one.</p>
@@ -1696,19 +1696,19 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .8;
   const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
-  scene.environmentIntensity = .55;
+  scene.environmentIntensity = .3;
 
   // world units are CSS pixels; the table is the y = 0 plane, -z is up the screen
-  const cam = new THREE.PerspectiveCamera(22, 1, 10, 20000);
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 20000);
+  const key = new THREE.DirectionalLight(0xe9e4ff, 1.9);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 10; key.shadow.blurSamples = 16;
   key.shadow.bias = -0.0004; key.shadow.normalBias = 1.5;
   scene.add(key, key.target);
-  scene.add(new THREE.HemisphereLight(0xd8d2ff, 0x1a1530, .5));
+  scene.add(new THREE.HemisphereLight(0xb9b2e6, 0x101015, .35));
   const table = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: .45 }));
   table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
 
@@ -1726,7 +1726,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   let segLen = 10, total = 900, rad = 4.5;
   const P = [], Q = [];
   for (let i = 0; i <= SEG; i++) { P.push(new THREE.Vector2()); Q.push(new THREE.Vector2()); }
-  const cableMat = new THREE.MeshPhysicalMaterial({ color: 0xd9d3e6, roughness: .45, clearcoat: .3, clearcoatRoughness: .4 });
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0xb9b3c8, roughness: .55 });
   let cable = null;
 
   let W = 0, H = 0, scale = 1, anchor = new THREE.Vector2(), yaw = THREE.MathUtils.degToRad(-14);
@@ -1751,16 +1751,17 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     const r = canvas.getBoundingClientRect(); W = r.width; H = r.height;
     if (!W || !H) return;
     renderer.setSize(W, H, false);
-    cam.aspect = W / H;
-    const dist = (H / 2) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    // flat-on and orthographic: one pixel of the screen is one unit of the table
+    cam.left = -W / 2; cam.right = W / 2; cam.top = H / 2; cam.bottom = -H / 2;
+    const dist = 4000;
     // looking down at the table, leaning back a touch so the near edges show
-    const lean = THREE.MathUtils.degToRad(9);
+    const lean = THREE.MathUtils.degToRad(8);
     cam.position.set(0, dist * Math.cos(lean), dist * Math.sin(lean));
     cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     table.scale.set(W * 4, H * 4, 1);
-    key.position.set(-W * .12, 1600, -H * .25); key.target.position.set(0, 0, 0);
-    const sc = key.shadow.camera; sc.left = -W; sc.right = W; sc.top = H; sc.bottom = -H; sc.near = 100; sc.far = 4000; sc.updateProjectionMatrix();
-    scale = Math.max(150, Math.min(290, W * .2)) / MW;
+    key.position.set(-W * .55, 1300, -H * .8); key.target.position.set(0, 0, 0);
+    const sc = key.shadow.camera; sc.left = -W * 1.2; sc.right = W * 1.2; sc.top = H * 1.4; sc.bottom = -H * 1.4; sc.near = 100; sc.far = 6000; sc.updateProjectionMatrix();
+    scale = Math.max(130, Math.min(230, W * .15)) / MW;
     model.scale.setScalar(scale); model.position.y = -box.min.y * scale;
     rad = 0.062 * scale;
     const top = onTable(r.left + W / 2, r.top, new THREE.Vector2());
@@ -1832,7 +1833,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
       const t = i / SEG, rise = Math.pow(Math.max(0, (t - .86) / .14), 2);
       pts[i].set(P[i].x, rad + rise * (lift + .2 * scale * .36), P[i].y);
     }
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), SEG * 3, rad, 10, false);
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), SEG * 3, rad, 14, false);
     if (!cable) { cable = new THREE.Mesh(g, cableMat); cable.castShadow = true; cable.receiveShadow = true; scene.add(cable); }
     else { cable.geometry.dispose(); cable.geometry = g; }
   }
