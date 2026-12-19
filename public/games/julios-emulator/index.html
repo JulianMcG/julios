@@ -672,22 +672,10 @@
     } else if (art) {
       body = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#111"/><image href="' + art + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"/>';
     } else {
-      var c1 = g.tint ? 'rgb(' + g.tint.join(',') + ')' : 'hsl(' + (g.hue == null ? 225 : g.hue) + ' 78% 56%)';
-      var c2 = g.tint2 ? 'rgb(' + g.tint2.join(',') + ')' : 'hsl(' + (((g.hue == null ? 225 : g.hue) + 40) % 360) + ' 70% 22%)';
-      var fs = s.disc ? 8.6 : Math.min(w * .13, h * .16), max = s.disc ? 16 : Math.max(6, Math.floor(w * .84 / (fs * .56)));
-      var words = (g.name || '?').split(/\s+/), lns = [], cur = '';
-      words = words.map(function (wd) { return wd.length > max ? wd.slice(0, max - 1) + '…' : wd; });
-      words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length > max && cur) { lns.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); });
-      if (cur) lns.push(cur);
-      var most = s.disc ? 2 : 3;
-      if (lns.length > most) { lns = lns.slice(0, most); lns[most - 1] = lns[most - 1].replace(/.{0,2}$/, '…'); }
-      var tx = s.disc ? 60 : x + w * .08, anchor = s.disc ? 'middle' : 'start';
-      var ty = s.disc ? 87 + fs : y + h - h * .09 - (lns.length - 1) * fs * 1.06;
-      body = '<defs><radialGradient id="lg" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></radialGradient></defs>' +
-        '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#lg)"/>' +
-        '<circle cx="' + f2(x + w * .85) + '" cy="' + f2(y + h * .12) + '" r="' + f2(Math.min(w, h) * .55) + '" fill="rgba(255,255,255,.12)"/>' +
-        (s.disc ? '' : '<text x="' + f2(tx) + '" y="' + f2(y + h * .1 + fs * .45) + '" font-family="Helvetica Neue,Arial,sans-serif" font-size="' + f2(fs * .42) + '" font-weight="700" fill="rgba(255,255,255,.75)" letter-spacing=".06em">' + esc((byCore[g.core] || [0, 0, ''])[2]) + '</text>') +
-        lns.map(function (ln, i) { return '<text x="' + f2(tx) + '" y="' + f2(ty + i * fs * 1.06) + '" text-anchor="' + anchor + '" font-family="Helvetica Neue,Arial,sans-serif" font-size="' + f2(fs) + '" font-weight="800" fill="#fff" letter-spacing="-.01em">' + esc(ln) + '</text>'; }).join('');
+      // its name on its own colours, drawn in the Julio's font (see nameArt)
+      body = s.disc
+        ? '<image href="' + nameArt(g, 120, 120, 'disc') + '" x="0" y="0" width="120" height="120"/>'
+        : '<image href="' + nameArt(g, w, h, 'label') + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="none"/>';
     }
     return clip + '<g clip-path="url(#lc)">' + body + '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#sh)"/></g>';
   }
@@ -839,10 +827,76 @@
     });
   }
   // without a picture, the label's own look makes its icon too
-  function nameIcon(g) {
-    var s = { L: [0, 0, 100, 100, 0], w: 100, h: 100 };
-    return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="300" height="300"><defs><linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + label(s, g, null) + '</svg>');
+  function nameIcon(g) { return nameArt(g, 100, 100, 'icon'); }
+  // A game's name on its own colours, with the outline of its console's cartridge in
+  // the corner, in Pacaembu (the Julio's font). It's drawn on a canvas because a font
+  // from the page can't be used inside an SVG picture. Until the font has come in it
+  // draws with the fallback, then everything is drawn again (fontsIn below).
+  var arts = {}, FONT = "pacaembu, system-ui, sans-serif";
+  function nameArt(g, w, h, kind) {
+    var key = [g.name, g.core, g.variant, g.hue, g.tint, g.tint2, g.tag, w, h, kind].join('|');
+    if (arts[key]) return arts[key];
+    var size = kind === 'icon' ? 360 : kind === 'big' ? 600 : 640, k = size / Math.max(w, h), W = Math.round(w * k), H = Math.round(h * k);
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), hue = g.hue == null ? 225 : g.hue;
+    var c1 = g.tint ? 'rgb(' + g.tint.join(',') + ')' : 'hsl(' + hue + ' 78% 56%)';
+    var c2 = g.tint2 ? 'rgb(' + g.tint2.join(',') + ')' : 'hsl(' + ((hue + 40) % 360) + ' 70% 22%)';
+    var gr = x.createRadialGradient(W * .3, H * .25, 0, W * .3, H * .25, Math.max(W, H));
+    gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+    x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    // the console's cartridge, big and pale in the top corner, where the circle used to be
+    if (kind !== 'disc' && typeof Path2D !== 'undefined') {
+      var sh = shapeFor(g.variant || g.core), sc = Math.min(W, H) * 1.02 / Math.max(sh.w, sh.h);
+      x.save();
+      x.translate(W * .78, H * .2); x.rotate(-.2); x.scale(sc, sc); x.translate(-sh.w / 2, -sh.h / 2);
+      x.fillStyle = 'rgba(255,255,255,.13)';
+      x.fill(new Path2D(sh.path), 'evenodd');
+      x.restore();
+    }
+    var disc = kind === 'disc', fs = disc ? 8.6 * k : Math.min(W * .13, H * .16), pad = W * .08, maxW = disc ? W * .5 : W * .84;
+    if (kind === 'icon' || kind === 'big') fs = W * .135;
+    var tag = g.tag != null ? g.tag : (byCore[g.core] || [0, 0, ''])[2];
+    if (!disc && tag) {
+      x.font = '700 ' + (fs * .42) + 'px ' + FONT; x.fillStyle = 'rgba(255,255,255,.75)';
+      if ('letterSpacing' in x) x.letterSpacing = (fs * .42 * .06) + 'px';
+      x.fillText(tag, pad, H * .1 + fs * .45);
+    }
+    x.font = '700 ' + fs + 'px ' + FONT; x.fillStyle = '#fff';
+    if ('letterSpacing' in x) x.letterSpacing = (-fs * .015) + 'px';
+    // wrapped to fit, three lines at most (two on a disc), ending in … if it runs over
+    var fits = function (t) { return x.measureText(t).width <= maxW; };
+    var cut = function (t) { while (t.length > 1 && !fits(t + '…')) t = t.slice(0, -1); return t + '…'; };
+    var lns = [], line = '';
+    String(g.name || '?').split(/\s+/).forEach(function (wd) {
+      if (!fits(wd)) wd = cut(wd);
+      var next = line ? line + ' ' + wd : wd;
+      if (fits(next) || !line) line = next; else { lns.push(line); line = wd; }
+    });
+    if (line) lns.push(line);
+    var most = disc ? 2 : 3;
+    if (lns.length > most) { lns = lns.slice(0, most); lns[most - 1] = cut(lns[most - 1]); }
+    var lh = fs * 1.04;
+    if (disc) {
+      x.textAlign = 'center';
+      lns.forEach(function (t, i) { x.fillText(t, W / 2, (87 * k + fs) + i * lh); });
+    } else {
+      var ty = H - H * .09 - (lns.length - 1) * lh;
+      lns.forEach(function (t, i) { x.fillText(t, pad, ty + i * lh); });
+    }
+    var url = c.toDataURL('image/webp', .9);
+    if (url.indexOf('data:image/webp') !== 0) url = c.toDataURL('image/png');
+    return (arts[key] = url);
   }
+  var fontsIn = (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 20px pacaembu')]) : Promise.resolve()).catch(function () {});
+  fontsIn.then(function () {
+    arts = {};
+    if (cur) paint(cur.g);
+    // games added before this have their made icons kept in the list: draw them again in the new style
+    var l = list(), changed = false;
+    l.forEach(function (e) { if (!e.art) { var n = nameIcon(e); if (n !== e.icon) { e.icon = n; changed = true; } } });
+    if (changed) { try { setList(l); tell({ type: 'emulation-changed' }); } catch (e) { /* (no room: they keep their old ones) */ } }
+    if (!rom) draw();
+  });
   var colour = function (a) { return 'rgb(' + a.join(' ') + ')'; };
   function setAura(g, now) {
     if (!g || !g.tint) return;           // (no new colours: keep the last ones, so a fade-out stays that colour)
@@ -1100,7 +1154,7 @@
   $('cadd').onclick = function () {
     if (!cur || stage.classList.contains('leaving')) return;
     var c = cur, g = c.g;
-    if (!g.icon || g.made) { g.icon = nameIcon(g); }
+    if (!g.icon || g.made || !g.art) { g.icon = nameIcon(g); }
     var entry = { id: g.id, name: g.name, file: g.file, core: g.core, variant: g.variant, size: g.size, added: g.added || Date.now(), hue: g.hue, icon: g.icon, tint: g.tint, tint2: g.tint2 };
     if (g.art && !g.made) entry.art = g.art;
     var stored = c.edit ? Promise.resolve() : put(g.id, c.file);
@@ -1345,7 +1399,7 @@
       var ic = el('span', 'icon'), fc = el('span', 'face');
       fc.dataset.r = '12'; fc.dataset.b = 'rgba(255,255,255,.1)';
       var img = document.createElement('img'); img.alt = ''; img.draggable = false;
-      img.src = g.icon || nameIcon(Object.assign({}, g, { tint: g.tint, tint2: g.tint2 }));
+      img.src = g.art && g.icon ? g.icon : nameIcon(g);
       fc.appendChild(img); ic.appendChild(fc);
       card.appendChild(ic);
       var row = el('span', 'row'), nm = el('span', 'nm'), dots = el('button', 'dots', ICONS.dots);
@@ -1409,6 +1463,15 @@
     Promise.race([wall.ready, new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () { setTimeout(go, 900); });
   }, 300);
   smoothIn(document);
+  if (q.get('icon') === 'emulator' && !/(^|\.)julios\.games$/.test(location.hostname)) {
+    fontsIn.then(function () {
+      arts = {};
+      var im = new Image(); im.src = nameArt({ name: "Julio's Emulator", core: 'snes', tag: '', tint: [124, 108, 255], tint2: [40, 28, 120] }, 100, 100, 'big');
+      im.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:600px;z-index:99';
+      document.body.appendChild(im);
+    });
+    return;
+  }
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
   get(rom).then(function (blob) {
