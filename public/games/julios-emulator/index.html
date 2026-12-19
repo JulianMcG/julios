@@ -55,8 +55,6 @@
   .backdrop { position: absolute; left: 0; right: 0; top: 0; height: 100vh; min-height: 560px; z-index: 0; pointer-events: none; overflow: hidden; }
   .wall { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1s ease; }
   .wall.ready { opacity: .78; }
-  .desk { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s ease; }
-  .desk.ready { opacity: .9; }
   .wall-veil { position: absolute; inset: 0; background:
       radial-gradient(ellipse 46% 34% at 50% 47%, rgb(16 17 21 / .86), rgb(16 17 21 / .5) 60%, transparent 100%),
       linear-gradient(rgb(16 17 21 / .15), transparent 30%, transparent 62%, var(--bg) 96%); }
@@ -65,6 +63,8 @@
       linear-gradient(rgb(16 17 21 / .15), transparent 25%, rgb(16 17 21 / .7) 45%, var(--bg) 62%); }
   .home > :not(.backdrop) { position: relative; z-index: 1; }
   .home > .intro { z-index: 2; }
+  .home > canvas.desk { position: absolute; left: 0; top: 0; width: 100%; height: 100vh; min-height: 560px; z-index: 5; pointer-events: none; display: block; opacity: 0; transition: opacity .8s ease; }
+  .home > canvas.desk.ready { opacity: 1; }
   .intro { min-height: calc(100vh - 108px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 4vh; }
   body.has-games .intro { min-height: 0; padding: 9vh 0 7vh; }
   .intro h1 { font-size: 44px; line-height: 1.05; letter-spacing: -0.03em; }
@@ -279,7 +279,7 @@
 <body>
 <div class="aura" aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="wash"></i><i class="horizon"></i><i class="grain"></i></div>
 <div class="home">
-  <div class="backdrop" aria-hidden="true"><canvas class="wall" id="wall"></canvas><canvas class="desk" id="desk"></canvas><div class="wall-veil"></div></div>
+  <div class="backdrop" aria-hidden="true"><canvas class="wall" id="wall"></canvas><div class="wall-veil"></div></div>
   <section class="intro">
     <h1>Julio's Emulator</h1>
     <p class="lede">Drop a game you own anywhere on this page, or choose one.</p>
@@ -303,6 +303,7 @@
     <h2>Your games <span id="count"></span></h2>
     <div class="grid" id="list"></div>
   </section>
+  <canvas class="desk" id="desk" aria-hidden="true"></canvas>
 </div>
 <div class="over-sheet" aria-hidden="true" data-r="22" data-b="rgba(255,255,255,.35)" data-bw="1.5"><span class="drop-pill" data-r="pill"><span class="lbl">Drop it to add it</span></span></div>
 
@@ -1696,7 +1697,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .8;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .9;
   const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
@@ -1722,14 +1723,17 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   model.position.y = -box.min.y;
 
   // the cable: a chain of points lying on the table, solved every frame
-  const SEG = 90, R = 1;  // R: scale factor, set on layout
-  let segLen = 10, total = 900, rad = 4.5;
+  // the cable comes out of a hole just above the top edge, like off a reel: points before
+  // `first` are still on the reel, and more of them come out whenever it's pulled tight
+  const SEG = 200;
+  let first = 0;
+  let segLen = 10, total = 900, rad = 4.5, extra = 0;
   const P = [], Q = [];
   for (let i = 0; i <= SEG; i++) { P.push(new THREE.Vector2()); Q.push(new THREE.Vector2()); }
   const cableMat = new THREE.MeshStandardMaterial({ color: 0xb9b3c8, roughness: .55 });
   let cable = null;
 
-  let W = 0, H = 0, scale = 1, anchor = new THREE.Vector2(), yaw = THREE.MathUtils.degToRad(-14);
+  let W = 0, H = 0, scale = 1, anchor = new THREE.Vector2(), edge = new THREE.Vector2(), yaw = THREE.MathUtils.degToRad(-14);
   const pos = new THREE.Vector2(), target = new THREE.Vector2(), vel = new THREE.Vector2();
   let lift = 0, liftTo = 0, tiltX = 0, tiltZ = 0, placed = false;
 
@@ -1765,31 +1769,49 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     model.scale.setScalar(scale); model.position.y = -box.min.y * scale;
     rad = 0.062 * scale;
     const top = onTable(r.left + W / 2, r.top, new THREE.Vector2());
-    anchor.set(top.x, top.y - 60);
+    edge.set(top.x, top.y - 40); anchor.copy(edge);
     if (!placed) { start(); placed = true; } else keepIn();
     wake();
   }
 
   function start() {
     const r = canvas.getBoundingClientRect();
-    onTable(r.left + W * .78, r.top + H * .72, pos); target.copy(pos);
+    const h1 = document.querySelector('.intro h1'), t = h1 ? h1.getBoundingClientRect() : { left: r.left + W * .4, right: r.left + W * .6, top: r.top + H * .3, bottom: r.top + H * .36, height: H * .06 };
+    // just to the right of the title
+    const half = MW * scale * .55;
+    const sx = Math.min(r.right - half - 24, t.right + 48 + half), sy = t.top + t.height / 2;
+    onTable(sx, sy, pos); target.copy(pos);
+    const over0 = onTable(Math.min(r.right - 30, t.right + 30), Math.max(r.top + 6, t.top - 44), new THREE.Vector2());
+    yaw = THREE.MathUtils.clamp(Math.atan2(-(over0.x - pos.x), -(over0.y - pos.y)), -.8, .8);
     const end = plug(new THREE.Vector2());
-    const straight = anchor.distanceTo(end);
-    total = straight * 1.55; segLen = total / SEG;
-    // a loose S between the two ends, with just enough sway to use up the cable's length
-    const dir = end.clone().sub(anchor), n = new THREE.Vector2(-dir.y, dir.x).normalize();
-    const shape = (a, i) => anchor.clone().lerp(end, Math.min(1, i / SEG)).addScaledVector(n, a * Math.sin(Math.min(1, i / SEG) * Math.PI * 2.4) * Math.sin(Math.min(1, i / SEG) * Math.PI));
-    const len = (a) => { let L = 0, prev = shape(a, 0); for (let i = 1; i <= SEG; i++) { const c = shape(a, i); L += c.distanceTo(prev); prev = c; } return L; };
-    let lo = 0, hi = straight;
-    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (len(m) < total) lo = m; else hi = m; }
+    // the cable goes up and over the title, never across it: through a point above its right end
+    const over = onTable(Math.min(r.right - 30, t.right + 30), Math.max(r.top + 6, t.top - 44), new THREE.Vector2());
+    const mid = edge.clone().add(end).multiplyScalar(.5), ctrl = over.clone().multiplyScalar(2).sub(mid);
+    const bez = (u) => new THREE.Vector2(
+      (1 - u) * (1 - u) * edge.x + 2 * (1 - u) * u * ctrl.x + u * u * end.x,
+      (1 - u) * (1 - u) * edge.y + 2 * (1 - u) * u * ctrl.y + u * u * end.y);
+    const shape = (amp, i) => {
+      const u = Math.min(1, i / SEG), p = bez(u), q = bez(Math.min(1, u + .001)).sub(bez(Math.max(0, u - .001)));
+      const n = new THREE.Vector2(-q.y, q.x).normalize();
+      return p.addScaledVector(n, amp * Math.sin(u * Math.PI * 3) * Math.pow(Math.sin(u * Math.PI), 1.6));
+    };
+    const len = (amp) => { let L = 0, prev = shape(amp, 0); for (let i = 1; i <= SEG; i++) { const c = shape(amp, i); L += c.distanceTo(prev); prev = c; } return L; };
+    const want = len(0) * 1.12;
+    let lo = 0, hi = 40;  // a little sway, never enough to reach the title
+    for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (len(m) < want) lo = m; else hi = m; }
     // lay the points out evenly along that curve
     const fine = [], acc = [0];
-    for (let i = 0; i <= SEG * 8; i++) { fine.push(shape(lo, i / 8)); if (i) acc.push(acc[i - 1] + fine[i].distanceTo(fine[i - 1])); }
-    const L = acc[acc.length - 1]; segLen = L / SEG; total = L;
-    for (let i = 0, j = 0; i <= SEG; i++) {
-      const want = i * segLen; while (j < acc.length - 2 && acc[j + 1] < want) j++;
-      const t = (want - acc[j]) / ((acc[j + 1] - acc[j]) || 1);
-      P[i].copy(fine[j]).lerp(fine[j + 1], Math.min(1, t)); Q[i].copy(P[i]);
+    for (let i = 0; i <= 1600; i++) fine.push(shape(lo, i / 1600 * SEG));
+    for (let i = 1; i < fine.length; i++) acc.push(acc[i - 1] + fine[i].distanceTo(fine[i - 1]));
+    const L = acc[acc.length - 1];
+    // enough cable on the reel to reach any corner of the page
+    segLen = Math.max(L / SEG, Math.hypot(W, H) * 1.1 / SEG); total = SEG * segLen;
+    const n = Math.min(SEG, Math.max(2, Math.round(L / segLen))); first = SEG - n;
+    for (let i = 0; i < first; i++) { P[i].copy(edge); Q[i].copy(edge); }
+    for (let k = 0, j = 0; k <= n; k++) {
+      const w = k * L / n; while (j < acc.length - 2 && acc[j + 1] < w) j++;
+      const f = (w - acc[j]) / ((acc[j + 1] - acc[j]) || 1);
+      const i = first + k; P[i].copy(fine[j]).lerp(fine[j + 1], Math.min(1, f)); Q[i].copy(P[i]);
     }
     for (let k = 0; k < 60; k++) solve();
   }
@@ -1799,41 +1821,45 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     onTable(r.left + 40, r.top + 40, a); onTable(r.right - 40, r.bottom - 40, b);
     target.x = Math.min(Math.max(target.x, a.x), b.x); target.y = Math.min(Math.max(target.y, a.y), b.y);
     // the cable only reaches so far
-    const end = plug(new THREE.Vector2()), d = end.distanceTo(anchor), most = total * .96;
+    const end = plug(new THREE.Vector2()), d = end.distanceTo(anchor);
+    const most = total * .96;
     if (d > most) { const off = target.clone().sub(pos); const pull = end.clone().sub(anchor).setLength(most).add(anchor); target.copy(pull.sub(end).add(pos)).add(off.multiplyScalar(0)); }
   }
 
   function solve() {
-    for (let i = 1; i < SEG; i++) {
+    for (let i = first + 1; i < SEG; i++) {
       const p = P[i], q = Q[i], vx = (p.x - q.x) * .86, vy = (p.y - q.y) * .86;  // the table's grip
       q.copy(p); p.x += vx; p.y += vy;
     }
-    P[0].copy(anchor); plug(P[SEG]);
+    for (let i = 0; i <= first; i++) P[i].copy(anchor);
+    plug(P[SEG]);
     for (let it = 0; it < 24; it++) {
-      for (let i = 0; i < SEG; i++) {
+      for (let i = first; i < SEG; i++) {
         const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6;
         if (d <= segLen) continue;  // a cable pulls, it never pushes
         const f = (d - segLen) / d * .5;
-        if (i > 0) { a.x += dx * f; a.y += dy * f; }
+        if (i > first) { a.x += dx * f; a.y += dy * f; }
         if (i + 1 < SEG) { b.x -= dx * f; b.y -= dy * f; }
       }
       // a little stiffness, so it bends in wide curves and never kinks
-      for (let i = 0; i + 2 <= SEG; i++) {
+      for (let i = first; i + 2 <= SEG; i++) {
         const a = P[i], b = P[i + 2], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6, m = segLen * 1.72;
-        if (d < m) { const f = (d - m) / d * .3; if (i > 0) { a.x += dx * f; a.y += dy * f; } if (i + 2 < SEG) { b.x -= dx * f; b.y -= dy * f; } }
+        if (d < m) { const f = (d - m) / d * .3; if (i > first) { a.x += dx * f; a.y += dy * f; } if (i + 2 < SEG) { b.x -= dx * f; b.y -= dy * f; } }
       }
-      P[0].copy(anchor); plug(P[SEG]);
+      P[first].copy(anchor); plug(P[SEG]);
     }
+    // pulled tight at the hole: let more cable out
+    while (first > 0 && P[first + 1].distanceTo(anchor) > segLen * 1.35) { first--; P[first].copy(anchor); Q[first].copy(anchor); }
   }
 
-  const pts = []; for (let i = 0; i <= SEG; i++) pts.push(new THREE.Vector3());
   function drawCable() {
     // it rises off the table to meet the plug when the controller is lifted
-    for (let i = 0; i <= SEG; i++) {
-      const t = i / SEG, rise = Math.pow(Math.max(0, (t - .86) / .14), 2);
-      pts[i].set(P[i].x, rad + rise * (lift + .2 * scale * .36), P[i].y);
+    const pts = [];
+    for (let i = first; i <= SEG; i++) {
+      const rise = Math.pow(Math.max(0, 1 - (SEG - i) / 14), 2);
+      pts.push(new THREE.Vector3(P[i].x, rad + rise * (lift + .2 * scale * .36), P[i].y));
     }
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), SEG * 3, rad, 14, false);
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), (SEG - first) * 3, rad, 14, false);
     if (!cable) { cable = new THREE.Mesh(g, cableMat); cable.castShadow = true; cable.receiveShadow = true; scene.add(cable); }
     else { cable.geometry.dispose(); cable.geometry = g; }
   }
@@ -1841,7 +1867,10 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   // dragging
   let grab = null, raf = 0, still = 0;
   const off = new THREE.Vector2(), pt = new THREE.Vector2(), last = new THREE.Vector2();
-  const busy = (el) => el && el.closest && el.closest('button, a, label, input, select, textarea, .grid > *, [role="dialog"], .ask');
+  // it sits on top of the page, so it wins wherever it is; only an open dialog comes first
+  const busy = (el) => el && el.closest && el.closest('[role="dialog"], .ask');
+  let swallow = false;
+  addEventListener('click', (e) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
   const overPad = (e) => {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -1852,7 +1881,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !live() || busy(e.target) || !overPad(e)) return;
     e.preventDefault();
-    grab = e.pointerId; onTable(e.clientX, e.clientY, pt); off.copy(pos).sub(pt); last.copy(pt);
+    swallow = true; grab = e.pointerId; onTable(e.clientX, e.clientY, pt); off.copy(pos).sub(pt); last.copy(pt);
     liftTo = .14 * scale; document.documentElement.style.cursor = 'grabbing'; wake();
   }, true);
   addEventListener('pointermove', (e) => {
@@ -1884,7 +1913,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     solve(); drawCable();
     renderer.render(scene, cam);
     let moving = grab != null || pos.distanceTo(target) > .05 || Math.abs(lift - liftTo) > .05 || Math.abs(tiltX) + Math.abs(tiltZ) > .002;
-    if (!moving) for (let i = 1; i < SEG; i++) if (P[i].distanceToSquared(Q[i]) > .0004) { moving = true; break; }
+    if (!moving) for (let i = first + 1; i < SEG; i++) if (P[i].distanceToSquared(Q[i]) > .0004) { moving = true; break; }
     still = moving ? 0 : still + 1;
     if (still < 20) raf = requestAnimationFrame(frame);
   }
