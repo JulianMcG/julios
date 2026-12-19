@@ -8,6 +8,7 @@ import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
+import { newest } from '../fresh.js';
 import Hero from '../components/Hero.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
 
@@ -299,20 +300,24 @@ export default function Explore({ data, category }) {
   if (ready && (!planned.current || (!still && planned.current.stats !== stats)))
     planned.current = { stats, rows: planExplore(data, stats) };
   const rows = planned.current?.rows;
+  const fresh = useMemo(() => newest(data), [data]);
   // (Trending moves every minute, so the rows under it are trimmed again when it does)
   const shown = useMemo(() => apart([
     { key: 'trending', title: 'Trending', games: trending, fixed: true },
+    // (just under Trending: only shows with 4 or more new games left once Trending's are taken out)
+    { key: 'new', title: 'New', games: fresh, seeAll: '/explore/new', least: 4 },
     ...(rows || []),
     ...(ready ? [{ key: 'all', title: 'All Games', games: data.games, seeAll: '/explore/all' }] : []),
-  ]), [trending, rows, ready, data]);
+  ]), [trending, fresh, rows, ready, data]);
   if (category) {
-    const games = category === 'all' ? data.games : inCategory(data, category);
+    const games = category === 'all' ? data.games : category === 'new' ? fresh : inCategory(data, category);
+    const title = { all: 'All Games', new: 'New' }[category] || label(category);
     return (
       <div className="page-inner">
         <button type="button" className="back-link" onClick={() => navigate('/explore')}>
           <Icon icon={ArrowLeft01Icon} size={18} /> <span className="lbl">Explore</span>
         </button>
-        <h1 className="page-title">{category === 'all' ? 'All Games' : label(category)}</h1>
+        <h1 className="page-title">{title}</h1>
         <p className="muted">{games.length} games</p>
         <Grid games={games} />
       </div>

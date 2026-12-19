@@ -36,7 +36,7 @@ export default function App() {
 
   // nothing at this address: not a page, or not yours to see
   const missing = page.page === 'missing' || (page.page === 'dev' && !DEVS.includes(user?.username?.toLowerCase()))
-    || (page.page === 'explore' && page.category && page.category !== 'all' && data && !inCategory(data, page.category).length);
+    || (page.page === 'explore' && page.category && page.category !== 'all' && page.category !== 'new' && data && !inCategory(data, page.category).length);
   const tab = missing ? 'missing' : page.page === 'dev' ? 'dev' : page.page === 'legal' ? 'legal' : page.page === 'search' ? 'search' : page.page === 'explore' || !user ? 'explore' : 'foryou';
 
   const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '');
