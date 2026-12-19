@@ -99,11 +99,11 @@
     background: rgb(16 17 21 / .62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 0; transform: scale(.9); transition: opacity .15s, transform .15s, background .15s; }
   .card:hover .more, .card.open .more, .more:focus-visible { opacity: 1; transform: scale(1); }
   .more:hover { background: rgb(16 17 21 / .85); }
-  .menu { position: absolute; top: 44px; right: -6px; z-index: 5; width: 196px; padding: 6px; --r: 16px; background: var(--surface-2, #26262c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 18px 40px rgb(0 0 0 / .5);
+  .menu { position: absolute; top: 44px; right: -6px; z-index: 5; width: 208px; padding: 6px; --r: 16px; background: var(--surface-2, #26262c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 18px 40px rgb(0 0 0 / .5);
     display: none; flex-direction: column; gap: 2px; transform-origin: top right; animation: pop .16s cubic-bezier(.2,.9,.3,1.2); }
   .card.open .menu { display: flex; }
   @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } }
-  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; --r: 10px; font-size: 14px; text-align: left; color: var(--text); transition: background .12s; }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; white-space: nowrap; padding: 9px 10px; --r: 10px; font-size: 14px; text-align: left; color: var(--text); transition: background .12s; }
   .menu button:hover { background: rgb(255 255 255 / .07); }
   .menu button.bad { color: #ff8a8a; }
   .menu button.sure { background: #e5484d; color: #fff; }
@@ -225,7 +225,6 @@
       <h1>Julio's Emulator</h1>
       <p>Play the games you own, right in your browser.</p>
     </div>
-    <label class="btn strong big sq" for="file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a game</label>
   </header>
   <label class="drop sq" id="drop">
     <span class="carts" aria-hidden="true"><img class="c1" alt=""><img class="c2" alt=""><img class="c3" alt=""></span>
@@ -578,6 +577,7 @@
       var c2 = g.tint2 ? 'rgb(' + g.tint2.join(',') + ')' : 'hsl(' + (((g.hue == null ? 225 : g.hue) + 40) % 360) + ' 70% 22%)';
       var fs = Math.min(w * .13, h * .16), max = Math.max(6, Math.floor(w * .84 / (fs * .56)));
       var words = (g.name || '?').split(/\s+/), lns = [], cur = '';
+      words = words.map(function (wd) { return wd.length > max ? wd.slice(0, max - 1) + '…' : wd; });
       words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length > max && cur) { lns.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); });
       if (cur) lns.push(cur);
       if (lns.length > 3) { lns = lns.slice(0, 3); lns[2] = lns[2].replace(/.{0,2}$/, '…'); }
@@ -1021,7 +1021,7 @@
       ic.appendChild(img); ic.appendChild(el('span', 'glare'));
       var more = el('button', 'more sq', ICONS.dots); more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
       var menu = el('div', 'menu sq'); menu.setAttribute('role', 'menu');
-      var mPlay = el('button', 'sq', ICONS.play + 'Play'), mEdit = el('button', 'sq', ICONS.edit + 'Edit name and picture'), mRm = el('button', 'sq bad', ICONS.bin + 'Remove');
+      var mPlay = el('button', 'sq', ICONS.play + 'Play'), mEdit = el('button', 'sq', ICONS.edit + 'Edit'), mRm = el('button', 'sq bad', ICONS.bin + 'Remove');
       [mPlay, mEdit, mRm].forEach(function (b) { b.type = 'button'; menu.appendChild(b); });
       card.appendChild(ic); card.appendChild(more); card.appendChild(menu);
       card.appendChild(el('span', 'nm')).textContent = g.name;
