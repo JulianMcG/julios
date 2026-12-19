@@ -871,11 +871,11 @@
     if (kind === 'icon' || kind === 'big') fs = W * .135;
     var tag = g.tag != null ? g.tag : (byCore[g.core] || [0, 0, ''])[2];
     if (!disc && tag) {
-      x.font = '700 ' + (fs * .42) + 'px ' + FONT; x.fillStyle = 'rgba(255,255,255,.75)';
+      x.font = '400 ' + (fs * .42) + 'px ' + FONT; x.fillStyle = 'rgba(255,255,255,.75)';
       if ('letterSpacing' in x) x.letterSpacing = (fs * .42 * .06) + 'px';
       x.fillText(tag, pad, H * .1 + fs * .45);
     }
-    x.font = '700 ' + fs + 'px ' + FONT; x.fillStyle = '#fff';
+    x.font = '400 ' + fs + 'px ' + FONT; x.fillStyle = '#fff';
     if ('letterSpacing' in x) x.letterSpacing = (-fs * .015) + 'px';
     // wrapped to fit, three lines at most (two on a disc), ending in … if it runs over
     var fits = function (t) { return x.measureText(t).width <= maxW; };
@@ -901,7 +901,7 @@
     if (url.indexOf('data:image/webp') !== 0) url = c.toDataURL('image/png');
     return (arts[key] = url);
   }
-  var fontsIn = (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 20px pacaembu')]) : Promise.resolve()).catch(function () {});
+  var fontsIn = (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('400 20px pacaembu')]) : Promise.resolve()).catch(function () {});
   fontsIn.then(function () {
     arts = {};
     if (cur) paint(cur.g);
