@@ -998,8 +998,10 @@
     card.addEventListener('pointerleave', function () { ic.style.removeProperty('--rx'); ic.style.removeProperty('--ry'); });
   }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  // on preview copies only: ?empty=1 shows the first visit, as if no games were added
+  var showEmpty = /[?&]empty=1/.test(location.search) && !/(^|\.)julios\.games$/.test(location.hostname);
   function draw() {
-    var l = list(), grid = $('list');
+    var l = showEmpty ? [] : list(), grid = $('list');
     grid.innerHTML = ''; openCard = null;
     document.body.classList.toggle('has-games', l.length > 0);
     $('count').textContent = l.length ? String(l.length) : '';
