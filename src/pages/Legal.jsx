@@ -86,7 +86,8 @@ const DOCS = {
         <p>Anyone can see your username, picture and banner. Friends can also see when you’re online, what you’re playing and your top games, unless you turn that off in <b>Account</b>, in your menu. You choose whether anyone can add you.</p>
       </>],
       ['Cookies', <>
-        <p>Julio’s uses one cookie, to keep you signed in, and scripts on the page can’t read it. No tracking or advertising cookies.</p>
+        <p>Julio’s uses one cookie of its own, to keep you signed in, and scripts on the page can’t read it. No advertising cookies.</p>
+        <p>We also use Google Analytics to count visits and see which pages and games people use. It sets its own cookies and tells Google which pages you open, along with things like your browser, device and rough location. You can block it with your browser’s privacy settings or a blocker, and Julio’s works the same.</p>
         <p>To stop people guessing passwords, we remember a scrambled version of the internet address a sign-in came from, for a day at most. Games come from other sites and may keep their own cookies or storage.</p>
       </>],
       ['Your choices', <>
