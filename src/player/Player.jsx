@@ -20,7 +20,7 @@ import {
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
-import { SANDBOX, keepSandboxed } from '../guard.js';
+import { SANDBOX, ALLOW, keepSandboxed } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
 
 const BAR = 66;      // height of the player bar
@@ -547,7 +547,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             ref={iframe}
             src={src || 'about:blank'}
             title={game.name}
-            allow="fullscreen; autoplay; gamepad; clipboard-write"
+            allow={ALLOW}
             sandbox={SANDBOX}
             allowFullScreen
             onLoad={() => { if (src) setLoaded(true); }}

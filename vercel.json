@@ -1,7 +1,44 @@
 {
   "redirects": [
-    { "source": "/home", "destination": "/", "permanent": true },
-    { "source": "/home/", "destination": "/", "permanent": true }
+    {
+      "source": "/home",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/home/",
+      "destination": "/",
+      "permanent": true
+    }
   ],
-  "rewrites": [{ "source": "/((?!api/|games/|icons/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/((?!api/|games/|icons/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/((?!games/).*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), idle-detection=(), local-fonts=(), window-management=()"
+        }
+      ]
+    },
+    {
+      "source": "/games/(.*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), idle-detection=(), local-fonts=(), window-management=(), publickey-credentials-get=(), identity-credentials-get=(), otp-credentials=(), storage-access=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "sandbox allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-modals allow-downloads allow-orientation-lock"
+        }
+      ]
+    }
+  ]
 }
