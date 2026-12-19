@@ -32,37 +32,34 @@
   /* Julio's corners: rounded squares, smoother where the browser can draw it */
   .sq { border-radius: var(--r, 14px); }
   @supports (corner-shape: squircle) { .sq { border-radius: calc(var(--r, 14px) * 1.55); corner-shape: superellipse(1.6); } }
-  /* buttons, as in the Julio's panel */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; font-size: 14px; white-space: nowrap; color: var(--text); background: rgb(255 255 255 / .08); --r: 12px; transition: background .15s, transform .15s, filter .15s; }
+  /* buttons: Julio's pills */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; font-size: 14px; white-space: nowrap; color: var(--text); background: rgb(255 255 255 / .08); border-radius: 999px; transition: background .15s, transform .15s, filter .15s; }
   .btn:hover { background: rgb(255 255 255 / .13); }
   .btn:active { transform: scale(.97); }
   .btn.strong { background: var(--text); color: var(--bg); }
   .btn.strong:hover { filter: brightness(.9); background: var(--text); }
-  .btn.big { height: 46px; padding: 0 22px; font-size: 15px; --r: 15px; }
+  .btn.big { height: 46px; padding: 0 24px; font-size: 15px; }
+  .btn.sq, .pill.sq, .more.sq, .menu button.sq, .plus.sq { border-radius: 999px; corner-shape: round; }
   .btn svg { flex: none; }
 
-  /* the top: the name, and Add a game once there's a list */
-  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
-  .top p { margin: 6px 0 0; font-size: 14.5px; color: var(--muted); }
-  .top .btn { display: none; }
-  body.has-games .top .btn { display: inline-flex; }
-
-  /* the first visit: one calm card to drop a game on */
-  .drop { position: relative; margin: 34px auto 0; width: min(640px, 100%); padding: 40px 32px 34px; text-align: center; cursor: pointer; --r: 28px;
-    background: var(--surface); box-shadow: inset 0 0 0 1px #202228; display: flex; flex-direction: column; align-items: center; transition: background .2s, box-shadow .2s; }
-  body.has-games .drop { display: none; }
-  .drop:hover { background: #1d1d23; }
-  .carts { position: relative; width: 320px; height: 168px; margin-bottom: 22px; pointer-events: none; }
-  .carts img { position: absolute; bottom: 0; left: 50%; display: block; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .45)); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
-  .carts .c1 { width: 92px; transform: translateX(-150%) rotate(-10deg); }
-  .carts .c2 { width: 124px; transform: translateX(-50%) translateY(-6px); z-index: 1; }
-  .carts .c3 { width: 116px; transform: translateX(30%) translateY(-4px) rotate(9deg); }
-  .drop:hover .c1, body.over .c1 { transform: translateX(-164%) translateY(-10px) rotate(-14deg); }
-  .drop:hover .c2, body.over .c2 { transform: translateX(-50%) translateY(-16px); }
-  .drop:hover .c3, body.over .c3 { transform: translateX(40%) translateY(-12px) rotate(13deg); }
-  .drop h2 { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.02em; }
-  .drop .works { margin: 8px 0 22px; font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 420px; }
-  .drop .note { margin: 18px 0 0; font-size: 13px; color: var(--text-4, #6b6c75); }
+  /* the first screen: a wall of cartridges behind the name, like the Julio's header */
+  .backdrop { position: absolute; left: 0; right: 0; top: 0; height: 100vh; min-height: 560px; z-index: 0; pointer-events: none; overflow: hidden; }
+  .wall { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1s ease; }
+  .wall.ready { opacity: .78; }
+  .wall-veil { position: absolute; inset: 0; background:
+      radial-gradient(ellipse 46% 34% at 50% 47%, rgb(16 17 21 / .86), rgb(16 17 21 / .5) 60%, transparent 100%),
+      linear-gradient(rgb(16 17 21 / .15), transparent 30%, transparent 62%, var(--bg) 96%); }
+  body.has-games .wall-veil { background:
+      radial-gradient(ellipse 46% 30% at 50% 30%, rgb(16 17 21 / .86), rgb(16 17 21 / .45) 60%, transparent 100%),
+      linear-gradient(rgb(16 17 21 / .15), transparent 25%, rgb(16 17 21 / .7) 45%, var(--bg) 62%); }
+  .home > :not(.backdrop) { position: relative; z-index: 1; }
+  .intro { min-height: calc(100vh - 108px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 4vh; }
+  body.has-games .intro { min-height: 0; padding: 9vh 0 7vh; }
+  .intro h1 { font-size: 46px; line-height: 1.05; letter-spacing: -0.03em; }
+  .intro .lede { margin: 12px 0 0; font-size: 17px; color: var(--text-2); }
+  .cta { display: flex; align-items: center; gap: 14px; margin-top: 28px; }
+  .cta .hint { font-size: 14.5px; color: var(--muted); }
+  .intro .works { margin: 22px 0 0; max-width: 470px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
   /* a file we can't place: which console? */
   .ask { display: none; margin: 18px auto 0; width: min(640px, 100%); padding: 20px 22px; --r: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px #202228; flex-direction: column; gap: 14px; }
@@ -70,7 +67,7 @@
   .ask p { margin: 0; font-size: 15px; }
   .ask p b { font-weight: 400; color: var(--text-2); overflow-wrap: anywhere; }
   .systems { display: flex; flex-wrap: wrap; gap: 8px; }
-  .systems .btn { height: 34px; padding: 0 13px; font-size: 13.5px; --r: 11px; }
+  .systems .btn { height: 34px; padding: 0 14px; font-size: 13.5px; }
   .error { color: #ff8a8a; margin: 14px auto 0; text-align: center; min-height: 0; }
   .error:empty { display: none; }
 
@@ -116,15 +113,11 @@
   .add:hover .plus { background: var(--text); color: var(--bg); }
 
   /* dragging a file over the page */
-  .over-sheet { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .2s; background: rgb(16 17 21 / .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .over-sheet { position: fixed; inset: 10px; z-index: 8; pointer-events: none; opacity: 0; border-radius: 22px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .35); transition: opacity .2s; }
   body.over .over-sheet { opacity: 1; }
-  body.over:not(.has-games) .over-sheet { opacity: 0; }
-  .over-sheet .box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 40px 60px; --r: 30px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .22); transform: scale(.96); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
-  body.over .over-sheet .box { transform: scale(1); }
-  .over-sheet .carts { margin-bottom: 14px; }
-  .over-sheet b { font-weight: 400; font-size: 22px; letter-spacing: -0.02em; }
-  .over-sheet span { font-size: 14.5px; color: var(--muted); }
-  body.over:not(.has-games) .drop { background: #202027; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .35); }
+  .drop-pill { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); height: 40px; padding: 0 18px; display: flex; align-items: center; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 14.5px; }
+  /* a cartridge jumping out of the wall */
+  .hop { position: fixed; z-index: 15; pointer-events: none; transform-origin: 50% 50%; }
 
   #game { position: fixed; inset: 0; display: none; }
   body.playing #game { display: block; }
@@ -140,11 +133,40 @@
   .pill:not(.ghost):hover { filter: brightness(0.9); }
   .pill:active { transform: scale(.97); }
 
+  /* ---- the glow behind everything: the game's own colours, always moving ---- */
+  @property --c1 { syntax: '<color>'; inherits: true; initial-value: rgb(35 72 255); }
+  @property --c2 { syntax: '<color>'; inherits: true; initial-value: rgb(20 40 190); }
+  body { --c1: rgb(35 72 255); --c2: rgb(20 40 190); transition: --c1 1.6s ease, --c2 1.6s ease; }
+  .aura { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: linear-gradient(#0a0a10 0%, #0b0b13 45%, color-mix(in oklab, var(--c2) 22%, #0a0a10) 100%); }
+  body.playing .aura { display: none; }
+  .aura { opacity: 0; transition: opacity .8s ease; }
+  body.staging .aura { opacity: 1; }
+  .aura i { position: absolute; display: block; }
+  .aura .beam { bottom: -6vh; width: 30vw; height: 86vh; border-radius: 50%; filter: blur(46px); mix-blend-mode: screen;
+    background: radial-gradient(50% 60% at 50% 100%, color-mix(in oklab, var(--c1) 80%, transparent), color-mix(in oklab, var(--c2) 40%, transparent) 55%, transparent 80%); }
+  .aura .b1 { left: -6vw; opacity: .7; animation: drift1 19s ease-in-out infinite; }
+  .aura .b2 { left: 34vw; opacity: .5; height: 70vh; animation: drift2 23s ease-in-out infinite; }
+  .aura .b3 { right: -6vw; opacity: .65; animation: drift3 17s ease-in-out infinite; }
+  .aura .wash { left: -10vw; right: -10vw; bottom: -14vh; height: 56vh; filter: blur(44px); opacity: .8;
+    background: radial-gradient(60% 75% at 50% 100%, color-mix(in oklab, var(--c1) 92%, white) 0%, var(--c1) 30%, color-mix(in oklab, var(--c2) 70%, transparent) 62%, transparent 85%); animation: breathe 11s ease-in-out infinite; }
+  .aura .horizon { left: -30vw; right: -30vw; bottom: -66vh; height: 78vh; border-radius: 50%; filter: blur(16px);
+    background: radial-gradient(closest-side, #fff 62%, color-mix(in oklab, var(--c1) 35%, white) 80%, color-mix(in oklab, var(--c1) 85%, transparent) 92%, transparent); animation: rise 9s ease-in-out infinite; }
+  .aura .grain { inset: 0; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+  @keyframes drift1 { 0%, 100% { transform: translate(0, 0) scaleY(1); } 50% { transform: translate(9vw, -3vh) scaleY(1.12); } }
+  @keyframes drift2 { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .5; } 50% { transform: translate(-8vw, 2vh) scale(1.15); opacity: .3; } }
+  @keyframes drift3 { 0%, 100% { transform: translate(0, 0) scaleY(1.05); } 50% { transform: translate(-10vw, -4vh) scaleY(.92); } }
+  @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.06, 1.12); opacity: 1; } }
+  @keyframes rise { 0%, 100% { transform: translateY(0) scaleX(1); } 50% { transform: translateY(-2.5vh) scaleX(1.04); } }
+  @media (prefers-reduced-motion: reduce) { .aura i { animation: none !important; } }
+
   /* ---- the stage: a dropped game, as its cartridge, before it's added ---- */
   .stage { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 24px; opacity: 0; transition: opacity .4s; }
   body.staging .stage { display: flex; }
   body.staging { overflow: hidden; }
   .stage.in { opacity: 1; }
+  .stage.quick { transition: none; }
+  .stage.quick .meta, .stage.quick .close { animation: rise-in .5s .25s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
   .close { position: absolute; top: 18px; left: 18px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: var(--text); transition: background .15s, transform .15s; }
   .close:hover { background: rgb(255 255 255 / .15); }
   .close:active { transform: scale(.94); }
@@ -219,21 +241,19 @@
 </style>
 </head>
 <body>
+<div class="aura" aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="wash"></i><i class="horizon"></i><i class="grain"></i></div>
 <div class="home">
-  <header class="top">
-    <div>
-      <h1>Julio's Emulator</h1>
-      <p>Play the games you own, right in your browser.</p>
+  <div class="backdrop" aria-hidden="true"><canvas class="wall" id="wall"></canvas><div class="wall-veil"></div></div>
+  <section class="intro">
+    <h1>Julio's Emulator</h1>
+    <p class="lede">Drop in a game you own and play it right here.</p>
+    <div class="cta">
+      <label class="btn strong big" for="file">Choose a game file</label>
+      <span class="hint">or drop one anywhere</span>
     </div>
-  </header>
-  <label class="drop sq" id="drop">
-    <span class="carts" aria-hidden="true"><img class="c1" alt=""><img class="c2" alt=""><img class="c3" alt=""></span>
-    <h2>Drop a game file here</h2>
-    <p class="works">Works with NES, Super Nintendo, N64, Game Boy, Game Boy Advance, DS, Sega, PlayStation, Atari and more.</p>
-    <span class="btn strong big sq">Choose a file</span>
-    <p class="note">Your games and saves stay in this browser.</p>
+    <p class="works">NES, Super Nintendo, N64, Game Boy, GBA, DS, Sega, PlayStation, Atari and more. Your games stay in this browser.</p>
     <input type="file" id="file">
-  </label>
+  </section>
   <div class="ask sq" id="ask">
     <p>Which console is <b id="askname"></b> for?</p>
     <div class="systems" id="systems"></div>
@@ -244,7 +264,7 @@
     <div class="grid" id="list"></div>
   </section>
 </div>
-<div class="over-sheet" aria-hidden="true"><div class="box sq"><span class="carts"><img class="c1" alt=""><img class="c2" alt=""><img class="c3" alt=""></span><b>Drop it to add it</b><span>It'll turn into its cartridge first.</span></div></div>
+<div class="over-sheet" aria-hidden="true"><span class="drop-pill">Drop it to add it</span></div>
 
 <div class="stage" id="stage" role="dialog" aria-modal="true" aria-labelledby="ctitle">
   <button type="button" class="close" id="ccancel" aria-label="Cancel" title="Cancel">
@@ -737,7 +757,11 @@
     return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="300" height="300"><defs><linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + label(s, g, null) + '</svg>');
   }
   var colour = function (a) { return 'rgb(' + a.join(' ') + ')'; };
-  function setAura() {}   // (the page stays the plain Julio's dark; no glow)
+  function setAura(g) {
+    var b = document.body.style;
+    if (g && g.tint) { b.setProperty('--c1', colour(g.tint)); b.setProperty('--c2', colour(g.tint2 || g.tint)); }
+    else { b.removeProperty('--c1'); b.removeProperty('--c2'); }
+  }
   function hueColours(g) {
     if (!g.tint) { g.tint = hsl2rgb(g.hue, .8, .55); g.tint2 = hsl2rgb(g.hue + 35, .72, .3); g.made = true; }
   }
@@ -790,7 +814,7 @@
     $('csys').textContent = cartLabel(g.variant || g.core, g.core);
     $('cadd').textContent = opts.edit ? 'Save' : 'Add game';
     status('');
-    stage.classList.remove('leaving', 'editing');
+    stage.classList.remove('leaving', 'editing', 'quick');
     scene.classList.remove('still');
     document.body.classList.add('staging');
     build(g);
@@ -801,11 +825,17 @@
     cartEl.style.opacity = '';
     cartEl.style.filter = '';
     cartEl.style.transition = 'none';
-    cartEl.style.transform = tf(dx, dy, -420, .3, -230, 55);
+    var j = opts.jump;
+    if (j) {
+      dx = j.x - (r.left + r.width / 2); dy = j.y - (r.top + r.height / 2);
+      cartEl.style.transform = tf(dx, dy, 0, j.w / parseFloat(cartEl.style.width), 0, 0);
+      stage.classList.add('in', 'quick');
+    } else cartEl.style.transform = tf(dx, dy, -420, .3, -230, 55);
     void cartEl.offsetWidth;
     requestAnimationFrame(function () {
       stage.classList.add('in');
-      cartEl.style.transition = 'transform 1.25s cubic-bezier(.14,1.12,.3,1)';
+      if (j) j.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(function () { j.el.remove(); });
+      cartEl.style.transition = j ? 'transform 1.05s cubic-bezier(.22,1.08,.3,1)' : 'transform 1.25s cubic-bezier(.14,1.12,.3,1)';
       cartEl.style.transform = tf(0, 0, 0, 1, tilt.x, tilt.y);
       setTimeout(function () { if (cur && cur.g === g) { look = true; if (g.art) shine(); } }, 1250);
     });
@@ -820,6 +850,7 @@
 
   function leave() {
     look = null;
+    stage.classList.remove('quick');
     stage.classList.add('leaving');
     cartEl.style.transition = 'transform .5s cubic-bezier(.55,0,.75,.2), opacity .4s';
     cartEl.style.transform = tf(0, -window.innerHeight * .8, -260, .6, 140, 40);
@@ -866,13 +897,15 @@
   // ---- a game dropped in: the cartridge first, added only once you say so ----
   function begin(file, core, from) {
     err('');
-    header(file, core).then(function (hd) {
+    var hop = wall.jump(variantFor(core, file.name, false), core, from);
+    Promise.all([header(file, core), hop]).then(function (both) {
+      var hd = both[0], jumped = both[1];
       var name = tidy(file.name);
       if ((name.match(/[a-z]/gi) || []).length < 2 && hd.title) name = titleCase(hd.title);
       var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: name, file: file.name, core: core,
         variant: variantFor(core, file.name, hd.cgb), size: file.size, hue: hue(file.name) };
       hueColours(g);
-      openStage(g, { file: file, from: from });
+      openStage(g, { file: file, from: from, jump: jumped });
       status('Looking for its box art', true);
       findArt(g, hd.title).then(function (hit) {
         if (!cur || cur.g !== g) return null;
@@ -974,6 +1007,178 @@
   });
   $('file').onchange = function () { take(this.files[0]); this.value = ''; };
 
+  // ---- the first screen's background: walls of cartridges with Julio's games on
+  // their labels, tilted and drifting like the header on the Julio's home page.
+  // Each wall is painted once into a canvas; the page only slides the three.
+  // When a game is dropped in, a cartridge for its console jumps out of the front
+  // wall and becomes that game's cartridge on the stage.
+  var wall = (function () {
+    var cv = $('wall'), on = !!cv && !/[?&]rom=/.test(location.search), readyOk;
+    var ready = new Promise(function (ok) { readyOk = ok; });
+    var none = { jump: function () { return Promise.resolve(null); }, restore: function () {}, ready: Promise.resolve() };
+    if (!cv || !on) return none;
+    var TILT = 9 * Math.PI / 180, SOFT = 1.2;
+    var SPAN = Math.round(Math.min(2600, Math.max(1400, (window.screen && window.screen.width || 1600) * 1.4)));
+    var LAYERS = [
+      { h: 62, gap: 30, rows: 11, fill: .5, blur: 3, veil: .74, secs: 1100, rise: .1, k: .6 },
+      { h: 92, gap: 40, rows: 8, fill: .5, blur: 1.3, veil: .58, secs: 560, rise: .22, k: .9 },
+      { h: 132, gap: 52, rows: 6, fill: .52, blur: 0, veil: .34, secs: 280, rise: .38, k: 1.4 },
+    ];
+    // consoles on the walls: the usual ones more often
+    var KINDS = ['nes', 'snes', 'n64', 'gb', 'gba', 'segaMD', 'psx', 'nes', 'snes', 'n64', 'gbc', 'gba', 'nds', 'segaGG', 'atari2600', 'snes', 'nes', 'gb', 'segaMS', 'pce', 'n64', 'vb', 'lynx', 'ngpc', 'ws', 'atari7800', 'sega32x', 'coleco'];
+    var CORE = { gbc: 'gb', ngpc: 'ngp', wsc: 'ws' };
+    function rng(seed) { var h = seed | 0; return function () { h = (h + 0x6d2b79f5) | 0; var t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    var faces = {};
+    function face(v) {
+      if (!faces[v]) faces[v] = new Promise(function (ok) {
+        var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); };
+        im.src = front(shapeFor(v), { name: ' ', core: CORE[v] || v, hue: 220 }, null);
+      });
+      return faces[v];
+    }
+    var icons = {};
+    function icon(src) {
+      if (!icons[src]) icons[src] = fetch(src).then(function (r) { return r.ok ? r.blob() : null; })
+        .then(function (b) { return b && createImageBitmap(b, { resizeWidth: 160, resizeHeight: 160, resizeQuality: 'high' }); })
+        .catch(function () { return null; });
+      return icons[src];
+    }
+    // one cartridge, its label a game icon, fitted into a w x h box at (x, y)
+    function drawCart(g, t, x, y, w, h) {
+      var s = shapeFor(t.v), k = Math.min(w / s.w, h / s.h), W = s.w * k, H = s.h * k;
+      var ox = x + (w - W) / 2, oy = y + (h - H);
+      if (t.face) g.drawImage(t.face, ox, oy, W, H);
+      if (t.icon) {
+        g.save(); g.beginPath();
+        if (s.disc) { g.arc(ox + 60 * k, oy + 60 * k, 59 * k, 0, Math.PI * 2); g.moveTo(ox + 79 * k, oy + 60 * k); g.arc(ox + 60 * k, oy + 60 * k, 19 * k, 0, Math.PI * 2, true); }
+        else { var L = s.L, r = L[4] * k; g.roundRect ? g.roundRect(ox + L[0] * k, oy + L[1] * k, L[2] * k, L[3] * k, r) : g.rect(ox + L[0] * k, oy + L[1] * k, L[2] * k, L[3] * k); }
+        g.clip('evenodd');
+        var lx = s.disc ? ox : ox + s.L[0] * k, ly = s.disc ? oy : oy + s.L[1] * k, lw = s.disc ? 120 * k : s.L[2] * k, lh = s.disc ? 120 * k : s.L[3] * k, m = Math.max(lw, lh);
+        g.drawImage(t.icon, lx + (lw - m) / 2, ly + (lh - m) / 2, m, m);
+        var sh = g.createLinearGradient(lx, ly, lx + lw, ly + lh); sh.addColorStop(0, 'rgba(255,255,255,.16)'); sh.addColorStop(.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.14)');
+        g.fillStyle = sh; g.fillRect(lx, ly, lw, lh);
+        g.restore();
+      }
+      return { x: ox, y: oy, w: W, h: H };
+    }
+    var walls = null, start = performance.now(), hidden = null;
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function cellBox(L, t) { return { x: t.c * L.sx + L.gap / 2, y: t.r * L.sy + L.gap / 2, w: L.sx - L.gap, h: L.h }; }
+    function paintCell(L, t) {
+      var g = L.canvas.getContext('2d'), b = cellBox(L, t);
+      g.save(); g.scale(L.k, L.k);
+      if (L.blur + SOFT > .2) g.filter = 'blur(' + (L.blur + SOFT) + 'px)';
+      t.box = drawCart(g, t, b.x, b.y, b.w, b.h);
+      g.filter = 'none';
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,17,21,' + L.veil + ')';
+      g.fillRect(t.box.x - 6, t.box.y - 6, t.box.w + 12, t.box.h + 12);
+      g.restore();
+    }
+    function clearCell(L, t) {
+      var g = L.canvas.getContext('2d'), b = t.box, p = 8;
+      g.clearRect((b.x - p) * L.k, (b.y - p) * L.k, (b.w + p * 2) * L.k, (b.h + p * 2) * L.k);
+    }
+    fetch('/games.json').then(function (r) { return r.json(); }).then(function (data) {
+      var seen = {}, pool = (data.games || []).filter(function (x) { return x.icon && !seen[x.slug] && (seen[x.slug] = 1); });
+      var pick = rng(7), games = [];
+      while (games.length < Math.min(44, pool.length)) { var i = Math.floor(pick() * pool.length); games.push(pool.splice(i, 1)[0]); }
+      var next = 0, kind = 0;
+      var ls = LAYERS.map(function (L, li) {
+        var rand = rng(31 + li * 977), sx = Math.round(L.h * 1.18 + L.gap), sy = L.h + L.gap, cols = Math.ceil(SPAN / sx), grid = [], tiles = [];
+        for (var r = 0; r < L.rows; r++) {
+          grid.push([]);
+          for (var c = 0; c < cols; c++) {
+            var row = grid[r], twoOn = c > 1 && row[c - 1] && row[c - 2], twoOff = c > 1 && !row[c - 1] && !row[c - 2], stacked = r > 1 && grid[r - 1][c] && grid[r - 2][c];
+            var v = twoOn || stacked ? false : twoOff ? true : rand() < L.fill;
+            row.push(v);
+            if (v) tiles.push({ r: r, c: c, v: KINDS[(kind++ * 7 + li) % KINDS.length], game: games[next++ % games.length] });
+          }
+        }
+        return Object.assign({}, L, { sx: sx, sy: sy, period: cols * sx, height: L.rows * sy, tiles: tiles });
+      });
+      return Promise.all(ls.map(function (L) {
+        return Promise.all(L.tiles.map(function (t) {
+          return Promise.all([face(t.v), icon(t.game.icon)]).then(function (a) { t.face = a[0]; t.icon = a[1]; });
+        })).then(function () {
+          L.canvas = document.createElement('canvas');
+          L.canvas.width = Math.round(L.period * L.k); L.canvas.height = Math.round(L.height * L.k);
+          L.tiles.forEach(function (t) { paintCell(L, t); });
+          return L;
+        });
+      }));
+    }).then(function (ls) { walls = ls; cv.classList.add('ready'); kick(); readyOk(); }).catch(function () { readyOk(); });
+
+    var g2 = cv.getContext('2d'), W = 0, H = 0, K = 1, raf = 0, last = 0;
+    function size() { var r = cv.getBoundingClientRect(); K = Math.min(window.devicePixelRatio || 1, 1.5); W = r.width; H = r.height; cv.width = Math.round(W * K); cv.height = Math.round(H * K); last = 0; }
+    // where a point on a wall is on screen right now (the same steps as the drawing)
+    function geom(L, li, now) {
+      var shrink = W <= 760 ? .78 : 1, wallW = 1.24 * W, cx = -.12 * W + wallW / 2, cy = H * .46, rise = still ? 0 : Math.max(window.scrollY, 0) * L.rise;
+      var dur = L.secs * L.period / 2600, off = still ? 0 : (((now - start) / 1000 / dur) % 1) * L.period;
+      if (li % 2) off = L.period - off;
+      return { shrink: shrink, wallW: wallW, cx: cx, cy: cy - rise, off: off };
+    }
+    function draw(now) {
+      g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cv.width, cv.height);
+      walls.forEach(function (L, li) {
+        var q = geom(L, li, now);
+        g2.setTransform(K, 0, 0, K, 0, 0); g2.translate(q.cx, q.cy); g2.rotate(TILT); g2.scale(q.shrink, q.shrink); g2.translate(-q.wallW / 2, -L.height / 2);
+        for (var x = -q.off; x < q.wallW; x += L.period) g2.drawImage(L.canvas, x, 0, L.period, L.height);
+      });
+    }
+    function frame(now) {
+      raf = 0;
+      var busy = document.body.classList.contains('playing') || document.body.classList.contains('staging');
+      if (!walls) return;
+      if (now - last > 33 || still) { draw(now); last = now; }
+      if (!still && !busy && !document.hidden) raf = requestAnimationFrame(frame);
+    }
+    function kick() { if (!raf && walls) raf = requestAnimationFrame(frame); }
+    size(); new ResizeObserver(function () { size(); kick(); }).observe(cv);
+    window.addEventListener('scroll', kick, { passive: true });
+    document.addEventListener('visibilitychange', kick);
+    new MutationObserver(function () {
+      if (!document.body.classList.contains('staging')) { if (hidden) setTimeout(restore, 600); kick(); }
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+    function restore() { if (!hidden || document.body.classList.contains('staging')) return; paintCell(hidden.L, hidden.t); hidden = null; kick(); }
+    function matches(v, want, core) { return v === want || (CORE[v] || v) === core; }
+    // a cartridge for this console jumps out of the front wall; resolves with where it is when the stage takes over
+    function jump(want, core, at) {
+      if (!walls || window.scrollY > H * .6) return Promise.resolve(null);
+      var L = walls[2], now = performance.now(), q = geom(L, 2, now), best = null;
+      var cos = Math.cos(TILT), sin = Math.sin(TILT), target = at || { x: W / 2, y: H * .42 }, top = cv.getBoundingClientRect().top;
+      L.tiles.forEach(function (t) {
+        if (!t.box || !matches(t.v, want, core)) return;
+        for (var n = -1; n <= 2; n++) {
+          var px = (t.box.x + t.box.w / 2 - q.off + n * L.period - q.wallW / 2) * q.shrink, py = (t.box.y + t.box.h / 2 - L.height / 2) * q.shrink;
+          var x = q.cx + px * cos - py * sin, y = q.cy + px * sin + py * cos + top;
+          if (x < 60 || x > W - 60 || y < 60 || y > window.innerHeight - 60) continue;
+          var d = Math.hypot(x - target.x, y - target.y);
+          if (!best || d < best.d) best = { t: t, x: x, y: y, d: d };
+        }
+      });
+      if (!best) return Promise.resolve(null);
+      var t = best.t, w = t.box.w * q.shrink, h = t.box.h * q.shrink;
+      // the same cartridge, sharp, over its place on the wall
+      var c = document.createElement('canvas'), z = 3;
+      c.width = Math.ceil(t.box.w * z); c.height = Math.ceil(t.box.h * z);
+      drawCart(c.getContext('2d'), t, 0, 0, c.width, c.height);
+      c.className = 'hop';
+      Object.assign(c.style, { left: (best.x - w / 2) + 'px', top: (best.y - h / 2) + 'px', width: w + 'px', height: h + 'px' });
+      document.body.appendChild(c);
+      clearCell(L, t); hidden = { L: L, t: t }; draw(performance.now());
+      var a = c.animate([
+        { transform: 'rotate(9deg) scale(1)', filter: 'brightness(.62) blur(1px)', offset: 0 },
+        { transform: 'rotate(3deg) translateY(-30px) scale(1.22)', filter: 'brightness(1) blur(0px) drop-shadow(0 18px 22px rgba(0,0,0,.55))', offset: .55 },
+        { transform: 'rotate(0deg) translateY(-22px) scale(1.28)', filter: 'brightness(1) blur(0px) drop-shadow(0 22px 26px rgba(0,0,0,.5))', offset: 1 },
+      ], { duration: 460, easing: 'cubic-bezier(.3,1.3,.4,1)', fill: 'forwards' });
+      return a.finished.then(function () {
+        return { x: best.x, y: best.y - 22, w: w * 1.28, el: c };
+      });
+    }
+    return { jump: jump, restore: restore, ready: ready };
+  })();
+
   // your games, on the first screen, as Julio's game icons
   var ICONS = {
     edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>',
@@ -1006,13 +1211,6 @@
     document.body.classList.toggle('has-games', l.length > 0);
     $('count').textContent = l.length ? String(l.length) : '';
     if (!l.length) return;
-    // first, a tile to add another
-    var add = el('label', 'card add'); add.htmlFor = 'file'; add.tabIndex = 0;
-    add.appendChild(el('span', 'icon sq', '<span class="plus sq">' + ICONS.plus + '</span>'));
-    add.appendChild(el('span', 'nm', 'Add a game'));
-    add.appendChild(el('span', 'sy', 'Drop or choose a file'));
-    add.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
-    grid.appendChild(add);
     l.forEach(function (g) {
       var card = el('div', 'card'); card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', 'Play ' + g.name);
       var ic = el('span', 'icon sq');
@@ -1079,7 +1277,8 @@
       bytes.set([0x78, 0xD8, 0x4C, 0x02, 0xC0], 16);
       [0x3FFA, 0x3FFC, 0x3FFE].forEach(function (o) { bytes[16 + o] = 0x00; bytes[16 + o + 1] = 0xC0; });
     }
-    take(new File([bytes], q.get('try')));
+    var go = function () { take(new File([bytes], q.get('try'))); };
+    Promise.race([wall.ready, new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () { setTimeout(go, 900); });
   }, 300);
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
