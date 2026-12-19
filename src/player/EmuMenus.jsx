@@ -52,7 +52,8 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
   const [saves, setSaves] = useState(null);
   const [busy, setBusy] = useState(false);
   const [doomed, setDoomed] = useState(null);     // the save whose delete is waiting to be confirmed
-  const refresh = () => emu()?.saves().then(setSaves).catch(() => setSaves([]));
+  const [cloud, setCloud] = useState(() => emu()?.cloud?.() ?? null);     // saves going to your account: true, false (signed out), null (not known)
+  const refresh = () => emu()?.saves().then((l) => { setSaves(l); setCloud(emu()?.cloud?.() ?? null); }).catch(() => setSaves([]));
   useEffect(() => { refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = () => {
@@ -102,6 +103,7 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
                   <span className="sv-meta">
                     <span className="sv-when">{when(s.at)}</span>
                     {i === 0 && <span className="sv-latest">Latest</span>}
+                    {cloud === true && s.big && <span className="sv-latest" title="Too big to keep on your account">This computer only</span>}
                   </span>
                 </button>
                 {doomed === s.key ? (
@@ -113,6 +115,9 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
             ))}
           </AnimatePresence>
         </div>
+      )}
+      {cloud !== null && (
+        <p className="sv-cloud">{cloud ? 'Your saves follow your Julio’s account. The game file stays on this computer.' : 'Sign in to keep these saves on every computer you play on.'}</p>
       )}
     </Pop>
   );

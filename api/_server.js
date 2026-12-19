@@ -191,7 +191,22 @@ async function makeTable(q) {
     guest text not null, day text not null, slug text not null, secs integer not null,
     primary key (guest, day, slug)
   )`;
+  // Julio's Emulator saves: the game files themselves never come here, only the saves, filed
+  // under a fingerprint of the game file so the same game on another computer finds them.
+  // kind 'sram': the game's own save (one per game); 'state': a save from the saves menu
+  await q`create table if not exists emu_saves (
+    user_id text not null references players (user_id) on delete cascade,
+    game text not null, key text not null, kind text not null, at bigint not null,
+    data text not null, thumb text, size integer not null,
+    primary key (user_id, game, key)
+  )`;
 }
+
+// Julio's Emulator saves, per account: all of them together stay under this (the game's own
+// saves are small; a save from the saves menu can be big, so those are what it limits)
+const EMU_ROOM = 25_000_000;
+const EMU_GAME = /^[0-9a-f]{64}$/, EMU_KEY = /^(sram|s\d{1,15})$/;
+const EMU_DATA = /^[A-Za-z0-9+/=]+$/, EMU_THUMB = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
 
 // When someone last changed their username: kept with their things, under a key the
 // site itself can't write (it isn't in SAVED), so only the cloud ever changes it.
@@ -747,6 +762,41 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         if (e instanceof Oops) return reply({ error: e.message }, 400);
         throw e;
       }
+    }, false, MAX_GAME),
+
+    // Julio's Emulator saves. GET ?g=<fingerprint>: that game's saves, without their data;
+    // with &k=<key>: one, with its data. POST { do: 'put' | 'del', g, k, ... }
+    emuSaves: guard(async (q, me, body, req) => {
+      if (req.method === 'GET') {
+        const ask = new URL(req.url).searchParams, g = ask.get('g') || '', k = ask.get('k');
+        if (!EMU_GAME.test(g) || (k !== null && !EMU_KEY.test(k))) return reply({ error: 'Bad request.' }, 400);
+        if (k !== null) {
+          const [row] = await q`select key, kind, at, data, thumb from emu_saves where user_id = ${me} and game = ${g} and key = ${k}`;
+          return row ? reply({ ...row, at: Number(row.at) }) : reply({ error: 'No save.' }, 404);
+        }
+        const rows = await q`select key, kind, at, thumb, size from emu_saves where user_id = ${me} and game = ${g} order by at desc limit 200`;
+        return reply({ saves: rows.map((r) => ({ ...r, at: Number(r.at) })) });
+      }
+      const { do: act, g, k } = body;
+      if (typeof g !== 'string' || !EMU_GAME.test(g) || typeof k !== 'string' || !EMU_KEY.test(k)) return reply({ error: 'Bad request.' }, 400);
+      if (act === 'del') {
+        await q`delete from emu_saves where user_id = ${me} and game = ${g} and key = ${k}`;
+        return reply({});
+      }
+      if (act !== 'put') return reply({ error: 'Bad request.' }, 400);
+      const { at, data } = body, thumb = body.thumb ?? null, kind = k === 'sram' ? 'sram' : 'state';
+      if (!Number.isSafeInteger(at) || at <= 0 || typeof data !== 'string' || !data || !EMU_DATA.test(data)
+        || (thumb !== null && (typeof thumb !== 'string' || thumb.length > 400_000 || !EMU_THUMB.test(thumb)))) return reply({ error: 'Bad request.' }, 400);
+      const size = data.length + (thumb?.length || 0);
+      const [{ used }] = await q`select coalesce(sum(size), 0)::bigint as used from emu_saves where user_id = ${me} and not (game = ${g} and key = ${k})`;
+      if (Number(used) + size > EMU_ROOM) return reply({ error: 'There’s no more room for saves on your account.', full: true }, 413);
+      // (a newer copy of the game's own save that's already there stays: another computer saved later)
+      const [row] = await q`insert into emu_saves (user_id, game, key, kind, at, data, thumb, size)
+        values (${me}, ${g}, ${k}, ${kind}, ${at}, ${data}, ${thumb}, ${size})
+        on conflict (user_id, game, key) do update set at = excluded.at, data = excluded.data, thumb = excluded.thumb, size = excluded.size
+          where emu_saves.at <= excluded.at
+        returning at`;
+      return row ? reply({ at: Number(row.at) }) : reply({ error: 'A newer save is already there.', newer: true }, 409);
     }, false, MAX_GAME),
 
     // Saves only what changed, and only on top of the version it was changed from;

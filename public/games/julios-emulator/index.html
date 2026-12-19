@@ -1513,6 +1513,7 @@
     document.body.classList.add('playing');
     document.title = entry.name;
     var file = blob instanceof File ? blob : new File([blob], entry.file);
+    gameFile(file);
     var CDN = 'https://cdn.emulatorjs.org/stable/data/';
     var LCD_SHADER = "/*\n    Julio's LCD: a handheld's screen. Every pixel sits in its own cell with a thin gap\n    around it, the way you see the dot grid on a Game Boy or a Game Boy Advance up close.\n    GAP is how much the gaps differ from the pixel; LIGHT > 0 lightens them instead of\n    darkening (the original Game Boy's gaps show its pale backing).\n*/\n#pragma parameter GAP \"Gap strength\" 0.28 0.0 1.0 0.01\n#pragma parameter LIGHT \"Light gaps\" 0.0 0.0 1.0 1.0\n#pragma parameter SHADOW \"Pixel shadow\" 0.0 0.0 1.0 0.01\n\n#if defined(VERTEX)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING out\n#define COMPAT_ATTRIBUTE in\n#define COMPAT_TEXTURE texture\n#else\n#define COMPAT_VARYING varying\n#define COMPAT_ATTRIBUTE attribute\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nCOMPAT_ATTRIBUTE vec4 VertexCoord;\nCOMPAT_ATTRIBUTE vec4 COLOR;\nCOMPAT_ATTRIBUTE vec4 TexCoord;\nCOMPAT_VARYING vec4 COL0;\nCOMPAT_VARYING vec4 TEX0;\n\nuniform mat4 MVPMatrix;\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\n\nvoid main()\n{\n    gl_Position = MVPMatrix * VertexCoord;\n    COL0 = COLOR;\n    TEX0.xy = TexCoord.xy;\n}\n\n#elif defined(FRAGMENT)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING in\n#define COMPAT_TEXTURE texture\nout vec4 FragColor;\n#else\n#define COMPAT_VARYING varying\n#define FragColor gl_FragColor\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\nuniform sampler2D Texture;\nCOMPAT_VARYING vec4 TEX0;\n\n#ifdef PARAMETER_UNIFORM\nuniform COMPAT_PRECISION float GAP;\nuniform COMPAT_PRECISION float LIGHT;\nuniform COMPAT_PRECISION float SHADOW;\n#else\n#define GAP 0.28\n#define LIGHT 0.0\n#define SHADOW 0.0\n#endif\n\nvoid main()\n{\n    // where we are in the game's own pixels\n    vec2 pix = TEX0.xy * TextureSize;\n    vec2 cell = fract(pix);\n    vec3 col = COMPAT_TEXTURE(Texture, (floor(pix) + 0.5) / TextureSize).rgb;\n\n    // how big one game pixel is on screen; the gap is about one screen pixel wide,\n    // and fades away when the game is drawn too small for a grid to read\n    vec2 scale = max(OutputSize / InputSize, vec2(1.0));\n    vec2 w = clamp(vec2(1.0) / scale, vec2(0.04), vec2(0.35));\n    vec2 inside = smoothstep(vec2(0.0), w, cell) * smoothstep(vec2(0.0), w, vec2(1.0) - cell);\n    float edge = 1.0 - inside.x * inside.y;\n    float show = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);\n    float k = GAP * edge * show;\n\n    // the dots cast a faint shadow down and to the right on the screen behind them\n    vec3 behind = COMPAT_TEXTURE(Texture, (floor(pix - vec2(0.5)) + 0.5) / TextureSize).rgb;\n    vec3 shaded = mix(col, col * behind, SHADOW * 0.5);\n\n    vec3 gap = LIGHT > 0.5 ? mix(shaded, vec3(1.0), 0.35) : shaded * 0.35;\n    FragColor = vec4(mix(shaded, gap, k), 1.0);\n}\n#endif\n";
     window.EJS_player = '#game';
@@ -1574,19 +1575,43 @@
   var started = function () { var e = emu(); return !!(e && e.started && e.gameManager); };
   var need = function () { if (!started()) throw new Error('not started'); };
 
-  // saves: "<game id>:<time>" → { state, at, thumb }; an older single save sits under the game id alone
-  function allSaves() {
+  // saves: "<game id>:<time>" → { state, at, thumb }; an older single save sits under the game id alone.
+  // With your account, its saves of this game are in the list too: the ones from another computer
+  // come down the first time you go back to them.
+  function localSaves() {
     return db().then(function (d) {
       return new Promise(function (ok, no) {
         var out = [], t = d.transaction('states', 'readonly'), st = t.objectStore('states');
         st.openCursor(IDBKeyRange.bound(rom + ':', rom + ':\uffff')).onsuccess = function (e) {
           var c = e.target.result;
-          if (c) { out.push({ key: c.key, at: c.value.at, thumb: c.value.thumb || null }); c.continue(); }
+          if (c) { out.push({ key: c.key, at: c.value.at, thumb: c.value.thumb || null, v: c.value }); c.continue(); }
         };
-        st.get(rom).onsuccess = function (e) { var v = e.target.result; if (v && v.state) out.push({ key: rom, at: v.at, thumb: v.thumb || null }); };
-        t.oncomplete = function () { ok(out.sort(function (a, b) { return b.at - a.at; })); };
+        st.get(rom).onsuccess = function (e) { var v = e.target.result; if (v && v.state) out.push({ key: rom, at: v.at, thumb: v.thumb || null, v: v }); };
+        t.oncomplete = function () { ok(out); };
         t.onerror = function () { no(t.error); };
       });
+    });
+  }
+  var known = {};     // key → when, for the saves the list has shown
+  function allSaves() {
+    return Promise.all([localSaves(), cloudSaves(true)]).then(function (r) {
+      var here = r[0], there = r[1], up = upList(), byAt = {}, out = [];
+      (there || []).forEach(function (s) { if (s.kind === 'state') byAt[s.at] = s; });
+      here.forEach(function (s) {
+        var c = byAt[s.at];
+        if (there && !c && up.indexOf(s.at) >= 0) {
+          // deleted on another computer: it goes here too
+          idb('readwrite', function (st) { return st.delete(s.key); }, 'states').catch(function () {});
+          markUp(s.at, false);
+          return;
+        }
+        if (there && !c) upState(s.key, s.v);
+        delete byAt[s.at];
+        out.push({ key: s.key, at: s.at, thumb: s.thumb, here: true, synced: !!c, big: !!tooBig[s.at] });
+      });
+      Object.keys(byAt).forEach(function (at) { var c = byAt[at]; out.push({ key: 'cloud:' + c.at, at: c.at, thumb: c.thumb || null, here: false, synced: true }); });
+      out.forEach(function (s) { known[s.key] = s.at; });
+      return out.sort(function (x, y) { return y.at - x.at; });
     });
   }
   // a small picture of the moment, for the list
@@ -1610,6 +1635,132 @@
         img.src = url;
       });
     }).catch(function () { return null; });
+  }
+
+  // ---- saves that follow your Julio's account ----
+  // The game file itself never leaves this computer. Its saves go to your account, filed under a
+  // fingerprint of the file, so the same game added on another computer finds them there.
+  var fpOk, fpP = new Promise(function (ok) { fpOk = ok; });
+  var hex = function (buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); };
+  var digest = function (buf) { return crypto.subtle.digest('SHA-256', buf).then(hex); };
+  function gameFile(file) {
+    // its start, its end and its size: enough to tell games apart without reading a whole disc
+    var HEAD = 8 << 20, TAIL = 1 << 20, parts = [file.slice(0, HEAD)];
+    if (file.size > HEAD + TAIL) parts.push(file.slice(file.size - TAIL));
+    parts.push(String(file.size));
+    new Blob(parts).arrayBuffer().then(digest).then(fpOk, function () { fpOk(null); });
+  }
+  var gz = function (bytes) { return new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); };
+  var ungz = function (buf) { return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); };
+  function b64(buf) { var u = new Uint8Array(buf), out = ''; for (var i = 0; i < u.length; i += 0x8000) out += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(out); }
+  function unb64(t) { var b = atob(t), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  var BIG = 3800000;     // (what the account takes in one go; a save bigger than this stays on this computer)
+  // on: true signed in, false not (or no cloud here), null not known yet
+  var cloud = { on: null, list: null, when: 0 };
+  function ask(query, body, quick) {
+    var text = body && JSON.stringify(body);
+    return fetch('/api/saves' + (query || ''), {
+      method: body ? 'POST' : 'GET', body: text, keepalive: !!quick && text.length < 60000,
+      headers: body ? { 'content-type': 'application/json' } : {}, credentials: 'same-origin',
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        d.status = r.status; d.ok = r.ok;
+        if (r.status === 401 || r.status === 503 || r.status === 404 && !d.error) cloud.on = false;
+        return d;
+      });
+    }, function () { return { ok: false, status: 0 }; });
+  }
+  // this game's saves on your account, kept for a few seconds
+  function cloudSaves(fresh) {
+    if (!fresh && cloud.list && Date.now() - cloud.when < 15000) return Promise.resolve(cloud.list);
+    return fpP.then(function (g) {
+      if (!g || cloud.on === false) return null;
+      return ask('?g=' + g).then(function (d) {
+        if (!d.ok || !Array.isArray(d.saves)) return null;
+        cloud.on = true; cloud.list = d.saves; cloud.when = Date.now();
+        return d.saves;
+      });
+    });
+  }
+  var putCloud = function (k, at, bytes, thumb, quick) {
+    return Promise.all([fpP, gz(bytes)]).then(function (r) {
+      var data = b64(r[1]);
+      if (!r[0] || data.length > BIG) return { ok: false, big: true };
+      if (thumb && thumb.length > 400000) thumb = null;
+      return ask('', { do: 'put', g: r[0], k: k, at: at, data: data, thumb: thumb || null }, quick).then(function (d) { cloud.when = 0; return d; });
+    });
+  };
+  var getCloud = function (k) { return fpP.then(function (g) { return ask('?g=' + g + '&k=' + k); }).then(function (d) { if (!d.ok || !d.data) throw new Error('no save'); return ungz(unb64(d.data).buffer).then(function (b) { d.bytes = b; return d; }); }); };
+  var delCloud = function (k) { return fpP.then(function (g) { return g ? ask('', { do: 'del', g: g, k: k }) : null; }).then(function () { cloud.when = 0; }); };
+
+  // which of this computer's saves have gone to your account: a save that's gone from there was deleted on another computer
+  var UP_KEY = 'julios:emu-up:' + rom;
+  function upList() { try { return JSON.parse(localStorage.getItem(UP_KEY)) || []; } catch (e) { return []; } }
+  function markUp(at, on) {
+    var l = upList().filter(function (x) { return x !== at; });
+    if (on) l.push(at);
+    try { localStorage.setItem(UP_KEY, JSON.stringify(l.slice(-400))); } catch (e) { /* private mode */ }
+  }
+  var uploading = {};
+  function upState(key, v) {
+    if (cloud.on !== true || uploading[v.at]) return Promise.resolve();
+    uploading[v.at] = true;
+    return putCloud('s' + v.at, v.at, v.state, v.thumb).then(function (d) {
+      if (d.ok) markUp(v.at, true);
+      else if (d.big) tooBig[v.at] = true;
+    }).catch(function () {}).then(function () { delete uploading[v.at]; });
+  }
+  var tooBig = {};
+
+  // the game's own save (where the game itself saves): when it was last the same as your account's
+  var SRAM_KEY = function (g) { return 'julios:emu-sram:' + g; };
+  var sramReady = false, sramBusy = false;
+  function sramNow() {
+    var gm = emu().gameManager, path = gm.getSaveFilePath();
+    if (!path || !gm.FS.analyzePath(path).exists) return null;
+    return { path: path, bytes: gm.FS.readFile(path), at: +gm.FS.stat(path).mtime || 0 };
+  }
+  function sramMark(g) { try { return JSON.parse(localStorage.getItem(SRAM_KEY(g))) || null; } catch (e) { return null; } }
+  // once the game is running: if your account has a newer one, it takes its place, and the game starts over with it
+  function pullSram() {
+    return Promise.all([fpP, cloudSaves(true)]).then(function (r) {
+      var g = r[0], list = r[1], there = list && list.filter(function (s) { return s.key === 'sram'; })[0];
+      if (!g || !list) throw new Error('no account here');   // (and nothing goes up: it might be older than what's there)
+      if (!there) return;
+      var here = sramNow(), mark = sramMark(g);
+      return (here ? digest(here.bytes) : Promise.resolve(null)).then(function (h) {
+        var hereAt = !here ? 0 : mark && mark.h === h ? mark.at : here.at;
+        if (there.at <= hereAt) return;
+        return getCloud('sram').then(function (d) {
+          var gm = emu().gameManager, path = gm.getSaveFilePath(), dirs = path.split('/'), at = '';
+          for (var i = 0; i < dirs.length - 1; i++) { if (!dirs[i]) continue; at += '/' + dirs[i]; try { gm.FS.mkdir(at); } catch (e) { /* there already */ } }
+          try { gm.FS.unlink(path); } catch (e) { /* none yet */ }
+          gm.FS.writeFile(path, d.bytes);
+          gm.loadSaveFiles();
+          gm.restart();
+          return digest(d.bytes).then(function (hh) { localStorage.setItem(SRAM_KEY(g), JSON.stringify({ at: d.at, h: hh })); });
+        });
+      });
+    }).then(function () { sramReady = true; }, function () {});
+  }
+  // after the game writes its save: up to your account, if it changed
+  function pushSram(quick) {
+    if (!sramReady || sramBusy || cloud.on !== true || !started()) return;
+    var here;
+    try { here = sramNow(); } catch (e) { return; }
+    if (!here) return;
+    sramBusy = true;
+    fpP.then(function (g) {
+      if (!g) return;
+      return digest(here.bytes).then(function (h) {
+        var mark = sramMark(g);
+        if (mark && mark.h === h) return;
+        var at = Date.now();
+        return putCloud('sram', at, here.bytes, null, quick).then(function (d) {
+          if (d.ok) localStorage.setItem(SRAM_KEY(g), JSON.stringify({ at: at, h: h }));
+        });
+      });
+    }).catch(function () {}).then(function () { sramBusy = false; });
   }
 
   // controls: the buttons each console has, in the order people think of them
@@ -1693,15 +1844,17 @@
   }
   // the game's own saves: written into this browser's storage every 15 seconds and whenever you leave,
   // not EmulatorJS's default of every five minutes
-  function flushSaves() { try { if (started()) emu().gameManager.saveSaveFiles(); } catch (e) {} }
+  function flushSaves(quick) { try { if (started()) { emu().gameManager.saveSaveFiles(); pushSram(quick); } } catch (e) {} }
   var setUp = setInterval(function () {
     if (!started()) return;
     clearInterval(setUp);
     try { emu().menuOptionChanged('save-save-interval', '15'); } catch (e) {}
     applyFilter();
+    pullSram();
+    setInterval(function () { flushSaves(); }, 30000);
   }, 300);
-  addEventListener('pagehide', flushSaves);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSaves(); });
+  addEventListener('pagehide', function () { flushSaves(true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSaves(true); });
 
   window.__juliosEmu = {
     ready: started,
@@ -1725,25 +1878,45 @@
     },
     system: function () { return cartLabel(entry.variant || entry.core, entry.core).replace(/ (cartridge|disc|HuCard)$/, ''); },
     saves: allSaves,
+    // whether this game's saves are going to your account: true, false (not signed in), or null (not known yet)
+    cloud: function () { return cloud.on; },
     save: function () {
       need();
       var state = emu().gameManager.getState(), at = Date.now();
       return snapshot().then(function (thumb) {
-        var key = rom + ':' + at;
-        return idb('readwrite', function (st) { return st.put({ state: state, at: at, thumb: thumb }, key); }, 'states').then(function () { return { key: key, at: at, thumb: thumb }; });
+        var key = rom + ':' + at, v = { state: state, at: at, thumb: thumb };
+        return idb('readwrite', function (st) { return st.put(v, key); }, 'states').then(function () {
+          upState(key, v);
+          return { key: key, at: at, thumb: thumb };
+        });
       });
     },
     load: function (key) {
       need();
+      if (key.indexOf('cloud:') === 0) {
+        var at = +key.slice(6);
+        return getCloud('s' + at).then(function (d) {
+          emu().gameManager.loadState(d.bytes);
+          // kept here too from now on
+          idb('readwrite', function (st) { return st.put({ state: d.bytes, at: at, thumb: d.thumb || null }, rom + ':' + at); }, 'states').then(function () { markUp(at, true); }).catch(function () {});
+        });
+      }
       if (key !== rom && key.indexOf(rom + ':') !== 0) return Promise.reject(new Error('not this game'));
       return idb('readonly', function (st) { return st.get(key); }, 'states').then(function (v) {
         if (!v || !v.state) throw new Error('no save');
         emu().gameManager.loadState(v.state);
       });
     },
+    // gone from this computer and from your account
     remove: function (key) {
-      if (key !== rom && key.indexOf(rom + ':') !== 0) return Promise.reject(new Error('not this game'));
-      return idb('readwrite', function (st) { return st.delete(key); }, 'states');
+      var at = key.indexOf('cloud:') === 0 ? +key.slice(6) : known[key];
+      if (key.indexOf('cloud:') !== 0 && key !== rom && key.indexOf(rom + ':') !== 0) return Promise.reject(new Error('not this game'));
+      var gone = key.indexOf('cloud:') === 0 ? Promise.resolve() : idb('readwrite', function (st) { return st.delete(key); }, 'states');
+      return gone.then(function () {
+        if (!at) return;
+        markUp(at, false);
+        if (cloud.on === true) return delCloud('s' + at);
+      });
     },
     controls: controlList,
     setKey: function (id, code) {
