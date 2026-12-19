@@ -3,5 +3,5 @@
     { "source": "/home", "destination": "/", "permanent": true },
     { "source": "/home/", "destination": "/", "permanent": true }
   ],
-  "rewrites": [{ "source": "/((?!api/|games/|icons/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!api/|games/|icons/|avatars/|banners/|clips/|assets/|bridge.js|games.json|logo).*)", "destination": "/index.html" }]
 }

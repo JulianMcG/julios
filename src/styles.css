@@ -250,6 +250,17 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   mask: linear-gradient(transparent calc(var(--top-room) - 26px), #000 calc(var(--top-room) - 4px), #000 calc(100% - var(--low-room) + 10px), transparent calc(100% - 28px)); }
 .flow-all::-webkit-scrollbar { display: none; }
 .flow-panel.more .flow-bg { transform: scale(1.06); }
+/* a game's gameplay loop, over its first frame; fades in once it's actually playing */
+.flow-film { opacity: 0; transition: opacity 0.4s ease, transform 0.6s var(--ease); }
+.flow-film.on { opacity: 1; }
+/* its icon, up in the top right corner (the kicker has the left) */
+.flow-icon { position: absolute; top: 18px; right: 20px; display: flex; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35)); opacity: var(--words, 1); transition: opacity 0.3s var(--ease); }
+.flow-panel.more .flow-icon { opacity: 0; }
+/* no clip: its picture drifts slowly instead, so every card has some life */
+@keyframes flow-drift { from { scale: 1.02; translate: 0 0; } to { scale: 1.1; translate: -2.5% -1.5%; } }
+.flow-bg.drift { animation: flow-drift 18s ease-in-out infinite alternate; }
+html.calm .flow-bg.drift { animation: none; }
+@media (prefers-reduced-motion: reduce) { .flow-bg.drift { animation: none; } }
 /* a banner is made for this card: show it whole, from the middle */
 .flow-panel.wide :is(.flow-bg, .flow-blur) { object-position: 50% 50%; }
 .flow-panel.wide .flow-bg { transform-origin: 50% 50%; }

@@ -1,0 +1,66 @@
+# Records short muted gameplay loops for the Featured cards (scripts/clips/record.mjs)
+# and gives games without a description a short one (scripts/clips/describe.mjs).
+# Needs the repository secret ANTHROPIC_API_KEY. Without it, it only checks that
+# recording works and keeps the results as a downloadable artifact (nothing is committed).
+name: Featured clips
+
+on:
+  push:
+    branches: [featured-clips]
+    paths: ['scripts/clips/**', '.github/workflows/featured-clips.yml']
+  workflow_dispatch:
+    inputs:
+      days: { description: 'Featured days ahead to record', default: '1' }
+      limit: { description: 'At most this many games', default: '5' }
+      slugs: { description: 'Or just these games (comma-separated)', default: '' }
+      describe: { description: 'Short descriptions to write', default: '5' }
+  # nightly, once this is on the main branch:
+  # schedule:
+  #   - cron: '15 6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: featured-clips-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 @anthropic-ai/sdk@1.23.0
+      - run: npx playwright install --with-deps chromium
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Record clips
+        run: |
+          set -- --days "${{ inputs.days || '1' }}" --limit "${{ inputs.limit || '5' }}" --debug "$RUNNER_TEMP/clips-debug"
+          if [ -n "${{ inputs.slugs }}" ]; then set -- "$@" --slugs "${{ inputs.slugs }}"; fi
+          xvfb-run -a -s "-screen 0 1280x720x24" node scripts/clips/record.mjs "$@"
+      - name: Write short descriptions
+        run: node scripts/clips/describe.mjs --limit "${{ inputs.describe || '5' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clips-debug
+          path: |
+            ${{ runner.temp }}/clips-debug
+            public/clips
+          retention-days: 7
+      - name: Commit
+        if: env.ANTHROPIC_API_KEY != ''
+        run: |
+          git config user.name "julios-clips"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/clips public/games.json
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -m "Featured clips: record gameplay loops and short descriptions"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

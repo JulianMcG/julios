@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState, useStore } from '../store.js';
 import { PlayIcon, ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
-import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
+import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
@@ -40,9 +40,28 @@ function flowWidth(vw) {
   return vw <= 760 ? vw * 0.84 : Math.min(560, vw * 0.5);
 }
 
+// Short muted gameplay loops for the Featured cards, recorded by
+// scripts/clips/record.mjs (public/clips/manifest.json: slug -> clip and poster).
+let clipList = null;
+function useClips() {
+  const [clips, setClips] = useState(() => clipList || {});
+  useEffect(() => {
+    if (clipList) return undefined;
+    let live = true;
+    fetch('/clips/manifest.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : { clips: {} }))
+      .then((m) => { clipList = m.clips || {}; if (live) setClips(clipList); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return clips;
+}
+
 function Featured({ data }) {
   const { openGame } = useContext(PlayerContext);
   const picks = useMemo(() => dailyPicks(data, 5), [data]);
+  const clips = useClips();
+  const calm = useStore((s) => s.calm) || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [i, setI] = useState(0);             // the card in the middle (a place in `cards`)
   const [hold, setHold] = useState(false);
   const [moving, setMoving] = useState(false);   // being scrolled or dragged
@@ -158,7 +177,7 @@ function Featured({ data }) {
       >
         {cards.map((g, k) => (
           <FlowCard key={`${g.slug}-${Math.floor(k / picks.length)}`} game={g} k={k} n={n} at={at} flat={flat} W={W} flatStep={flatStep}
-            centre={k === i} onTurn={setReading} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
+            centre={k === i} clip={clips[g.slug]} still={away || hi || calm} onTurn={setReading} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
             onPlay={(el) => openGame(g.slug, el?.getBoundingClientRect())} />
         ))}
       </motion.div>
@@ -181,7 +200,7 @@ function Featured({ data }) {
 
 // One card, placed by how far it is from the middle of the row (…, -1 left, 1
 // right, …) and by how straightened out the row is.
-function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, onTurn }) {
+function FlowCard({ game, k, n, at, flat, W, flatStep, centre, clip, still, onPick, onPlay, onTurn }) {
   const place = (v) => mod(k - v + n / 2, n) - n / 2;
   const use = (fn) => useTransform([at, flat], ([v, f]) => fn(place(v), f));   // eslint-disable-line react-hooks/rules-of-hooks
   const side = (p) => Math.min(1, Math.abs(p));
@@ -199,7 +218,7 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, o
     <motion.div className={`flow-card${centre ? ' on' : ''}`} aria-hidden={!centre}
       style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
       onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
-      <FlowPanel game={game} live={centre} onPlay={onPlay} onTurn={onTurn} />
+      <FlowPanel game={game} clip={clip} live={centre} still={still} onPlay={onPlay} onTurn={onTurn} />
       <Squircle as={motion.div} radius={14} className="flow-dim" style={{ opacity: dim }} />
     </motion.div>
   );
@@ -209,7 +228,17 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, o
 // its name and a line about it, with Play across from them. More opens it up: the
 // picture blurs where it is, the name rises to the top and the whole description
 // comes up under it.
-function FlowPanel({ game: g, onPlay, live, onTurn }) {
+function FlowPanel({ game: g, clip, onPlay, live, still, onTurn }) {
+  // its gameplay loop plays only on the middle card, while it can be seen (and never
+  // for people who asked for less motion: they get its first frame, standing still)
+  const film = useRef(null);
+  const [rolling, setRolling] = useState(false);
+  useEffect(() => {
+    const v = film.current;
+    if (!v) return;
+    if (live && !still) v.play().catch(() => {});
+    else v.pause();
+  }, [live, still, clip]);
   const panel = useRef(null);
   const [more, setMore] = useState(false);      // the whole description, opened up
   useEffect(() => { if (!live) setMore(false); }, [live]);
@@ -231,11 +260,16 @@ function FlowPanel({ game: g, onPlay, live, onTurn }) {
     <Squircle ref={panel} radius={14} className={`flow-panel${more ? ' more' : ''}${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, '--tint': c0 }}>
       {/* its banner if it has one, or else its icon, blown up */}
-      <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <img src={g.banner || g.icon} alt="" className="flow-blur" decoding="async" draggable={false} aria-hidden="true" />
+      <img src={clip?.poster || g.banner || g.icon} alt="" className={`flow-bg${clip ? '' : ' drift'}`} decoding="async" draggable={false} />
+      {clip && (
+        <video ref={film} className={`flow-bg flow-film${rolling ? ' on' : ''}`} src={clip.clip} poster={clip.poster} muted loop playsInline
+          preload={live ? 'auto' : 'metadata'} aria-hidden="true" onPlaying={() => setRolling(true)} />
+      )}
+      <img src={clip?.poster || g.banner || g.icon} alt="" className="flow-blur" decoding="async" draggable={false} aria-hidden="true" />
       <div className="flow-shade" />
       <div className="flow-deep" />
       <div className="flow-kicker lbl">Featured today</div>
+      {clip && <span className="flow-icon" aria-hidden="true"><Thumb game={g} size={44} /></span>}
       <div className="flow-copy">
         <div className="flow-words">
           <motion.h2 ref={title} className="flow-title" layout="position" layoutDependency={more} transition={TURN}>{g.name}</motion.h2>
