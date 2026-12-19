@@ -243,10 +243,13 @@ export function EmuTour({ steps, intro, emu, onDone }) {
     return () => window.removeEventListener('keydown', key, true);
   });
 
-  const W = 300;
+  const W = 300, H = 230;   // (the card's size, near enough)
   const cx = hole ? hole.x + hole.w / 2 : window.innerWidth / 2;
-  const left = hole ? Math.min(window.innerWidth - W - 16, Math.max(16, cx - W / 2)) : window.innerWidth / 2 - 180;
-  const top = hole ? hole.y + hole.h + 16 : window.innerHeight * 0.36;
+  const cy = hole ? hole.y + hole.h / 2 : 0;
+  // under its button when the bar runs along the top; beside it when the bar is the sidebar
+  const beside = !!hole && (hole.x + hole.w < 200 || hole.y + hole.h + 16 + H > window.innerHeight);
+  const left = !hole ? window.innerWidth / 2 - 180 : beside ? hole.x + hole.w + 16 : Math.min(window.innerWidth - W - 16, Math.max(16, cx - W / 2));
+  const top = !hole ? window.innerHeight * 0.36 : beside ? Math.min(window.innerHeight - H - 16, Math.max(16, cy - 40)) : hole.y + hole.h + 16;
   const spring = { type: 'spring', stiffness: 380, damping: 36 };
 
   return createPortal(
@@ -267,7 +270,9 @@ export function EmuTour({ steps, intro, emu, onDone }) {
         transition={spring}
         style={{ width: hole ? W : 360 }}
       >
-        {hole && <motion.span className="tour-nib" initial={false} animate={{ left: cx - left }} transition={spring} aria-hidden="true" />}
+        {hole && (beside
+          ? <motion.span className="tour-nib side" initial={false} animate={{ top: cy - top, left: -5 }} transition={spring} aria-hidden="true" />
+          : <motion.span className="tour-nib" initial={false} animate={{ left: cx - left, top: -5 }} transition={spring} aria-hidden="true" />)}
         <Squircle radius={20} className="tour-in" border="#ffffff" borderOpacity={0.09}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={at} className="tour-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>

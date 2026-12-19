@@ -801,8 +801,9 @@
   box-shadow: 0 0 0 200vmax rgb(6 6 10 / 0.68), 0 0 0 1px rgb(255 255 255 / 0.22), 0 0 24px 2px rgb(139 125 255 / 0.35); }
 .tour-block { position: absolute; inset: 0; }
 .tour-card { position: absolute; }
-.tour-nib { position: absolute; top: -5px; width: 12px; height: 12px; margin-left: -6px; background: #1e1e24; border-radius: 3px 0 0 0;
+.tour-nib { position: absolute; width: 12px; height: 12px; margin-left: -6px; background: #1e1e24; border-radius: 3px 0 0 0;
   box-shadow: -1px -1px 0 rgb(255 255 255 / 0.09); transform: rotate(45deg); z-index: 1; }
+.tour-nib.side { margin-left: 0; margin-top: -6px; transform: rotate(-45deg); }
 .tour-in { display: flex; flex-direction: column; background: #1e1e24; box-shadow: 0 24px 70px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.3); overflow: hidden; }
 .tour-body { display: flex; flex-direction: column; align-items: flex-start; padding: 18px 20px 4px; }
 .tour-card.wide .tour-body { padding: 22px 22px 6px; }
