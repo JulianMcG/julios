@@ -1144,6 +1144,7 @@
     function matches(v, want, core) { return v === want || (CORE[v] || v) === core; }
     // a cartridge for this console jumps out of the front wall; resolves with where it is when the stage takes over
     function jump(want, core, at) {
+      if (/[?&]try=/.test(location.search)) document.title = 'jump ' + want + ' walls=' + !!walls + ' W=' + Math.round(W) + ' H=' + Math.round(H);
       if (!walls || window.scrollY > H * .6) return Promise.resolve(null);
       var L = walls[2], now = performance.now(), q = geom(L, 2, now), best = null;
       var cos = Math.cos(TILT), sin = Math.sin(TILT), target = at || { x: W / 2, y: H * .42 }, top = cv.getBoundingClientRect().top;
@@ -1157,6 +1158,7 @@
           if (!best || d < best.d) best = { t: t, x: x, y: y, d: d };
         }
       });
+      if (/[?&]try=/.test(location.search)) document.title += ' best=' + (best ? Math.round(best.x) + ',' + Math.round(best.y) : 'none') + ' n=' + L.tiles.filter(function (t) { return matches(t.v, want, core); }).length;
       if (!best) return Promise.resolve(null);
       var t = best.t, w = t.box.w * q.shrink, h = t.box.h * q.shrink;
       // the same cartridge, sharp, over its place on the wall
