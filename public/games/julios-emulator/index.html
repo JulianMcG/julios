@@ -1712,6 +1712,17 @@
     filterKind: function () { return filterFor().kind; },
     // the game's own saves (a save point inside the game) go into this browser's storage now, not in a few minutes
     flush: function () { flushSaves(); },
+    // the game's cartridge, as the layers the add screen builds it from, for the player to show in 3D
+    cartridge: function (maxW, maxH) {
+      var g = entry, s = shapeFor(g.variant || g.core);
+      var k = Math.min(maxH / s.h, maxW / s.w), W = s.w * k, H = s.h * k, D = Math.max(2, s.t * k);
+      var n = Math.min(44, Math.max(6, Math.round(D / 1.1))), slices = [];
+      for (var i = n; i >= 1; i--) {
+        var t = i / n, pic = slabPic(s, i === n ? shade(s.e, .72) : shade(s.e, 1.08 - Math.round(t * 5) / 5 * .3));
+        slices.push({ src: pic.url, z: -D * t });
+      }
+      return { w: W, h: H, d: D, slices: slices, face: front(s, g, null), art: g.art ? front(s, g, g.art) : null };
+    },
     system: function () { return cartLabel(entry.variant || entry.core, entry.core).replace(/ (cartridge|disc|HuCard)$/, ''); },
     saves: allSaves,
     save: function () {

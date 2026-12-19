@@ -4,6 +4,7 @@
 // and the game holds still while either is open.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { generatePath } from '@lisse/core/path';
 import { AnimatePresence, motion } from 'motion/react';
 import { Cancel01Icon, FloppyDiskIcon, GameController01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { gameActions } from '../gameControls.js';
@@ -219,6 +220,7 @@ export function EmuTour({ steps, intro, emu, onDone }) {
   const [hole, setHole] = useState(null);
   const step = at >= 0 ? steps[at] : null;
   const last = at === steps.length - 1;
+  const [cart] = useState(() => { try { return emu()?.cartridge?.(230, 170) || null; } catch { return null; } });
   const next = () => (last ? onDone() : setAt((i) => i + 1));
   const back = () => setAt((i) => Math.max(-1, i - 1));
 
@@ -244,7 +246,8 @@ export function EmuTour({ steps, intro, emu, onDone }) {
     return () => window.removeEventListener('keydown', key, true);
   });
 
-  const W = 288, H = 170, GAP = 12;
+  const W = 300, H = 190, GAP = 14;
+  const holePath = hole ? generatePath(hole.w, hole.h, { radius: 15, smoothing: 0.6 }) : '';
   const move = { type: 'spring', stiffness: 420, damping: 40 };
   // where the note sits, measured from the spotlight's own corner, kept on screen
   let side = false, nx = 0, ny = 0, tip = 0;
@@ -259,15 +262,18 @@ export function EmuTour({ steps, intro, emu, onDone }) {
       nx = left - hole.x; ny = hole.h + GAP; tip = hole.w / 2 - nx;
     }
   }
-  const foot = (
+  const foot = at < 0 ? (
+    <div className="tour-foot center">
+      <Squircle as="button" radius={21} type="button" className="tour-btn big" onClick={onDone}><span className="lbl">Skip</span></Squircle>
+      <Squircle as="button" radius={21} type="button" className="tour-btn big strong" onClick={next} autoFocus><span className="lbl">Show me around</span></Squircle>
+    </div>
+  ) : (
     <div className="tour-foot">
-      <span className="tour-count">{at < 0 ? `${steps.length} things to know` : `${at + 1} of ${steps.length}`}</span>
+      <span className="tour-count">{at + 1} of {steps.length}</span>
       <span className="tour-acts">
-        {at < 0
-          ? <Squircle as="button" radius={10} type="button" className="tour-btn" onClick={onDone}><span className="lbl">Skip</span></Squircle>
-          : <Squircle as="button" radius={10} type="button" className="tour-btn" onClick={back}><span className="lbl">Back</span></Squircle>}
-        <Squircle as="button" radius={10} type="button" className="tour-btn strong" onClick={next} autoFocus>
-          <span className="lbl">{at < 0 ? 'Show me' : last ? 'Done' : 'Next'}</span>
+        <Squircle as="button" radius={17} type="button" className="tour-btn" onClick={back}><span className="lbl">Back</span></Squircle>
+        <Squircle as="button" radius={17} type="button" className="tour-btn strong" onClick={next} autoFocus>
+          <span className="lbl">{last ? 'Done' : 'Next'}</span>
         </Squircle>
       </span>
     </div>
@@ -275,14 +281,24 @@ export function EmuTour({ steps, intro, emu, onDone }) {
 
   return createPortal(
     <div className="tour" role="dialog" aria-modal="true" aria-label="A quick look around">
-      <motion.div className="tour-shade" initial={{ opacity: 0 }} animate={{ opacity: hole ? 0 : 1 }} transition={{ duration: 0.2 }} />
+      <svg className="tour-shade" width="100%" height="100%" aria-hidden="true">
+        <defs>
+          <mask id="tour-window">
+            <rect width="100%" height="100%" fill="#fff" />
+            {hole && <motion.path d={holePath} fill="#000" initial={false} animate={{ x: hole.x, y: hole.y }} transition={move} />}
+          </mask>
+        </defs>
+        <rect width="100%" height="100%" fill="rgb(0 0 0 / 0.6)" mask="url(#tour-window)" />
+        {hole && <motion.path d={holePath} fill="none" stroke="rgb(255 255 255 / 0.5)" strokeWidth="1.5" initial={false} animate={{ x: hole.x, y: hole.y }} transition={move} />}
+      </svg>
       <div className="tour-block" />
       <AnimatePresence initial={false}>
         {!hole ? (
-          <motion.div key="intro" className="tour-note intro" style={{ width: 340 }}
-            initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.18 }}>
-            <Squircle radius={16} className="tour-in" border="#36363d">
-              <span className="tour-title">{intro.title}</span>
+          <motion.div key="intro" className="tour-note intro"
+            initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
+            <Squircle radius={26} className="tour-in big" border="#36363d">
+              {cart && <Cart c={cart} />}
+              <span className="tour-title big">{intro.title}</span>
               <span className="tour-text">{intro.text}</span>
               {foot}
             </Squircle>
@@ -292,10 +308,8 @@ export function EmuTour({ steps, intro, emu, onDone }) {
             initial={{ opacity: 0, left: hole.x, top: hole.y, width: hole.w, height: hole.h }}
             animate={{ opacity: 1, left: hole.x, top: hole.y, width: hole.w, height: hole.h }}
             exit={{ opacity: 0 }} transition={{ ...move, opacity: { duration: 0.18 } }}>
-            <span className="tour-hole" />
             <motion.div className="tour-note" style={{ width: W }} initial={false} animate={{ x: nx, y: ny }} transition={move}>
-              <motion.span className={`tour-nib${side ? ' side' : ''}`} initial={false} animate={side ? { top: tip, left: 0 } : { left: tip, top: 0 }} transition={move} aria-hidden="true" />
-              <Squircle radius={16} className="tour-in" border="#36363d">
+              <Squircle radius={18} className="tour-in" border="#36363d">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div key={at} className="tour-words" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
                     <span className="tour-title">{step.title}</span>
@@ -304,11 +318,39 @@ export function EmuTour({ steps, intro, emu, onDone }) {
                 </AnimatePresence>
                 {foot}
               </Squircle>
+              {/* the tail is part of the bubble: same fill, its edges carry on the bubble's own outline */}
+              <motion.svg className={`tour-tail${side ? ' side' : ''}`} initial={false} animate={side ? { top: tip - 12, left: -10 } : { left: tip - 12, top: -10 }} transition={move}
+                width={side ? 11 : 24} height={side ? 24 : 11} viewBox={side ? '0 0 11 24' : '0 0 24 11'} aria-hidden="true">
+                {side ? <>
+                  <path d="M10.5 0 C10.5 6 1 9 1 12 C1 15 10.5 18 10.5 24" fill="var(--surface)" stroke="#36363d" strokeWidth="1" />
+                  <rect x="9.7" y="0.6" width="2" height="22.8" fill="var(--surface)" />
+                </> : <>
+                  <path d="M0 10.5 C6 10.5 9 1 12 1 C15 1 18 10.5 24 10.5" fill="var(--surface)" stroke="#36363d" strokeWidth="1" />
+                  <rect x="0.6" y="9.7" width="22.8" height="2" fill="var(--surface)" />
+                </>}
+              </motion.svg>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
     </div>,
     document.body,
+  );
+}
+
+// the game's own cartridge, turning slowly, built from the same layers as on the add screen
+function Cart({ c }) {
+  return (
+    <div className="tour-cart-scene" style={{ height: c.h + 46 }}>
+      <motion.div className="tour-cart" style={{ width: c.w, height: c.h }}
+        initial={{ rotateY: -24, rotateX: 10, y: 6, opacity: 0 }}
+        animate={{ rotateY: [-24, -8, -24], rotateX: [10, 5, 10], y: [0, -7, 0], opacity: 1 }}
+        transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut', opacity: { duration: 0.4, repeat: 0 } }}>
+        {c.slices.map((x, i) => <img key={i} src={x.src} alt="" style={{ transform: `translateZ(${x.z.toFixed(2)}px)` }} />)}
+        <img src={c.face} alt="" />
+        {c.art && <img src={c.art} alt="" />}
+      </motion.div>
+      <span className="tour-cart-shadow" style={{ width: c.w * 0.8 }} />
+    </div>
   );
 }
