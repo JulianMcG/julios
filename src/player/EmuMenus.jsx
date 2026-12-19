@@ -304,12 +304,15 @@ export function EmuTour({ steps, intro, emu, onDone }) {
         {!hole ? (
           <motion.div key="intro" className="tour-note intro"
             initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
-            <Squircle radius={26} className="tour-in big" border="#36363d">
+            <div className="tour-intro">
+              {/* the cartridge sits on top of the card, hanging off its top edge */}
               {cart && <Cart c={cart} />}
-              <span className="tour-title big">{intro.title}</span>
-              <span className="tour-text">{intro.text}</span>
-              {foot}
-            </Squircle>
+              <Squircle radius={26} className="tour-in big" border="#36363d" style={cart ? { paddingTop: cart.h * 0.42 + 22 } : undefined}>
+                <span className="tour-title big">{intro.title}</span>
+                <span className="tour-text">{intro.text}</span>
+                {foot}
+              </Squircle>
+            </div>
           </motion.div>
         ) : (
           <motion.div key="spot" className="tour-spot"
@@ -349,7 +352,7 @@ export function EmuTour({ steps, intro, emu, onDone }) {
 // the game's own cartridge, turning slowly, built from the same layers as on the add screen
 function Cart({ c }) {
   return (
-    <div className="tour-cart-scene" style={{ height: c.h + 46 }}>
+    <div className="tour-cart-scene" style={{ height: c.h + 24, marginBottom: -(c.h * 0.42 + 24) }}>
       <motion.div className="tour-cart" style={{ width: c.w, height: c.h }}
         initial={{ rotateY: -24, rotateX: 10, y: 6, opacity: 0 }}
         animate={{ rotateY: [-24, -8, -24], rotateX: [10, 5, 10], y: [0, -7, 0], opacity: 1 }}
