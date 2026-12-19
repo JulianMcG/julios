@@ -1756,7 +1756,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     // looking down at the table, leaning back a touch so the near edges show
     const lean = THREE.MathUtils.degToRad(9);
     cam.position.set(0, dist * Math.cos(lean), dist * Math.sin(lean));
-    cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+    cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     table.scale.set(W * 4, H * 4, 1);
     key.position.set(-W * .12, 1600, -H * .25); key.target.position.set(0, 0, 0);
     const sc = key.shadow.camera; sc.left = -W; sc.right = W; sc.top = H; sc.bottom = -H; sc.near = 100; sc.far = 4000; sc.updateProjectionMatrix();
@@ -1777,11 +1777,19 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     total = straight * 1.55; segLen = total / SEG;
     // a loose S between the two ends, with just enough sway to use up the cable's length
     const dir = end.clone().sub(anchor), n = new THREE.Vector2(-dir.y, dir.x).normalize();
-    const shape = (a, i) => anchor.clone().lerp(end, i / SEG).addScaledVector(n, a * Math.sin(i / SEG * Math.PI * 2.4) * Math.sin(i / SEG * Math.PI));
+    const shape = (a, i) => anchor.clone().lerp(end, Math.min(1, i / SEG)).addScaledVector(n, a * Math.sin(Math.min(1, i / SEG) * Math.PI * 2.4) * Math.sin(Math.min(1, i / SEG) * Math.PI));
     const len = (a) => { let L = 0, prev = shape(a, 0); for (let i = 1; i <= SEG; i++) { const c = shape(a, i); L += c.distanceTo(prev); prev = c; } return L; };
     let lo = 0, hi = straight;
     for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (len(m) < total) lo = m; else hi = m; }
-    for (let i = 0; i <= SEG; i++) { P[i].copy(shape(lo, i)); Q[i].copy(P[i]); }
+    // lay the points out evenly along that curve
+    const fine = [], acc = [0];
+    for (let i = 0; i <= SEG * 8; i++) { fine.push(shape(lo, i / 8)); if (i) acc.push(acc[i - 1] + fine[i].distanceTo(fine[i - 1])); }
+    const L = acc[acc.length - 1]; segLen = L / SEG; total = L;
+    for (let i = 0, j = 0; i <= SEG; i++) {
+      const want = i * segLen; while (j < acc.length - 2 && acc[j + 1] < want) j++;
+      const t = (want - acc[j]) / ((acc[j + 1] - acc[j]) || 1);
+      P[i].copy(fine[j]).lerp(fine[j + 1], Math.min(1, t)); Q[i].copy(P[i]);
+    }
     for (let k = 0; k < 60; k++) solve();
   }
 
@@ -1802,14 +1810,16 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     P[0].copy(anchor); plug(P[SEG]);
     for (let it = 0; it < 24; it++) {
       for (let i = 0; i < SEG; i++) {
-        const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6, f = (d - segLen) / d * .5;
+        const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6;
+        if (d <= segLen) continue;  // a cable pulls, it never pushes
+        const f = (d - segLen) / d * .5;
         if (i > 0) { a.x += dx * f; a.y += dy * f; }
         if (i + 1 < SEG) { b.x -= dx * f; b.y -= dy * f; }
       }
-      // a little stiffness, so it bends in curves and never folds flat
+      // a little stiffness, so it bends in wide curves and never kinks
       for (let i = 0; i + 2 <= SEG; i++) {
-        const a = P[i], b = P[i + 2], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6, m = segLen * 1.82;
-        if (d < m) { const f = (d - m) / d * .25; if (i > 0) { a.x += dx * f; a.y += dy * f; } if (i + 2 < SEG) { b.x -= dx * f; b.y -= dy * f; } }
+        const a = P[i], b = P[i + 2], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6, m = segLen * 1.72;
+        if (d < m) { const f = (d - m) / d * .3; if (i > 0) { a.x += dx * f; a.y += dy * f; } if (i + 2 < SEG) { b.x -= dx * f; b.y -= dy * f; } }
       }
       P[0].copy(anchor); plug(P[SEG]);
     }
@@ -1866,7 +1876,7 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
     if (grab != null && vel.lengthSq() > .5) {
       const p = plug(new THREE.Vector2()), back = P[SEG - 6].clone().sub(p);
       const want = Math.atan2(-back.x, -back.y) + Math.PI, d = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
-      yaw += THREE.MathUtils.clamp(d, -.6, .6) * Math.min(1, vel.length() / 40) * .06;
+      yaw += THREE.MathUtils.clamp(d, -.6, .6) * Math.min(1, vel.length() / 25) * .14;
     }
     pad.position.set(pos.x, lift, pos.y);
     pad.rotation.set(0, yaw, 0); body.rotation.set(tiltX, 0, tiltZ);
