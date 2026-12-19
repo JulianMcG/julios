@@ -2,6 +2,7 @@
 // added, and Updated for a couple of days after its code changes, unless it's
 // already New. The dates are in games.json: `added` and `updated`, set when the
 // dev panel publishes (api/_publish.js). Games from the site's launch have none.
+// A game marked `beta` in games.json shows Beta instead, for as long as it's marked.
 export const FRESH_DAYS = 2;
 const DAY = 86_400_000;
 
@@ -10,6 +11,7 @@ export function freshness(game, now = Date.now()) {
     const t = iso ? Date.parse(iso) : NaN;
     return t <= now && now - t < FRESH_DAYS * DAY;
   };
+  if (game.beta) return 'beta';
   if (within(game.added)) return 'new';
   if (within(game.updated)) return 'updated';
   return null;

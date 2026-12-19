@@ -68,7 +68,7 @@ function tabPath(w) {
   // one pixel past the icon's top and left edges, where the icon's own corner clips it
   return `M-1 -1H${f(w + p)}V0${curve([w, 0], [1, 0], [0, 1])}V${f(h - p)}${curve([w, h], [0, -1], [-1, 0])}H${f(p)}${curve([0, h], [1, 0], [0, 1])}H-1Z`;
 }
-const WORD = { new: 'New', updated: 'Updated' };
+const WORD = { new: 'New', updated: 'Updated', beta: 'Beta' };
 function FreshTab({ game, kind }) {
   const ref = useRef(null);
   const [w, setW] = useState(0);
