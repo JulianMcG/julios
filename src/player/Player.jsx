@@ -450,17 +450,23 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // (the emulator page offers window.__juliosEmu once a game of yours is playing)
   const emu = () => { try { return iframe.current?.contentWindow?.__juliosEmu || null; } catch { return null; } };
   const [emuReady, setEmuReady] = useState(false);
+  const [emuStuck, setEmuStuck] = useState(false);   // it showed an error, or is taking far too long: show the page
   useEffect(() => {
-    setEmuReady(false);
+    setEmuReady(false); setEmuStuck(false);
     if (!game.emulation || !loaded) return undefined;
+    const since = Date.now();
     const t = setInterval(() => {
       const e = emu();
-      if (!e || !e.ready()) return;
-      clearInterval(t);
-      setEmuReady(true);
-    }, 400);
+      if (e && e.ready()) { clearInterval(t); setEmuReady(true); return; }
+      let doc = null;
+      try { doc = iframe.current?.contentDocument; } catch { /* (it's ours, but just in case) */ }
+      const oops = doc && (doc.body?.classList.contains('missing') || doc.querySelector('.ejs_error_text')?.textContent.trim());
+      if (oops || Date.now() - since > 45000) { clearInterval(t); setEmuStuck(true); }
+    }, 250);
     return () => clearInterval(t);
   }, [game.emulation, loaded, src]); // eslint-disable-line react-hooks/exhaustive-deps
+  // your own games keep Julio's loading screen, bar and all, until the game itself is running
+  const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
   // the bar's menus: 'more', or for your own games 'saves' and 'controls'
   const pop = (name) => setMenu((v) => (v === name ? false : name));
 
@@ -472,7 +478,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       {/* hide the card this game opened from (it reappears as the game shrinks back into it) */}
       <style>{`[data-card="${CSS.escape(game.slug)}"]{visibility:hidden}`}</style>
       {/* ambient light: a soft, live glow of the game picture */}
-      <Ambient bgRef={bgRef} iframe={iframe} box={box} radius={FRAME_RADIUS} ready={loaded && phase === 'open'} wanted={ambient} on={ambient && phase !== 'closing' && !immersive} onGlow={setGlow} />
+      <Ambient bgRef={bgRef} iframe={iframe} box={box} radius={FRAME_RADIUS} ready={playing && phase === 'open'} wanted={ambient} on={ambient && phase !== 'closing' && !immersive} onGlow={setGlow} />
 
       {/* bar */}
       {/* the nav pill, fading out where it was (and back in on close) */}
@@ -590,7 +596,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             style={{ pointerEvents: phase === 'open' ? 'auto' : 'none' }}
           />
           {/* shown while the game loads, and again while shrinking back into the card */}
-          <div className={`frame-cover${loaded && phase === 'open' ? ' gone' : ''}${phase === 'closing' ? ' back' : ''}`}>
+          <div className={`frame-cover${playing && phase === 'open' ? ' gone' : ''}${phase === 'closing' ? ' back' : ''}`}>
             {game.icon && <img src={game.icon} alt="" className="cover-blur" />}
             {game.icon && (
               <div
@@ -601,7 +607,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 <Squircle radius={THUMB_RADIUS} className="cover-icon-inner" border="#ffffff" borderOpacity={0.1}><IconImg game={game} /></Squircle>
               </div>
             )}
-            {phase === 'open' && <LoadingBar iframe={iframe} src={src} loaded={loaded} />}
+            {phase === 'open' && <LoadingBar iframe={iframe} src={src} loaded={playing} />}
           </div>
           {/* with a menu or panel open, a click on the game closes it (and gives the game the keyboard) */}
           {(menu || panel) && <div className="menu-catch" onPointerDown={() => setMenu(false)} />}
