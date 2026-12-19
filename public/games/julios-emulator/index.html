@@ -986,7 +986,7 @@
   function shut() { if (openCard) { openCard.classList.remove('open'); openCard = null; } }
   document.addEventListener('pointerdown', function (e) { if (openCard && !openCard.contains(e.target)) shut(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
-  function tilt(card) {
+  function tiltCard(card) {
     var ic = card.querySelector('.icon');
     card.addEventListener('pointermove', function (e) {
       var r = ic.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
@@ -1049,7 +1049,7 @@
           setTimeout(draw, 220); tell({ type: 'emulation-changed', id: g.id });
         });
       };
-      tilt(card);
+      tiltCard(card);
       grid.appendChild(card);
     });
   }
