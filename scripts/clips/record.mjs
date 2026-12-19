@@ -143,20 +143,25 @@ function motion(file) {
   const FPS = 4, w = 64, h = 36;
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `fps=${FPS},scale=${w}:${h},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28 });
   const n = Math.floor(raw.length / (w * h)), diffs = [0];
+  let light = 0;
+  for (let p = 0; p < raw.length; p += 7) light += raw[p];
+  light /= Math.ceil(raw.length / 7);
   for (let i = 1; i < n; i++) {
     let s = 0;
     for (let p = 0; p < w * h; p++) s += Math.abs(raw[i * w * h + p] - raw[(i - 1) * w * h + p]);
     diffs.push(s / (w * h));
   }
-  return { FPS, diffs };
+  return { FPS, diffs, light };
 }
 
 // the state the game was in at time t: what the last screenshot before it showed
 const stateAt = (steps, t) => { let s = null; for (const x of steps) { if (x.t <= t) s = x.state; else break; } return s; };
 
 function windows(file, steps) {
-  const { FPS, diffs } = motion(file);
+  const { FPS, diffs, light } = motion(file);
   const dur = diffs.length / FPS;
+  const still = diffs.filter((d) => d < 0.35).length / diffs.length;
+  log(`  picture: brightness ${light.toFixed(0)}/255, ${(100 * still).toFixed(0)}% of it still, average change ${(diffs.reduce((a, b) => a + b, 0) / diffs.length).toFixed(1)}`);
   const out = [];
   for (let s = 3; s + CLIP_SECONDS <= dur - 0.5; s += 0.5) {
     if (AI) {
