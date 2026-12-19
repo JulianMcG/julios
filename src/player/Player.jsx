@@ -10,7 +10,7 @@ import MoreMenu from './MoreMenu.jsx';
 import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
-import { EMULATOR } from '../emulations.js';
+import { EMULATOR, markPlayed } from '../emulations.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
 // while animating, and reverses back into the thumbnail when closed.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -181,6 +181,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
     actions.played(counts);
+    if (game.emulation) markPlayed(game.slug);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

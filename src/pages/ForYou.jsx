@@ -6,7 +6,7 @@ import { actions, getState, useStore } from '../store.js';
 import { useRoute } from '../router.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
-import { EMULATOR, useEmulations } from '../emulations.js';
+import { EMULATOR, useEmulations, useEmuPlayed } from '../emulations.js';
 
 // The page is worked out from a snapshot of what they've played, retaken a
 // moment after a game closes: otherwise it would reshuffle behind the game, and
@@ -33,9 +33,14 @@ export default function ForYou({ data }) {
   const get = (slugs) => slugs.map((s) => data.bySlug[s]).filter(Boolean);
   const recent = get(snap.history);
   const favorites = get(snap.favorites);
-  // once My Emulations is showing, Julio's Emulator lives there and not here
-  const emulating = useEmulations().length > 0;
-  const jump = emulating ? recent.filter((g) => g.slug !== EMULATOR) : recent;
+  // once My Emulations is showing, Julio's Emulator lives there and not here; the games you've
+  // played in it do show, each where it falls by when you last played it
+  const mine = useEmulations(), emuPlayed = useEmuPlayed();
+  const emulating = mine.length > 0;
+  const jump = [
+    ...(emulating ? recent.filter((g) => g.slug !== EMULATOR) : recent).map((g, i) => ({ g, t: snap.lastPlayed?.[g.slug] || -i })),
+    ...mine.filter((g) => emuPlayed[g.slug]).map((g) => ({ g, t: emuPlayed[g.slug] })),
+  ].sort((a, b) => b.t - a.t).map((x) => x.g);
 
   const shown = picks.map((r) => r.game.slug).join(' ');
   useEffect(() => { if (!fresh && shown) actions.suggested(shown.split(' ')); }, [fresh, shown]);

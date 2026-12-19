@@ -796,7 +796,7 @@
 
 /* Julio's Emulator: the first-time walkthrough of the bar's buttons */
 .tour { position: fixed; inset: 0; z-index: 1000; }
-.tour-shade { position: absolute; inset: 0; background: rgb(6 6 10 / 0.68); backdrop-filter: blur(2px); }
+.tour-shade { position: absolute; inset: 0; background: rgb(6 6 10 / 0.68); }
 .tour-hole { position: absolute; border-radius: 15px; pointer-events: none;
   box-shadow: 0 0 0 200vmax rgb(6 6 10 / 0.68), 0 0 0 1px rgb(255 255 255 / 0.22), 0 0 24px 2px rgb(139 125 255 / 0.35); }
 .tour-block { position: absolute; inset: 0; }

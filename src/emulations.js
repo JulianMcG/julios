@@ -63,6 +63,24 @@ export function useEmulations() {
 }
 export const refreshEmulations = emit;
 
+// when each of your games was last played, on this computer (for Jump back in; plays themselves count toward the emulator)
+const PLAYED = 'julios:emu-played';
+let playedRaw = null, played = {};
+function readPlayed() {
+  let now = null;
+  try { now = localStorage.getItem(PLAYED); } catch { /* blocked */ }
+  if (now !== playedRaw) { playedRaw = now; try { played = JSON.parse(now) || {}; } catch { played = {}; } }
+  return played;
+}
+export function markPlayed(slug) {
+  const next = { ...readPlayed(), [slug]: Date.now() };
+  try { localStorage.setItem(PLAYED, JSON.stringify(next)); } catch { /* storage full */ }
+  emit();
+}
+export function useEmuPlayed() {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, readPlayed);
+}
+
 // the one just added, for its row to bring into view once the page is back
 let justAdded = null;
 export const markAdded = (slug) => { justAdded = slug; };
