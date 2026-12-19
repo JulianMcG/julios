@@ -894,8 +894,16 @@
     tapeWrap.className = 'tape-wrap'; tape.className = 'tape';
     Object.assign(tapeWrap.style, { top: (H * (s.disc ? .27 : .37)) + 'px', width: tw + 'px', height: th + 'px' });
     name.spellcheck = false; name.autocomplete = 'off'; name.maxLength = 60; name.setAttribute('aria-label', 'Game name');
-    name.style.fontSize = Math.max(13, th * .46) + 'px';
     name.value = g.name;
+    // the name shrinks to fit the tape, the way you'd write smaller to fit it on
+    var biggest = Math.max(13, th * .44);
+    var fit = function () {
+      var c = fit.c || (fit.c = document.createElement('canvas').getContext('2d')), size = biggest;
+      for (; size > 10; size -= .5) { c.font = size + "px 'Permanent Marker', cursive"; if (c.measureText(name.value || ' ').width <= tw * .82) break; }
+      name.style.fontSize = size + 'px';
+    };
+    fit(); if (document.fonts && document.fonts.load) document.fonts.load(biggest + "px 'Permanent Marker'").then(fit, function () {});
+    name.addEventListener('input', fit);
     name.addEventListener('input', function () {
       if (!cur) return;
       cur.named = true;
