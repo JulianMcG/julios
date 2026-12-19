@@ -1684,11 +1684,15 @@
 // The desk: Julio's Emulator's own controller lying on the first screen, its cable running slack
 // to the top middle. Pick it up and drag it around; the cable follows like a real one would.
 const canvas = document.getElementById('desk');
-if (canvas && matchMedia('(pointer: fine)').matches) (async () => {
+const deskDebug = /[?&]deskdebug\b/.test(location.search) && !/(^|\.)julios\.games$/.test(location.hostname);
+const note = (t) => { if (!deskDebug) return; let n = document.getElementById('desknote'); if (!n) { n = document.createElement('pre'); n.id = 'desknote'; n.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;color:#fff;font:12px monospace;background:#000a;padding:6px;margin:0'; document.body.appendChild(n); } n.textContent += t + '\n'; };
+note('desk: start, pointer fine = ' + matchMedia('(pointer: fine)').matches);
+if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () => {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
 
+  note('three loaded');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1710,6 +1714,7 @@ if (canvas && matchMedia('(pointer: fine)').matches) (async () => {
 
   const pad = new THREE.Group(), body = new THREE.Group(); pad.add(body); scene.add(pad);
   const gltf = await new GLTFLoader().loadAsync('controller.glb');
+  note('model loaded');
   const model = gltf.scene; body.add(model);
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const box = new THREE.Box3().setFromObject(model);
@@ -1878,7 +1883,8 @@ if (canvas && matchMedia('(pointer: fine)').matches) (async () => {
   new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   layout();
   canvas.classList.add('ready');
-})().catch((e) => console.warn('desk', e));
+  note('ready ' + W + 'x' + H);
+})().catch((e) => { console.warn('desk', e); note('error: ' + (e && e.stack || e)); });
 </script>
 </body>
 </html>
