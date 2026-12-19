@@ -199,19 +199,22 @@
   .actions .pill.ghost:hover { background: rgb(255 255 255 / .18); }
   .actions .pill svg { margin-left: -4px; opacity: .9; }
   .edit { display: none; }
-  .stage.editing .edit { display: flex; animation: field-in .22s cubic-bezier(.2,.8,.2,1); }
+  .stage.editing .edit { display: block; animation: field-in .3s .5s cubic-bezier(.2,.8,.2,1) both; }
+  .stage.editing .head { display: none; }
+  .edit-hint { margin: 0; position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: rgb(255 255 255 / .5); }
+  .stage.editing .meta { position: static; }
   .stage.editing .view { display: none; }
   @keyframes field-in { from { opacity: 0; transform: translateY(4px); } }
   /* the back of the cartridge, where you edit it: a strip of tape you write the name on, and a button to add box art */
-  @font-face { font-family: 'Permanent Marker'; src: url(fonts/permanent-marker.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Caveat'; src: url(fonts/caveat-bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
   .cart .face, .cart .art, .cart .sheen { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
   .cart .back { position: absolute; inset: 0; transform: translateZ(var(--back)) rotateY(180deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; pointer-events: none; }
   .stage.editing .cart .back { pointer-events: auto; }
   .cart .back > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .tape-wrap { position: absolute; left: 50%; transform: translate(-50%, -50%) rotate(-2.2deg); filter: drop-shadow(0 1.5px 1.5px rgb(0 0 0 / .28)); }
-  .tape { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; clip-path: polygon(100% 0.0%, 97.4% 11.11%, 100% 22.22%, 97.4% 33.33%, 100% 44.44%, 97.4% 55.56%, 100% 66.67%, 97.4% 77.78%, 100% 88.89%, 97.4% 100.0%, 2.6% 100.0%, 0% 88.89%, 2.6% 77.78%, 0% 66.67%, 2.6% 55.56%, 0% 44.44%, 2.6% 33.33%, 0% 22.22%, 2.6% 11.11%, 0% 0.0%);
-    background: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0) 35%, rgb(0 0 0 / .05) 100%), linear-gradient(90deg, rgb(0 0 0 / .05), transparent 12%, transparent 88%, rgb(0 0 0 / .05)), #ebe1c6; }
-  .tape input { width: 88%; height: 100%; padding: 0; border: 0; outline: none; background: none; text-align: center; font-family: 'Permanent Marker', 'Marker Felt', cursive; color: #17181d; caret-color: #17181d; text-overflow: ellipsis; }
+  /* a real strip of cloth tape (a photo), with the name written on it in pen */
+  .tape-wrap { position: absolute; left: 50%; transform: translate(-50%, -50%) rotate(-2.2deg); filter: drop-shadow(0 1px 1.2px rgb(0 0 0 / .35)); }
+  .tape { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0 9% 10% 6%; box-sizing: border-box; background: url(tape.webp) center / 100% 100% no-repeat; }
+  .tape input { width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: none; text-align: center; font-family: 'Caveat', 'Bradley Hand', cursive; font-weight: 700; color: #1b1c24; caret-color: #1b1c24; text-overflow: ellipsis; mix-blend-mode: multiply; opacity: .93; letter-spacing: .005em; }
   .tape input::selection { background: rgb(40 90 255 / .22); }
   .art-wrap { position: absolute; left: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 3px rgb(0 0 0 / .45)); }
   .art-btn { display: inline-flex; align-items: center; gap: .45em; padding: 0 1.05em; height: 100%; white-space: nowrap; color: #2b2c31; font-weight: 500;
@@ -307,9 +310,7 @@
       <button type="button" class="pill ghost" data-r="pill" id="cedit"><span class="lbl">Edit</span></button>
       <button type="button" class="pill" data-r="pill" id="cadd"><span class="lbl">Add game</span></button>
     </div>
-    <div class="actions edit">
-      <button type="button" class="pill" data-r="pill" id="cdone"><span class="lbl">Done</span></button>
-    </div>
+    <p class="edit-hint edit">Press Enter or click outside the cartridge when you’re done.</p>
     <input type="file" id="picfile" accept="image/*">
   </div>
 </div>
@@ -858,10 +859,12 @@
   var cur = null;        // { g (the entry), file (new games only), edit (an existing one) }
   var tilt = { x: -20, y: 8 }, lean = { x: 16, y: 6 }, look = null;
   var tf = function (x, y, z, s, rx, ry) { return 'translate3d(' + x + 'px,' + y + 'px,' + z + 'px) scale(' + s + ') rotateX(' + ry + 'deg) rotateY(' + rx + 'deg)'; };
-  function place(rx, ry, ms, ease) {
+  function place(rx, ry, ms, ease, y, k) {
     cartEl.style.transition = ms === 0 ? 'none' : 'transform ' + (ms || 500) + 'ms ' + (ease || 'cubic-bezier(.2,.8,.25,1)');
-    cartEl.style.transform = tf(0, 0, 0, 1, rx, ry);
+    cartEl.style.transform = tf(0, y || 0, 0, k || 1, rx, ry);
   }
+  // editing: the back, straight on and bigger, with the words below out of the way
+  var backPose = function () { return { y: Math.min(90, window.innerHeight * .1), k: Math.min(1.3, (window.innerHeight * .7) / Math.max(1, parseFloat(cartEl.style.height))) }; };
   function build(g) {
     var s = shapeFor(g.variant || g.core);
     var maxH = Math.min(window.innerHeight * .44, 360), maxW = Math.min(window.innerWidth * .6, 400);
@@ -889,20 +892,20 @@
     var back = document.createElement('div'); back.className = 'back';
     back.style.setProperty('--back', (-D - .4).toFixed(2) + 'px');
     var bim = document.createElement('img'); bim.alt = ''; bim.src = backFace(s); back.appendChild(bim);
-    var th = Math.min(H * .17, W * .14, 64), tw = W * (s.disc ? .58 : .66);
+    var tw = Math.min(W * (s.disc ? .6 : .64), H * .95), th = tw * .576; // the photo's proportions
     var tapeWrap = document.createElement('label'), tape = document.createElement('span'), name = document.createElement('input');
     tapeWrap.className = 'tape-wrap'; tape.className = 'tape';
-    Object.assign(tapeWrap.style, { top: (H * (s.disc ? .27 : .37)) + 'px', width: tw + 'px', height: th + 'px' });
+    Object.assign(tapeWrap.style, { top: (H * (s.disc ? .27 : .34)) + 'px', width: tw + 'px', height: th + 'px' });
     name.spellcheck = false; name.autocomplete = 'off'; name.maxLength = 60; name.setAttribute('aria-label', 'Game name');
     name.value = g.name;
     // the name shrinks to fit the tape, the way you'd write smaller to fit it on
-    var biggest = Math.max(13, th * .44);
+    var biggest = Math.max(14, th * .4);
     var fit = function () {
       var c = fit.c || (fit.c = document.createElement('canvas').getContext('2d')), size = biggest;
-      for (; size > 10; size -= .5) { c.font = size + "px 'Permanent Marker', cursive"; if (c.measureText(name.value || ' ').width <= tw * .82) break; }
+      for (; size > 10; size -= .5) { c.font = '700 ' + size + "px 'Caveat', cursive"; if (c.measureText(name.value || ' ').width <= tw * .76) break; }
       name.style.fontSize = size + 'px';
     };
-    fit(); if (document.fonts && document.fonts.load) document.fonts.load(biggest + "px 'Permanent Marker'").then(fit, function () {});
+    fit(); if (document.fonts && document.fonts.load) document.fonts.load('700 ' + biggest + "px 'Caveat'").then(fit, function () {});
     name.addEventListener('input', fit);
     name.addEventListener('input', function () {
       if (!cur) return;
@@ -915,7 +918,7 @@
     tape.appendChild(name); tapeWrap.appendChild(tape); back.appendChild(tapeWrap);
     var bh = Math.max(26, Math.min(36, H * .11)), artWrap = document.createElement('span'), artBtn = document.createElement('button');
     artWrap.className = 'art-wrap'; artBtn.type = 'button'; artBtn.className = 'art-btn'; artBtn.dataset.r = 'pill';
-    Object.assign(artWrap.style, { top: (H * (s.disc ? .79 : .58)) + 'px', height: bh + 'px' });
+    Object.assign(artWrap.style, { top: (H * (s.disc ? .79 : .64)) + 'px', height: bh + 'px' });
     artBtn.style.fontSize = Math.max(11.5, bh * .42) + 'px';
     artBtn.innerHTML = ICONS.image + '<span class="lbl"></span>';
     artBtn.onclick = function () { $('picfile').click(); };
@@ -968,18 +971,24 @@
     go.then(function () { requestAnimationFrame(function () {
       scene.style.transition = 'opacity .25s ease'; scene.style.opacity = '1';
       cartEl.style.transition = 'transform 1.25s cubic-bezier(.14,1.12,.3,1)';
-      cartEl.style.transform = tf(0, 0, 0, 1, tilt.x, tilt.y);
-      setTimeout(function () { if (cur && cur.g === g) { look = true; if (g.art && !opts.edit) shine(); if (opts.edit) startEditing(); } }, 1250);
+      if (opts.edit) {
+        // straight to its back, ready to edit
+        var bp = backPose();
+        stage.classList.add('editing');
+        cartEl.style.transform = tf(0, bp.y, 0, bp.k, 180, 0);
+        turning = setTimeout(function () { var n = nameBox(); if (n) { n.focus(); n.select(); } }, 1260);
+      } else cartEl.style.transform = tf(0, 0, 0, 1, tilt.x, tilt.y);
+      setTimeout(function () { if (cur && cur.g === g && !opts.edit) { look = true; if (g.art) shine(); } }, 1250);
     }); });
   }
   // it leans toward the pointer
   stage.addEventListener('pointermove', function (e) {
     if (!look) return;
     var x = e.clientX / window.innerWidth - .5, y = e.clientY / window.innerHeight - .5;
-    var at = stage.classList.contains('editing') ? { x: 180 + lean.x, y: lean.y } : tilt;
-    place(at.x + x * (stage.classList.contains('editing') ? 22 : 46), at.y - y * (stage.classList.contains('editing') ? 12 : 24), 700);
+    if (stage.classList.contains('editing')) return;
+    place(tilt.x + x * 46, tilt.y - y * 24, 700);
   });
-  stage.addEventListener('pointerleave', function () { if (!look) return; var at = stage.classList.contains('editing') ? { x: 180 + lean.x, y: lean.y } : tilt; place(at.x, at.y, 900); });
+  stage.addEventListener('pointerleave', function () { if (look && !stage.classList.contains('editing')) place(tilt.x, tilt.y, 900); });
 
   function leave() {
     look = null;
@@ -1056,12 +1065,13 @@
   }
   var nameBox = function () { return cartEl.querySelector('.tape input'); };
   var turning = 0;
-  function startEditing() {
+  function startEditing(ms) {
     if (!cur || stage.classList.contains('leaving') || stage.classList.contains('editing')) return;
     stage.classList.add('editing');
     look = null; clearTimeout(turning);
-    place(180 + lean.x, lean.y, 850, 'cubic-bezier(.3,.9,.25,1)');
-    turning = setTimeout(function () { look = true; var n = nameBox(); if (n) { n.focus(); n.select(); } }, 860);
+    var bp = backPose();
+    place(180, 0, ms || 850, 'cubic-bezier(.3,.9,.25,1)', bp.y, bp.k);
+    turning = setTimeout(function () { var n = nameBox(); if (n) { n.focus(); n.select(); } }, (ms || 850) + 10);
   }
   function doneEditing() {
     if (!cur || !stage.classList.contains('editing')) return;
@@ -1072,10 +1082,12 @@
     stage.classList.remove('editing');
     look = null; clearTimeout(turning);
     place(tilt.x, tilt.y, 850, 'cubic-bezier(.3,.9,.25,1)');
-    turning = setTimeout(function () { look = true; }, 860);
+    turning = setTimeout(function () { if (cur) look = true; }, 860);
   }
-  $('cedit').onclick = startEditing;
-  $('cdone').onclick = doneEditing;
+  $('cedit').onclick = function () { startEditing(); };
+  stage.addEventListener('pointerdown', function (e) {
+    if (stage.classList.contains('editing') && !cartEl.contains(e.target) && !$('ccancel').contains(e.target)) doneEditing();
+  });
   $('picfile').onchange = function () {
     var f = this.files[0]; this.value = '';
     if (!f || !cur) return;
@@ -1313,7 +1325,7 @@
       var more = el('button', 'more', ICONS.dots); more.dataset.r = 'pill'; more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More for ' + g.name);
       var wrap = el('div', 'menu-wrap'), menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
       menu.dataset.r = '16'; menu.dataset.b = '#2a2b31'; wrap.appendChild(menu);
-      var mPlay = el('button', '', ICONS.play + '<span class="lbl">Play</span>'), mEdit = el('button', '', ICONS.edit + '<span class="lbl">Edit name and box art</span>'), mRm = el('button', '', ICONS.bin + '<span class="lbl">Remove</span>');
+      var mPlay = el('button', '', ICONS.play + '<span class="lbl">Play</span>'), mEdit = el('button', '', ICONS.edit + '<span class="lbl">Edit</span>'), mRm = el('button', '', ICONS.bin + '<span class="lbl">Remove</span>');
       [mPlay, mEdit, el('div', 'line'), mRm].forEach(function (b) { if (b.tagName === 'BUTTON') { b.type = 'button'; b.dataset.r = '10'; } menu.appendChild(b); });
       card.appendChild(ic); card.appendChild(more); card.appendChild(wrap);
       card.appendChild(el('span', 'nm')).textContent = g.name;

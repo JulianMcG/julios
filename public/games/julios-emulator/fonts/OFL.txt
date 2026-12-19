@@ -1,3 +1,5 @@
-Permanent Marker, copyright (c) 2010 Font Diner (www.fontdiner.com), with Reserved Font Name "Permanent Marker".
-Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
-(Downloaded from Google Fonts.)
+Caveat (fonts/caveat-bold.woff2)
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The full license is available at https://openfontlicense.org
