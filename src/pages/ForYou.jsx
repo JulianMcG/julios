@@ -54,9 +54,9 @@ export default function ForYou({ data }) {
       </div>
       {recent.length < 3 && <Tastes chosen={snap.tastes} onPick={(k) => { actions.toggleTaste(k); retake(); }} />}
       <Row title="Jump back in" games={jump.slice(0, 20)} startOver={snap} />
-      <MyEmulations data={data} />
       <Row title={fresh ? 'Good places to start' : 'Picked for you'} games={picks.map((r) => r.game)} />
       {favorites.length > 0 && <Row title="Favorites" games={favorites} />}
+      <MyEmulations data={data} />
       {rows.map((r) => (r.type === 'because'
         ? <Row key={`b-${r.game.slug}`} title={`Because you played ${r.game.name}`} adornment={<span className="title-thumb"><Thumb game={r.game} size={28} /></span>} games={r.games} />
         : <Row key={r.title} title={r.title} games={r.games} />))}

@@ -1609,9 +1609,13 @@
         delete byAt[s.at];
         out.push({ key: s.key, at: s.at, thumb: s.thumb, here: true, synced: !!c, big: !!tooBig[s.at] });
       });
-      Object.keys(byAt).forEach(function (at) { var c = byAt[at]; out.push({ key: 'cloud:' + c.at, at: c.at, thumb: c.thumb || null, here: false, synced: true }); });
+      Object.keys(byAt).forEach(function (at) { var c = byAt[at]; out.push({ key: 'cloud:' + c.at, at: c.at, thumb: null, here: false, synced: true }); });
       out.forEach(function (s) { known[s.key] = s.at; });
-      return out.sort(function (x, y) { return y.at - x.at; });
+      out.sort(function (x, y) { return y.at - x.at; });
+      // pictures for the newest saves from other computers
+      return Promise.all(out.filter(function (s) { return !s.here; }).slice(0, 24).map(function (s) {
+        return getThumb('s' + s.at).then(function (t) { s.thumb = t; }, function () {});
+      })).then(function () { return out; });
     });
   }
   // a small picture of the moment, for the list
@@ -1686,9 +1690,14 @@
     return Promise.all([fpP, gz(bytes)]).then(function (r) {
       var data = b64(r[1]);
       if (!r[0] || data.length > BIG) return { ok: false, big: true };
-      if (thumb && thumb.length > 400000) thumb = null;
+      if (thumb && (thumb.length > 400000 || data.length + thumb.length > BIG + 80000)) thumb = null;
       return ask('', { do: 'put', g: r[0], k: k, at: at, data: data, thumb: thumb || null }, quick).then(function (d) { cloud.when = 0; return d; });
     });
+  };
+  var thumbs = {};
+  var getThumb = function (k) {
+    if (k in thumbs) return Promise.resolve(thumbs[k]);
+    return fpP.then(function (g) { return ask('?g=' + g + '&k=' + k + '&only=thumb'); }).then(function (d) { if (d.ok) thumbs[k] = d.thumb || null; return d.thumb || null; });
   };
   var getCloud = function (k) { return fpP.then(function (g) { return ask('?g=' + g + '&k=' + k); }).then(function (d) { if (!d.ok || !d.data) throw new Error('no save'); return ungz(unb64(d.data).buffer).then(function (b) { d.bytes = b; return d; }); }); };
   var delCloud = function (k) { return fpP.then(function (g) { return g ? ask('', { do: 'del', g: g, k: k }) : null; }).then(function () { cloud.when = 0; }); };
@@ -1707,14 +1716,14 @@
     uploading[v.at] = true;
     return putCloud('s' + v.at, v.at, v.state, v.thumb).then(function (d) {
       if (d.ok) markUp(v.at, true);
-      else if (d.big) tooBig[v.at] = true;
+      else if (d.big || d.full) tooBig[v.at] = true;
     }).catch(function () {}).then(function () { delete uploading[v.at]; });
   }
   var tooBig = {};
 
   // the game's own save (where the game itself saves): when it was last the same as your account's
   var SRAM_KEY = function (g) { return 'julios:emu-sram:' + g; };
-  var sramReady = false, sramBusy = false;
+  var sramReady = false, sramBusy = false, opened = Date.now();
   function sramNow() {
     var gm = emu().gameManager, path = gm.getSaveFilePath();
     if (!path || !gm.FS.analyzePath(path).exists) return null;
@@ -1729,11 +1738,15 @@
       if (!there) return;
       var here = sramNow(), mark = sramMark(g);
       return (here ? digest(here.bytes) : Promise.resolve(null)).then(function (h) {
-        var hereAt = !here ? 0 : mark && mark.h === h ? mark.at : here.at;
+        // (a save the game wrote since this page opened, before we got here, or one that's all blank, isn't progress)
+        var blank = here && Array.prototype.every.call(here.bytes, function (b) { return b === here.bytes[0]; });
+        var hereAt = !here || blank ? 0 : mark && mark.h === h ? mark.at : here.at >= opened - 5000 ? 0 : here.at;
         if (there.at <= hereAt) return;
         return getCloud('sram').then(function (d) {
           var gm = emu().gameManager, path = gm.getSaveFilePath(), dirs = path.split('/'), at = '';
           for (var i = 0; i < dirs.length - 1; i++) { if (!dirs[i]) continue; at += '/' + dirs[i]; try { gm.FS.mkdir(at); } catch (e) { /* there already */ } }
+          // (the one it replaces is kept aside here, just in case)
+          if (here && !blank) idb('readwrite', function (st) { return st.put({ at: Date.now(), bytes: here.bytes }, 'sram-before:' + g); }, 'meta').catch(function () {});
           try { gm.FS.unlink(path); } catch (e) { /* none yet */ }
           gm.FS.writeFile(path, d.bytes);
           gm.loadSaveFiles();
@@ -1748,7 +1761,8 @@
     if (!sramReady || sramBusy || cloud.on !== true || !started()) return;
     var here;
     try { here = sramNow(); } catch (e) { return; }
-    if (!here) return;
+    // (a blank one is a game that hasn't saved yet: it never replaces a real one)
+    if (!here || Array.prototype.every.call(here.bytes, function (b) { return b === here.bytes[0]; })) return;
     sramBusy = true;
     fpP.then(function (g) {
       if (!g) return;
@@ -1851,7 +1865,7 @@
     try { emu().menuOptionChanged('save-save-interval', '15'); } catch (e) {}
     applyFilter();
     pullSram();
-    setInterval(function () { flushSaves(); }, 30000);
+    setInterval(function () { flushSaves(); }, 10000);
   }, 300);
   addEventListener('pagehide', function () { flushSaves(true); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushSaves(true); });
@@ -1864,7 +1878,7 @@
     filterName: function () { return filterFor().name; },
     filterKind: function () { return filterFor().kind; },
     // the game's own saves (a save point inside the game) go into this browser's storage now, not in a few minutes
-    flush: function () { flushSaves(); },
+    flush: function () { flushSaves(true); },
     // the game's cartridge, as the layers the add screen builds it from, for the player to show in 3D
     cartridge: function (maxW, maxH) {
       var g = entry, s = shapeFor(g.variant || g.core);

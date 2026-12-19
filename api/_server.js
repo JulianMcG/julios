@@ -770,11 +770,16 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       if (req.method === 'GET') {
         const ask = new URL(req.url).searchParams, g = ask.get('g') || '', k = ask.get('k');
         if (!EMU_GAME.test(g) || (k !== null && !EMU_KEY.test(k))) return reply({ error: 'Bad request.' }, 400);
+        if (k !== null && ask.get('only') === 'thumb') {
+          const [row] = await q`select thumb from emu_saves where user_id = ${me} and game = ${g} and key = ${k}`;
+          return row ? reply({ thumb: row.thumb }) : reply({ error: 'No save.' }, 404);
+        }
         if (k !== null) {
           const [row] = await q`select key, kind, at, data, thumb from emu_saves where user_id = ${me} and game = ${g} and key = ${k}`;
           return row ? reply({ ...row, at: Number(row.at) }) : reply({ error: 'No save.' }, 404);
         }
-        const rows = await q`select key, kind, at, thumb, size from emu_saves where user_id = ${me} and game = ${g} order by at desc limit 200`;
+        // (without their pictures, which come one at a time: a reply has to stay small)
+        const rows = await q`select key, kind, at, size from emu_saves where user_id = ${me} and game = ${g} order by at desc limit 5000`;
         return reply({ saves: rows.map((r) => ({ ...r, at: Number(r.at) })) });
       }
       const { do: act, g, k } = body;

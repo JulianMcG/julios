@@ -2,7 +2,7 @@
 // themselves stay in this browser (IndexedDB, written by public/games/julios-emulator);
 // this side only reads the short list beside them in localStorage, and turns each
 // one into a game the player can open: /play/emu-<id> plays that file in the emulator.
-// Nothing here is uploaded or synced with an account.
+// The games are never uploaded. (Their saves can follow your account: public/games/julios-emulator, api/saves.js.)
 import { useSyncExternalStore } from 'react';
 
 export const EMULATOR = 'julios-emulator';
@@ -46,7 +46,7 @@ function toGame(e) {
     // its box art or the picture chosen for it in the emulator, else a tile of its own
     icon: typeof e.icon === 'string' && e.icon.startsWith('data:image/') ? e.icon : icon(e),
     color: [t || `hsl(${e.hue ?? 250} 70% 58%)`],
-    description: `${e.file} on Julio’s Emulator. It stays in this browser, and nothing is uploaded.`,
+    description: `${e.file} on Julio’s Emulator. The game stays in this browser and is never uploaded.`,
     src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}`,
     counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator
     emulation: true,

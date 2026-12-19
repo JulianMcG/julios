@@ -103,7 +103,7 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
                   <span className="sv-meta">
                     <span className="sv-when">{when(s.at)}</span>
                     {i === 0 && <span className="sv-latest">Latest</span>}
-                    {cloud === true && s.big && <span className="sv-latest" title="Too big to keep on your account">This computer only</span>}
+                    {cloud === true && s.big && <span className="sv-latest" title="Too big to keep with your account">This computer only</span>}
                   </span>
                 </button>
                 {doomed === s.key ? (

@@ -6,7 +6,7 @@ import { Squircle } from '../components/ui.jsx';
 import { Words } from '../components/Panel.jsx';
 import { navigate } from '../router.js';
 
-const UPDATED = 'December 13, 2026';
+const UPDATED = 'December 19, 2026';
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 
 // a box of rows, like the panel's settings
@@ -43,6 +43,11 @@ const DOCS = {
         <p>The games on Julio’s are made by other people and companies, and they own them. We can’t promise every game works, stays up, or suits everyone, and some load things from their own sites, which have their own rules.</p>
         <p>If a game is broken or shouldn’t be here, use <b>Report a problem</b> in the game’s menu. If you made a game on Julio’s and want it changed or taken down, tell us and we’ll sort it out.</p>
       </>],
+      ['Julio’s Emulator', <>
+        <p>Julio’s Emulator plays game files that you add yourself. It doesn’t come with any games, and Julio’s doesn’t provide, host or share game files.</p>
+        <p>Only add games you have the right to play, like copies of games you own. You’re responsible for the files you add.</p>
+        <p>The emulator is in beta. Saves can be lost, so don’t count on them for anything you can’t replace. Saves kept with your account have a size limit, and a save that’s too big stays on the device it was made on.</p>
+      </>],
       ['What you put on Julio’s', <>
         <p>Your username, pictures and banners stay yours. By uploading them you let us store them and show them on the site, so your profile works.</p>
       </>],
@@ -67,8 +72,15 @@ const DOCS = {
           ['Your picture and banner'],
           ['Your friends', 'Requests, who you’ve blocked, and your notifications'],
           ['Whether you’re online, and what you’re playing', 'So friends can see it, if you let them'],
+          ['Your Julio’s Emulator saves', 'Never the games themselves'],
         ]} />
         <p>If you continue with Google, it’s only used to confirm who you are. We never see your Google password.</p>
+      </>],
+      ['Julio’s Emulator', <>
+        <p>The games you add stay on your device. They’re kept in your browser and are never uploaded to Julio’s.</p>
+        <p>If you’re signed in, your saves are kept with your account so they follow you to other devices: the saves you make in the Saves menu, with a picture of that moment, and the save the game makes itself. Each game’s saves are filed under a code worked out from its file, so the same game finds them on another device. The code can’t be turned back into the game. Signed out, your saves stay in your browser.</p>
+        <p>Deleting a save in the Saves menu deletes it from your account too, and deleting your account deletes all of them. Only you can see your saves.</p>
+        <p>To find a game’s box art, the emulator looks up its name in a public picture library on GitHub. The emulator itself loads from EmulatorJS, an open-source project, and some of its parts from jsDelivr. Like any site, these see your internet address when they send something to your browser.</p>
       </>],
       ['Who can see what', <>
         <p>Anyone can see your username, picture and banner. Friends can also see when you’re online, what you’re playing and your top games, unless you turn that off in <b>Account</b>, in your menu. You choose whether anyone can add you.</p>
