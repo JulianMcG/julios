@@ -52,14 +52,14 @@
     background: var(--surface); box-shadow: inset 0 0 0 1px #202228; display: flex; flex-direction: column; align-items: center; transition: background .2s, box-shadow .2s; }
   body.has-games .drop { display: none; }
   .drop:hover { background: #1d1d23; }
-  .carts { position: relative; width: 260px; height: 150px; margin-bottom: 22px; pointer-events: none; }
+  .carts { position: relative; width: 320px; height: 168px; margin-bottom: 22px; pointer-events: none; }
   .carts img { position: absolute; bottom: 0; left: 50%; display: block; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .45)); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
-  .carts .c1 { width: 86px; transform: translateX(-138%) rotate(-11deg); }
-  .carts .c2 { width: 108px; transform: translateX(-50%) translateY(-6px); z-index: 1; }
-  .carts .c3 { width: 72px; transform: translateX(42%) rotate(10deg); }
-  .drop:hover .c1, body.over .c1 { transform: translateX(-150%) translateY(-8px) rotate(-15deg); }
+  .carts .c1 { width: 92px; transform: translateX(-150%) rotate(-10deg); }
+  .carts .c2 { width: 124px; transform: translateX(-50%) translateY(-6px); z-index: 1; }
+  .carts .c3 { width: 116px; transform: translateX(30%) translateY(-4px) rotate(9deg); }
+  .drop:hover .c1, body.over .c1 { transform: translateX(-164%) translateY(-10px) rotate(-14deg); }
   .drop:hover .c2, body.over .c2 { transform: translateX(-50%) translateY(-16px); }
-  .drop:hover .c3, body.over .c3 { transform: translateX(54%) translateY(-8px) rotate(14deg); }
+  .drop:hover .c3, body.over .c3 { transform: translateX(40%) translateY(-12px) rotate(13deg); }
   .drop h2 { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.02em; }
   .drop .works { margin: 8px 0 22px; font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 420px; }
   .drop .note { margin: 18px 0 0; font-size: 13px; color: var(--text-4, #6b6c75); }
@@ -1057,7 +1057,7 @@
   }
   // three real cartridges, for the drop card and the sheet you drop on
   (function () {
-    var trio = [['gb', 205, 'gbc'], ['snes', 352, 'snes'], ['n64', 28, 'n64']];
+    var trio = [['gb', 215, 'gb'], ['snes', 352, 'snes'], ['n64', 40, 'n64']];
     document.querySelectorAll('.carts').forEach(function (box) {
       trio.forEach(function (t, i) {
         var g = { name: ' ', core: t[0], hue: t[1] };
