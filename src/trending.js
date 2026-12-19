@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ask } from './account.js';
 import { dayKey, getState, subscribe } from './store.js';
+import { EMULATOR } from './emulations.js';
 
 // ---- counting people who aren't signed in: a random id this browser keeps, and
 // how long each game was played today. Nothing else about them is sent. ----
@@ -51,5 +52,7 @@ export function useTrending(data, still) {
     document.addEventListener('visibilitychange', check);
     return () => { on = false; clearTimeout(first); clearInterval(every); document.removeEventListener('visibilitychange', check); };
   }, [still]);
-  return slugs.map((s) => data.bySlug[s]).filter(Boolean).slice(0, 10);
+  // Julio's Emulator never shows here, and neither do games someone added to it
+  // themselves (they're theirs alone, at /play/emu-...)
+  return slugs.filter((s) => s !== EMULATOR && !s.startsWith('emu-')).map((s) => data.bySlug[s]).filter(Boolean).slice(0, 10);
 }
