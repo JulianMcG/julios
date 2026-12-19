@@ -1777,12 +1777,28 @@ if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () =>
   function start() {
     const r = canvas.getBoundingClientRect();
     const h1 = document.querySelector('.intro h1'), t = h1 ? h1.getBoundingClientRect() : { left: r.left + W * .4, right: r.left + W * .6, top: r.top + H * .3, bottom: r.top + H * .36, height: H * .06 };
-    // just to the right of the title
-    const half = MW * scale * .55;
-    const sx = Math.min(r.right - half - 24, t.right + 48 + half), sy = t.top + t.height / 2;
-    onTable(sx, sy, pos); target.copy(pos);
+    // as near to the right of the title as it can be without covering anything on the page
     const over0 = onTable(Math.min(r.right - 30, t.right + 30), Math.max(r.top + 6, t.top - 44), new THREE.Vector2());
-    yaw = THREE.MathUtils.clamp(Math.atan2(-(over0.x - pos.x), -(over0.y - pos.y)), -.8, .8);
+    const taken = [...document.querySelectorAll('.intro h1, .intro .lede, .intro .cta > *, .lib h2, #list > *, #error')]
+      .map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+    const at = new THREE.Vector2(), hw = MW * scale / 2, hd = MD * scale / 2, gap = 22;
+    const fits = (x, y) => {
+      onTable(x, y, at);
+      const yw = THREE.MathUtils.clamp(Math.atan2(-(over0.x - at.x), -(over0.y - at.y)), -.5, .5);
+      const c = Math.abs(Math.cos(yw)), sn = Math.abs(Math.sin(yw)), ex = hw * c + hd * sn + gap, ey = hw * sn + hd * c + gap;
+      if (x - ex < r.left + 8 || x + ex > r.right - 8 || y - ey < r.top + 8 || y + ey > r.bottom - 8) return null;
+      for (const b of taken) if (x + ex > b.left && x - ex < b.right && y + ey > b.top && y - ey < b.bottom) return null;
+      return yw;
+    };
+    const aim = { x: t.right + 48 + hw, y: t.top + t.height / 2 };
+    let best = null, bestD = Infinity;
+    for (let y = r.top + 20; y < r.bottom - 20; y += 16) for (let x = r.left + 20; x < r.right - 20; x += 16) {
+      const d = Math.hypot(x - aim.x, (y - aim.y) * 1.4);
+      if (d >= bestD) continue;
+      const yw = fits(x, y); if (yw != null) { best = { x, y, yw }; bestD = d; }
+    }
+    if (!best) best = { x: Math.min(r.right - hw - 24, aim.x), y: aim.y, yw: -.25 };
+    onTable(best.x, best.y, pos); target.copy(pos); yaw = best.yw;
     const end = plug(new THREE.Vector2());
     // the cable goes up and over the title, never across it: through a point above its right end
     const over = onTable(Math.min(r.right - 30, t.right + 30), Math.max(r.top + 6, t.top - 44), new THREE.Vector2());
