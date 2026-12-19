@@ -37,9 +37,9 @@ function Heart({ on }) {
   );
 }
 
-function Tile({ icon, name, on, ...rest }) {
+function Tile({ icon, name, on, fresh, ...rest }) {
   return (
-    <button type="button" className={`m-tile${on ? ' on' : ''}`} {...rest}>
+    <button type="button" className={`m-tile${on ? ' on' : ''}${fresh ? ' fresh-tile' : ''}`} {...rest}>
       {icon === FavouriteIcon ? <Heart on={on} /> : <Icon icon={icon} size={22} />}<span>{name}</span>
     </button>
   );
@@ -52,7 +52,7 @@ function Item({ icon, name, children, ...rest }) {
   );
 }
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls, onControls }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls, onControls, infoNew, onInfo }) {
   const [page, setPage] = useState(null);       // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
   const copy = async () => {
@@ -88,7 +88,7 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
           <>
             <div className="m-tiles">
               <Tile icon={FavouriteIcon} name={favorite ? 'Favorited' : 'Favorite'} on={favorite} aria-pressed={favorite} onClick={() => { onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' }); }} />
-              <Tile icon={InformationCircleIcon} name="Info" onClick={() => setPage('info')} />
+              <Tile icon={InformationCircleIcon} name="Info" fresh={infoNew} onClick={() => { setPage('info'); onInfo?.(); }} />
               <Tile icon={KeyboardIcon} name="Controls" onClick={() => (onControls ? onControls() : setPage('controls'))} />
             </div>
             <div className="m-line" />
