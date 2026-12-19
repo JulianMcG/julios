@@ -18,7 +18,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PlayIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
-  FloppyDiskIcon, GameController01Icon, InformationCircleIcon, Tv01Icon,
+  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
@@ -546,7 +546,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
-                  <Icon icon={GameController01Icon} size={20} />
+                  <Icon icon={GamepadDirectionalIcon} size={20} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" onClick={toggleCrt} title={crt ? 'Turn off the CRT look' : 'CRT look'} aria-label="CRT look" aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
                   <Icon icon={Tv01Icon} size={20} />

@@ -4,7 +4,7 @@
 // and the game holds still while either is open.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Add01Icon, Cancel01Icon, FloppyDiskIcon, GameController01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { Cancel01Icon, FloppyDiskIcon, GameController01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { gameActions } from '../gameControls.js';
 import { toast } from '../components/Toast.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -18,7 +18,7 @@ function Pop({ side, wide, children }) {
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
       transition={{ type: 'spring', stiffness: 560, damping: 38 }}
     >
-      <Squircle radius={16} className={`m-menu emu-menu${wide ? ' wide' : ''}`} border="#2a2b31">{children}</Squircle>
+      <Squircle radius={16} className={`m-menu emu-menu${wide ? ` wide ${wide === true ? '' : wide}` : ''}`} border="#2a2b31">{children}</Squircle>
     </motion.div>
   );
 }
@@ -71,37 +71,47 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
   };
 
   return (
-    <Pop side={side} wide>
-      <div className="emu-head">
-        <span className="emu-title">Saves</span>
-        <span className="emu-sub">{game.name}</span>
+    <Pop side={side} wide="saves">
+      <div className="sv-head">
+        <div className="sv-titles">
+          <span className="sv-title">Saves</span>
+          <span className="sv-game">{game.name}</span>
+        </div>
+        <Squircle as="button" radius={18} type="button" className="sv-now" onClick={save} aria-disabled={!ready || busy || undefined}>
+          <Icon icon={FloppyDiskIcon} size={17} /><span className="lbl">{!ready ? 'Starting…' : busy ? 'Saving…' : 'Save now'}</span>
+        </Squircle>
       </div>
-      <div className="sv-grid">
-        <button type="button" className="sv-card sv-new" onClick={save} aria-disabled={!ready || busy || undefined}>
-          <Squircle as="span" radius={12} className="sv-shot"><Squircle as="span" radius={22} className="sv-plus"><Icon icon={busy ? FloppyDiskIcon : Add01Icon} size={22} /></Squircle></Squircle>
-          <span className="sv-when">{!ready ? 'Starting…' : busy ? 'Saving…' : 'Save now'}</span>
-        </button>
-        <AnimatePresence initial={false}>
-          {(saves || []).map((s, i) => (
-            <motion.div key={s.key} className="sv-cell" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ type: 'spring', stiffness: 500, damping: 36 }}>
-              <button type="button" className="sv-card" onClick={() => load(s)} aria-disabled={!ready || undefined} aria-label={`Go back to ${when(s.at)}`}>
-                <Squircle as="span" radius={12} className="sv-shot">
-                  {s.thumb ? <img src={s.thumb} alt="" /> : <Icon icon={FloppyDiskIcon} size={20} />}
-                  <Squircle as="span" radius={13} className="sv-go"><span className="lbl">Go back</span></Squircle>
-                  {i === 0 && <Squircle as="span" radius={10} className="sv-tag"><span className="lbl">Latest</span></Squircle>}
-                </Squircle>
-                <span className="sv-when">{when(s.at)}</span>
-              </button>
-              {doomed === s.key ? (
-                <Squircle as="button" radius={13} type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus><span className="lbl">Delete</span></Squircle>
-              ) : (
-                <Squircle as="button" radius={12} type="button" className="sv-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete"><Icon icon={Cancel01Icon} size={13} /></Squircle>
-              )}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-      {saves && !saves.length && <div className="emu-empty">Save now, and you can come back to this exact moment later.</div>}
+      {saves && !saves.length ? (
+        <div className="sv-empty">
+          <Squircle as="span" radius={22} className="sv-empty-icon"><Icon icon={FloppyDiskIcon} size={22} /></Squircle>
+          <span className="sv-empty-title">No saves yet</span>
+          <span className="sv-empty-text">Save now, and you can come back to this exact moment whenever you like.</span>
+        </div>
+      ) : (
+        <div className="sv-grid">
+          <AnimatePresence initial={false}>
+            {(saves || []).map((s, i) => (
+              <motion.div key={s.key} className="sv-cell" layout initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} transition={{ type: 'spring', stiffness: 500, damping: 36 }}>
+                <button type="button" className="sv-card" onClick={() => load(s)} aria-disabled={!ready || undefined} aria-label={`Go back to ${when(s.at)}`}>
+                  <Squircle as="span" radius={12} className="sv-shot" border="#ffffff" borderOpacity={0.08}>
+                    {s.thumb ? <img src={s.thumb} alt="" /> : <Icon icon={FloppyDiskIcon} size={22} />}
+                    <Squircle as="span" radius={14} className="sv-go"><span className="lbl">Go back</span></Squircle>
+                  </Squircle>
+                  <span className="sv-meta">
+                    <span className="sv-when">{when(s.at)}</span>
+                    {i === 0 && <span className="sv-latest">Latest</span>}
+                  </span>
+                </button>
+                {doomed === s.key ? (
+                  <Squircle as="button" radius={13} type="button" className="sv-confirm" onClick={() => remove(s)} onBlur={() => setDoomed(null)} autoFocus><span className="lbl">Delete</span></Squircle>
+                ) : (
+                  <Squircle as="button" radius={13} type="button" className="sv-del" onClick={() => setDoomed(s.key)} aria-label="Delete this save" title="Delete"><Icon icon={Cancel01Icon} size={13} /></Squircle>
+                )}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
     </Pop>
   );
 }
