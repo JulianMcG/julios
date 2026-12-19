@@ -846,11 +846,13 @@
     x.fillStyle = gr; x.fillRect(0, 0, W, H);
     // the console's cartridge, big and pale in the top corner, where the circle used to be
     if (kind !== 'disc' && typeof Path2D !== 'undefined') {
-      var sh = shapeFor(g.variant || g.core), sc = Math.min(W, H) * 1.02 / Math.max(sh.w, sh.h);
+      var sh = shapeFor(g.variant || g.core), sc = Math.min(W, H) * .84 / Math.max(sh.w, sh.h), L = sh.L;
+      // (its label cut out of it, so it reads as a cartridge and not a block)
+      var hole = sh.disc ? '' : ' M' + L[0] + ' ' + L[1] + 'h' + L[2] + 'v' + L[3] + 'h' + (-L[2]) + 'Z';
       x.save();
-      x.translate(W * .78, H * .2); x.rotate(-.2); x.scale(sc, sc); x.translate(-sh.w / 2, -sh.h / 2);
-      x.fillStyle = 'rgba(255,255,255,.13)';
-      x.fill(new Path2D(sh.path), 'evenodd');
+      x.translate(W * .76, H * .28); x.rotate(-.24); x.scale(sc, sc); x.translate(-sh.w / 2, -sh.h / 2);
+      x.fillStyle = 'rgba(255,255,255,.14)';
+      x.fill(new Path2D(sh.path + hole), 'evenodd');
       x.restore();
     }
     var disc = kind === 'disc', fs = disc ? 8.6 * k : Math.min(W * .13, H * .16), pad = W * .08, maxW = disc ? W * .5 : W * .84;
@@ -1463,6 +1465,18 @@
     Promise.race([wall.ready, new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () { setTimeout(go, 900); });
   }, 300);
   smoothIn(document);
+  if (q.get('icon') === 'all' && !/(^|\.)julios\.games$/.test(location.hostname)) {
+    fontsIn.then(function () {
+      arts = {};
+      var box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:99;background:#101115;display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-content:flex-start';
+      [['nes', 'Super Mario Bros. 3', 10], ['snes', 'Chrono Trigger', 290], ['n64', 'Banjo-Kazooie', 30], ['gb', 'Tetris', 140], ['gba', 'Golden Sun', 50], ['nds', 'Nintendogs', 200], ['segaMD', 'Sonic the Hedgehog 2', 220], ['psx', 'Spyro the Dragon', 270], ['atari2600', 'Pitfall!', 0], ['pce', 'Bonk', 330]].forEach(function (t) {
+        var g = { name: t[1], core: t[0], hue: t[2] }; hueColours(g);
+        var im = new Image(); im.src = nameIcon(g); im.style.cssText = 'width:190px;height:190px;border-radius:24px'; box.appendChild(im);
+      });
+      document.body.appendChild(box);
+    });
+    return;
+  }
   if (q.get('icon') === 'emulator' && !/(^|\.)julios\.games$/.test(location.hostname)) {
     fontsIn.then(function () {
       arts = {};
