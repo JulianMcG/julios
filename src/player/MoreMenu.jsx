@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon,
+  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
@@ -52,7 +52,7 @@ function Item({ icon, name, children, ...rest }) {
   );
 }
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, onRestart, onReport, controls, onControls, onTour, startPage = null }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onTour, startPage = null }) {
   const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
   const copy = async () => {
@@ -108,6 +108,15 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
                 <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
               </Squircle>
             </Item>
+            {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
+            {filter && (
+              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen filter' : `${filter.name} look`} role="switch" aria-checked={filter.on}
+                aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
+                <Squircle as="span" radius={11} className={`p-switch small${filter.on ? ' on' : ''}`} aria-hidden="true">
+                  <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
+                </Squircle>
+              </Item>
+            )}
             <div className="m-line" />
             <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a problem'} aria-disabled={reported || undefined}
               onClick={() => { if (!reported) { onReport(); setReported(true); toast(Flag02Icon, 'Game reported, thanks', { game }); } }} />

@@ -15,33 +15,32 @@ function useTiming() {
   return (duration, delay = 0) => (reduced || calm ? { duration: 0 } : { duration, delay, ease: EASE });
 }
 
-// Four corners each, drawn 1.4 in from their edge and stroked 2.8 wide with
-// round joins, so the corners come out well rounded. The pause bars match the
-// solid pause from before (x 5.6–10 and 14–18.4, y 4.25–19.75).
-const R = 2.8;
+// Four corners each, stroked with round joins so the corners come out rounded:
+// a corner's radius is half the stroke, so each shape is drawn that far in from
+// its edge, and the stroke changes along with the shape.
 const quad = (p) => `M${p[0]} ${p[1]}L${p[2]} ${p[3]}L${p[4]} ${p[5]}L${p[6]} ${p[7]}Z`;
-// (sized by eye: the bars as tall as the speaker beside them, and the triangle
-// a little bigger than its box would say and nudged right, since a triangle
-// looks smaller and further left than it is)
-const PAUSE = [
-  quad([7, 5.2, 8.6, 5.2, 8.6, 18.8, 7, 18.8]),
-  quad([15.4, 5.2, 17, 5.2, 17, 18.8, 15.4, 18.8]),
-];
+// pause: Hugeicons' own pause filled in, two bars x 4–10 and 14–20, y 4–20, with
+// its round corners (stroke 5, so a radius of 2.5)
+const PAUSE = {
+  stroke: 5,
+  d: [quad([6.5, 6.5, 7.5, 6.5, 7.5, 17.5, 6.5, 17.5]), quad([16.5, 6.5, 17.5, 6.5, 17.5, 17.5, 16.5, 17.5])],
+};
 // play: the triangle cut down its middle into two halves (the right half's tip
-// is two corners at the same point)
-const PLAY = [
-  quad([7, 5.2, 12.9, 8.6, 12.9, 15.4, 7, 18.8]),
-  quad([12.9, 8.6, 18.8, 12, 18.8, 12, 12.9, 15.4]),
-];
+// is two corners at the same point); a touch bigger than its box would say and
+// nudged right, since a triangle looks smaller and further left than it is
+const PLAY = {
+  stroke: 2.8,
+  d: [quad([7, 5.2, 12.9, 8.6, 12.9, 15.4, 7, 18.8]), quad([12.9, 8.6, 18.8, 12, 18.8, 12, 12.9, 15.4])],
+};
 
 export function PlayPauseIcon({ paused, size = 20 }) {
   const t = useTiming();
   const look = paused ? PLAY : PAUSE;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      {look.map((d, i) => (
-        <motion.path key={i} initial={false} animate={{ d }} transition={t(0.2)}
-          fill="currentColor" stroke="currentColor" strokeWidth={R} strokeLinejoin="round" />
+      {look.d.map((d, i) => (
+        <motion.path key={i} initial={false} animate={{ d, strokeWidth: look.stroke }} transition={t(0.2)}
+          fill="currentColor" stroke="currentColor" strokeLinejoin="round" />
       ))}
     </svg>
   );

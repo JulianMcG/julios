@@ -18,10 +18,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
-  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
+  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
-import { Glyph, Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
-import { TvOn } from './glyphs.js';
+import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
@@ -37,14 +36,10 @@ const EASE_SOFT = 'cubic-bezier(0.45, 0, 0.2, 1)';   // gentle in-out for the ba
 const CLOSE_MS = 440;
 const PANELS = '.profile-menu, .fav-pop';   // panels that open from the bar
 const THUMB_RADIUS = 12;
-// Icons sized and placed by eye, not by their boxes, so they read alike on the bar:
-// the d-pad is all gaps and looks small at the same box, so it's drawn larger
-// (its lines kept the same thickness on screen); the TV's weight sits low in its
-// box (the aerial is on top), so it's lifted a little.
+// Icons sized by eye, not by their boxes, so they read alike on the bar: the
+// d-pad is all gaps and looks small at the same box, so it's drawn larger (its
+// lines kept the same thickness on screen).
 const DPAD = 22;
-const TV_LIFT = { transform: 'translateY(-1px)' };
-// the screen filter: its outline, or its frame thickened while it's on (see glyphs.js)
-const FilterIcon = ({ on }) => (on ? <Glyph shape={TvOn} size={20} style={TV_LIFT} /> : <Icon icon={Tv01Icon} size={20} style={TV_LIFT} />);
 const FRAME_RADIUS = 14;
 
 function targetRect(immersive, side) {
@@ -534,7 +529,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const tourSteps = [
     { id: 'saves', icon: FloppyDiskIcon, title: 'Save anywhere', text: 'Keep the exact moment you’re at and jump back to it later. Saves made inside the game stay too.' },
     { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
-    { id: 'filter', icon: Tv01Icon, title: filterName, text: filterName === 'CRT' ? 'The glow and scanlines of an old TV. Turn it off for a sharp picture.' : 'The look of the console’s own screen. Turn it off for a sharp picture.' },
     ...(onBar ? [{ id: 'play', icon: PauseIcon, title: 'Pause and mute', text: 'Stop the game for a moment, or turn its sound off. Your game waits right where you left it.' }] : []),
     { id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: side ? 'Play bigger. Move to the left edge to bring this bar back.' : 'Play bigger. Move to the top of the screen to bring this bar back.' },
     { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: compact ? 'Pause, mute, restart and more are in here.' : 'Restart the game, copy its link and more are in here.' },
@@ -612,9 +606,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 <Squircle as="button" radius={17} type="button" data-tour="controls" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
                   <Icon icon={GamepadDirectionalIcon} size={DPAD} stroke={1.8 * 20 / DPAD} />
                 </Squircle>
-                <Squircle as="button" radius={17} type="button" data-tour="filter" onClick={toggleCrt} title={crt ? `Turn off the ${filterName} look` : `${filterName} look`} aria-label={`${filterName} look`} aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
-                  <FilterIcon on={crt} />
-                </Squircle>
               </>}
               {/* pause and mute: on the bar for games that can be paused and muted from here
                   (not games from other websites). Play and pause are always solid, like any
@@ -650,6 +641,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   onFavorite={() => actions.toggleFavorite(counts)}
                   ambient={ambient}
                   onAmbient={() => setAmbientHere(!ambient)}
+                  // your own games: the screen filter is a switch in here
+                  filter={game.emulation ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
                   onRestart={restart}
                   onReport={() => actions.report(counts)}
                   // your own emulated games have a controls menu of their own
