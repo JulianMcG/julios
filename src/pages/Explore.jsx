@@ -48,16 +48,18 @@ function flowWidth(vw) {
 // ?concept=a|b|c|d|now and ?games=banners|today pick them from the address too.
 const CONCEPTS = [
   { id: 'now', name: 'Current' },
-  { id: 'a', name: 'A · Corner' },
-  { id: 'b', name: 'B · Split' },
-  { id: 'c', name: 'C · Stack' },
-  { id: 'd', name: 'D · Glass' },
+  { id: 'a', name: 'Corner' },
+  { id: 'c', name: 'Stack' },
+  { id: 's1', name: 'Stack 2' },
+  { id: 's2', name: 'Stack 3' },
+  { id: 's3', name: 'Stack 4' },
+  { id: 's4', name: 'Stack 5' },
 ];
 const BANNER_SET = ['untitled-goose-game', 'slime-rancher', 'minecraft', '10-minutes-till-dawn', 'bad-parenting', 'tattletail', 'santa-tracker'];
 const conceptStore = (() => {
   const q = new URLSearchParams(window.location.search);
   let st = {
-    concept: q.get('concept') || localStorage.getItem('concept') || 'a',
+    concept: q.get('concept') || 's1',
     games: q.get('games') || localStorage.getItem('concept-games') || 'banners',
   };
   const subs = new Set();
@@ -119,69 +121,47 @@ function ConceptPanel({ game: g, concept, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
   const desc = g.description ? shortDesc(g.description) : '';
-  const cats = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
-  const shape = { a: 'corner', b: 'diagonal', c: 'corner wide', d: 'band' }[concept];
-  const play = (size) => (
-    <Squircle as="button" radius={size === 'sm' ? 9 : 10} className={`btn-play cc-play${size === 'sm' ? ' sm' : ''}`} tabIndex={live ? 0 : -1}
+  const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
+  const play = () => (
+    <Squircle as="button" radius={10} className="btn-play cc-play" tabIndex={live ? 0 : -1}
       onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
-      <Icon icon={PlayIcon} size={size === 'sm' ? 14 : 16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
+      <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
     </Squircle>
   );
+  const kicker = <div className="cc-kicker lbl">Featured today</div>;
+  let body;
+  if (concept === 'a') {
+    // Corner (first round): everything in one compact corner
+    body = (<>{kicker}{desc && <p className="cc-desc">{desc}</p>}
+      <div className="cc-row"><Thumb game={g} size={48} /><h2 className="cc-title">{g.name}</h2>{play()}</div></>);
+  } else if (concept === 'c') {
+    // Stack (first round), without the glass label and with genres moved off the Play row
+    body = (<>{kicker}<Thumb game={g} size={60} /><h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}<div className="cc-row">{play()}</div></>);
+  } else if (concept === 's1') {
+    // Stack 2: a big icon, then the label, name, words and Play on their own
+    body = (<><Thumb game={g} size={84} />{kicker}<h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}{play()}</>);
+  } else if (concept === 's2') {
+    // Stack 3: compact like Corner: big icon beside the name (genres under it), words, Play
+    body = (<>{kicker}
+      <div className="cc-row cc-head"><Thumb game={g} size={72} /><div className="cc-names"><h2 className="cc-title">{g.name}</h2>{genres && <div className="cc-genres">{genres}</div>}</div></div>
+      {desc && <p className="cc-desc">{desc}</p>}{play()}</>);
+  } else if (concept === 's3') {
+    // Stack 4: the label and genres share one quiet line over the name; no separate label
+    body = (<><Thumb game={g} size={80} />
+      <div className="cc-kicker lbl">Featured today{genres && <span className="cc-dot"> · {genres}</span>}</div>
+      <h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}{play()}</>);
+  } else {
+    // Stack 5: Corner's single row, scaled up: icon, name over its words, Play
+    body = (<>{kicker}
+      <div className="cc-row cc-head"><Thumb game={g} size={76} /><div className="cc-names"><h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}</div></div>
+      {play()}</>);
+  }
   return (
-    <Squircle ref={panel} radius={14} className={`flow-panel cc cc-${concept}${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
+    <Squircle ref={panel} radius={14} className={`flow-panel cc cc-${concept}${g.banner ? ' wide' : ''}${live ? ' live' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)` }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <ProgressiveBlur shape={shape} />
-      <div className="cc-scrim" />
-      {concept === 'c' && <div className="cc-chip lbl">Featured today</div>}
-      <div className="cc-copy">
-        {concept === 'a' && (
-          <>
-            <div className="cc-kicker lbl">Featured today</div>
-            {desc && <p className="cc-desc">{desc}</p>}
-            <div className="cc-row">
-              <Thumb game={g} size={48} />
-              <h2 className="cc-title">{g.name}</h2>
-              {play()}
-            </div>
-          </>
-        )}
-        {concept === 'b' && (
-          <>
-            <div className="cc-kicker lbl">Featured today</div>
-            {desc && <p className="cc-desc">{desc}</p>}
-            <div className="cc-row">
-              <Thumb game={g} size={52} />
-              <div className="cc-names">
-                <h2 className="cc-title">{g.name}</h2>
-                {cats && <div className="cc-cats">{cats}</div>}
-              </div>
-            </div>
-          </>
-        )}
-        {concept === 'c' && (
-          <>
-            <Thumb game={g} size={60} />
-            <h2 className="cc-title">{g.name}</h2>
-            {desc && <p className="cc-desc">{desc}</p>}
-            <div className="cc-row">{play()}{cats && <span className="cc-cats">{cats}</span>}</div>
-          </>
-        )}
-        {concept === 'd' && (
-          <>
-            <div className="cc-kicker lbl">Featured today</div>
-            {desc && <p className="cc-desc">{desc}</p>}
-            <div className="cc-row">
-              <Thumb game={g} size={44} />
-              <div className="cc-names">
-                <h2 className="cc-title">{g.name}</h2>
-                {cats && <div className="cc-cats">{cats}</div>}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-      {(concept === 'b' || concept === 'd') && <div className="cc-corner">{play()}</div>}
+      <ProgressiveBlur shape={concept === 'a' || concept === 's4' ? 'corner' : 'corner wide'} />
+      <div className="cc-copy">{body}</div>
     </Squircle>
   );
 }
