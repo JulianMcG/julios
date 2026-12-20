@@ -8,41 +8,51 @@
 // - A button that's on shows its icon filled: a menu that's open (Saves,
 //   Controls, Info), or the screen filter while it's on. Off, it's the outline.
 // - Buttons that only do something once (full screen, the … menu) stay outlines.
+//
+// Solid shapes are filled to the outline's centre line, not out to its outer
+// edge (w: 0): filled out to the edge, small shapes like the speaker and the
+// pause bars come out bigger and heavier than the outlines beside them.
+// Otherwise each is the outline's own shape, only tweaked where filling it
+// closed a gap or thickened a line.
 import {
-  FloppyDiskIcon, GamepadDirectionalIcon, InformationCircleIcon, PlayIcon, Tv01Icon,
+  FloppyDiskIcon, GamepadDirectionalIcon, PlayIcon, Tv01Icon,
   VolumeHighIcon, VolumeMute02Icon,
 } from '@hugeicons/core-free-icons';
 
-// pause: two bars, a little narrower than the outline's so the gap between them
-// still reads once they're solid
+const solid = ([tag, a]) => [tag, { ...a, w: 0 }];
+const line = (w) => ([tag, a]) => [tag, { ...a, w }];
+const WAVE = 1.6;   // the speaker's waves and cross: a touch lighter than the outlines' 1.8, so the solid body doesn't make the icon read bold
+
+// pause: two slim bars with a clear gap
 export const PauseSolid = {
   solid: [
-    ['rect', { x: '5.1', y: '4.6', width: '4.2', height: '14.8', rx: '1.4' }],
-    ['rect', { x: '14.7', y: '4.6', width: '4.2', height: '14.8', rx: '1.4' }],
+    ['rect', { x: '5.6', y: '4.25', width: '4.4', height: '15.5', rx: '1.5', w: 0 }],
+    ['rect', { x: '14', y: '4.25', width: '4.4', height: '15.5', rx: '1.5', w: 0 }],
   ],
 };
-export const PlaySolid = { solid: [PlayIcon[0]] };
+export const PlaySolid = { solid: [solid(PlayIcon[0])] };
 
-export const VolumeSolid = { solid: [VolumeHighIcon[0]], line: [VolumeHighIcon[1], VolumeHighIcon[2]] };
-export const MutedSolid = { solid: [VolumeMute02Icon[0]], line: [VolumeMute02Icon[1]] };
+export const VolumeSolid = { solid: [solid(VolumeHighIcon[0])], line: [VolumeHighIcon[1], VolumeHighIcon[2]].map(line(WAVE)) };
+export const MutedSolid = { solid: [solid(VolumeMute02Icon[0])], line: [line(WAVE)(VolumeMute02Icon[1])] };
 
-// Saves: the disk solid, with its shutter cut out (the edge under it stays) and its label line
+// Saves: the disk solid, with its shutter cut out (a wall of the disk stays under
+// it, as thick as the outline's line) and its label line
 export const FloppySolid = {
-  solid: [FloppyDiskIcon[2]],
+  solid: [solid(FloppyDiskIcon[2])],
   cut: [
-    ['path', { fill: true, d: 'M8.9 21.1V17.9Q8.9 15.9 10.9 15.9H13.1Q15.1 15.9 15.1 17.9V21.1Z' }],
-    ['path', { d: 'M10 7H14' }],
+    ['path', { fill: true, d: 'M9 20.2V17.8Q9 16 10.8 16H13.2Q15 16 15 17.8V20.2Z' }],
+    ['path', { d: 'M10 7H14', w: 1.6 }],
   ],
 };
 // Controls: the four arrows of the d-pad, solid
-export const DpadSolid = { solid: GamepadDirectionalIcon };
+export const DpadSolid = { solid: GamepadDirectionalIcon.map(solid) };
 // Screen filter: the set solid, its aerial a line
-export const TvSolid = { solid: [Tv01Icon[0]], line: [Tv01Icon[1]] };
+export const TvSolid = { solid: [solid(Tv01Icon[0])], line: [Tv01Icon[1]] };
 // Info: the circle solid, the i cut out of it
 export const InfoSolid = {
-  solid: [InformationCircleIcon[0]],
+  solid: [['circle', { cx: '12', cy: '12', r: '10.2', w: 0 }]],
   cut: [
-    ['path', { d: 'M12 16.2V11.6', w: 2 }],
-    ['circle', { fill: true, cx: '12', cy: '8.1', r: '1.25' }],
+    ['path', { d: 'M12 16.4V11.4', w: 2 }],
+    ['circle', { fill: true, cx: '12', cy: '7.9', r: '1.25' }],
   ],
 };
