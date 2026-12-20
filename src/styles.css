@@ -781,7 +781,7 @@ img.icon-img { position: relative; }
 .pblur { position: absolute; inset: 0; pointer-events: none; }
 .pblur > i { position: absolute; inset: 0;
   -webkit-backdrop-filter: blur(var(--b)) saturate(var(--sat)) brightness(var(--l)); backdrop-filter: blur(var(--b)) saturate(var(--sat)) brightness(var(--l));
-  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 26%));
+  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 18%));
   -webkit-mask-image: var(--m); mask-image: var(--m); opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s; }
 .pblur > i:nth-child(1) { --b: 2px;  --sat: 1.25; --l: 0.96; --k: 1; }
 .pblur > i:nth-child(2) { --b: 4px;  --sat: 1.15; --l: 0.95; --k: 0.95; }
@@ -791,10 +791,10 @@ img.icon-img { position: relative; }
 /* soft light: a gentle deepening that keeps the colours (black in soft light darkens
    and adds contrast without greying), the same shape as the blur */
 .pblend { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s;
-  background: linear-gradient(var(--ang), rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.7) calc(var(--reach) * 0.85), transparent calc(var(--reach) + 26%)); }
+  background: linear-gradient(var(--ang), rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.7) calc(var(--reach) * 0.85), transparent calc(var(--reach) + 18%)); }
 /* and a light multiply for a touch more depth right behind the words */
 .pdeep { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s;
-  background: linear-gradient(var(--ang), rgba(40, 40, 48, 0.55) 0%, rgba(40, 40, 48, 0.35) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 22%)); }
+  background: linear-gradient(var(--ang), rgba(40, 40, 48, 0.55) 0%, rgba(40, 40, 48, 0.35) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 16%)); }
 .cc.live :is(.pblur > i, .pblend, .pdeep) { opacity: 1; transition-delay: 0.12s; }
 @media (prefers-reduced-motion: reduce) { :is(.pblur > i, .pblend, .pdeep) { transition: none; } }
 
