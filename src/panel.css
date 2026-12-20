@@ -451,10 +451,18 @@
   .bell-count { scale: 0.45; opacity: 0.75; }
   .bell-count > span { opacity: 0; }
 }
+/* with the nav up top, the bell is as see-through as the links beside it
+   (white at 60%), so the game's ambient light tints it too */
+.player:not(.player-closing) .player-bar:not(.player-side) .bell-btn:not(:hover, :focus-visible, .on) {
+  color: #fff;
+  .bell-icon { opacity: 0.6; }
+}
 /* opening a game: it starts out bright, like the one it took over from */
 @starting-style {
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) { --bite: 9.5px; }
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-icon { opacity: 1; }
+  .player:not(.player-closing) .player-bar:not(.player-side) .bell-btn:not(:hover, :focus-visible, .on) { color: var(--text-2); }
+  .player:not(.player-closing) .player-bar:not(.player-side) .bell-btn:not(:hover, :focus-visible, .on) .bell-icon { opacity: 1; }
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-count { scale: 1; opacity: 1; }
 }
 .f-go { margin-top: 0; }

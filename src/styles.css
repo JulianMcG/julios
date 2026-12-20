@@ -509,7 +509,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   display: flex; align-items: center; gap: 40px; padding: 0 var(--gutter);
 }
 .player-bar.floating { background: linear-gradient(rgba(10, 11, 14, 0.85), rgba(10, 11, 14, 0)); }
-.player-links { display: flex; align-items: center; gap: 22px; font-size: 16px; color: var(--text-2); }
+/* in a game the links are see-through white, not grey, so the game's ambient light
+   tints them; the bell beside your picture uses the same strength (panel.css) */
+.player-bar { --bar-ink: rgb(255 255 255 / 0.6); }
+.player-links { display: flex; align-items: center; gap: 22px; font-size: 16px; color: var(--bar-ink); transition: color 0.15s; }
 .player-links button:hover { color: var(--strong); }
 /* centre the search icon on the bar like the words beside it (as an inline icon it
    sat on the text baseline, a couple of pixels high) */
