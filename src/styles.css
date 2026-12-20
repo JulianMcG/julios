@@ -603,14 +603,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .arc-load.load .arc-fill, .arc-load.done .arc-fill { opacity: 1; }
 .arc-load.done .arc-fill { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.25s ease; }
 .menu-catch { position: absolute; inset: 0; }
-/* (only while it's still, so it costs nothing in play; a touch bigger so its edges don't fade) */
-.frame iframe { transition: filter 0.2s ease, transform 0.2s ease; }
-.held iframe { filter: blur(12px); transform: scale(1.04); }
-/* paused: the game blurs and dims in place, named like a featured card; a click anywhere carries on */
-.paused { position: absolute; inset: 0; width: 100%; text-align: left; background: rgba(8, 9, 11, 0.5); }
-.paused-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 36px; display: flex; flex-direction: column; align-items: flex-start; }
-.paused .flow-shade { opacity: 1; }
-.paused .flow-title { font-size: clamp(32px, 4.4vw, 52px); margin-bottom: 20px; text-wrap: balance; }
+/* paused: the game stays as it is under a light dim, with a Resume button in the
+   middle; a click anywhere carries on */
+.paused { position: absolute; inset: 0; width: 100%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.4); }
+.paused-copy { display: flex; }
 .paused:hover .btn-play { background: #fff; }
 
 
@@ -633,7 +629,6 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   .flow-panel { --pad-t: 16px; --pad-l: 20px; }
   .flow-title { font-size: 24px; }
   .flow-desc { font-size: 13px; }
-  .paused-copy { padding: 22px 20px; }
   .nav-pos-left .page-inner { padding-top: 30px; }
 }
 

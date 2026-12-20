@@ -16,12 +16,13 @@ import { EMULATOR, markPlayed } from '../emulations.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  PlayIcon, PauseIcon, VolumeHighIcon, FullScreenIcon, MinimizeScreenIcon,
+  PlayIcon, PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
 import { Glyph, Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
-import { MutedSolid, PauseSolid, PlaySolid, TvSolid } from './glyphs.js';
+import { TvSolid } from './glyphs.js';
+import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
@@ -620,10 +621,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               {onBar && (
                 <span className="ctl-pair" data-tour="play">
                   <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? `Resume ${game.name}` : `Pause ${game.name}`}>
-                    <Glyph shape={paused ? PlaySolid : PauseSolid} size={20} />
+                    <PlayPauseIcon paused={paused} />
                   </Squircle>
                   <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
-                    <BarIcon icon={VolumeHighIcon} solid={MutedSolid} on={muted} />
+                    <MuteIcon muted={muted} />
                   </Squircle>
                 </span>
               )}
@@ -680,7 +681,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         {/* plain round corners, not a Squircle: that cuts the game out with a shape
             and lays an outline over it, extra work on every frame the game draws,
             which makes clicks and drags feel late */}
-        <div className={`frame-inner${paused ? ' held' : ''}`} style={{ borderRadius: immersive ? 0 : FRAME_RADIUS }}>
+        <div className="frame-inner" style={{ borderRadius: immersive ? 0 : FRAME_RADIUS }}>
           <iframe
             ref={iframe}
             src={src || 'about:blank'}
@@ -712,14 +713,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             {paused && (
               <motion.button
                 type="button" className="paused" onClick={togglePause} aria-label={`Resume ${game.name}`}
-                style={{ '--tint': game.color?.[0] }}
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.18 }}
               >
-                {/* laid out like the featured cards on Explore */}
-                <span className="flow-shade" />
-                <motion.span className="paused-copy" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 480, damping: 34 }}>
-                  <span className="flow-kicker lbl">Paused</span>
-                  <span className="flow-title">{game.name}</span>
+                {/* kept simple: the game stays in view under a light dim, with one button in the middle */}
+                <motion.span className="paused-copy" initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={{ duration: 0.16, ease: 'easeOut' }}>
                   <Squircle as="span" radius={10} className="btn-play"><Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Resume</span></Squircle>
                 </motion.span>
               </motion.button>

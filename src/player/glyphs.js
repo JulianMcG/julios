@@ -14,22 +14,10 @@
 // pause bars come out bigger and heavier than the outlines beside them.
 // Otherwise each is the outline's own shape, only tweaked where filling it
 // closed a gap or thickened a line.
-import { PlayIcon, Tv01Icon, VolumeMute02Icon } from '@hugeicons/core-free-icons';
+import { Tv01Icon } from '@hugeicons/core-free-icons';
 
 const solid = ([tag, a]) => [tag, { ...a, w: 0 }];
-const line = (w) => ([tag, a]) => [tag, { ...a, w }];
-const WAVE = 1.6;   // the muted speaker's cross: a touch lighter than the outlines' 1.8, so the solid body doesn't make the icon read bold
 
-// pause: two slim bars with a clear gap
-export const PauseSolid = {
-  solid: [
-    ['rect', { x: '5.6', y: '4.25', width: '4.4', height: '15.5', rx: '1.5', w: 0 }],
-    ['rect', { x: '14', y: '4.25', width: '4.4', height: '15.5', rx: '1.5', w: 0 }],
-  ],
-};
-export const PlaySolid = { solid: [solid(PlayIcon[0])] };
-
-export const MutedSolid = { solid: [solid(VolumeMute02Icon[0])], line: [line(WAVE)(VolumeMute02Icon[1])] };
-
+// (pause, play and mute are animated: see BarIcons.jsx)
 // Screen filter: the set solid, its aerial a line
 export const TvSolid = { solid: [solid(Tv01Icon[0])], line: [Tv01Icon[1]] };
