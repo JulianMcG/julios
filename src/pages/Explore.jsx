@@ -209,11 +209,11 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
 function FlowPanel({ game: g, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
-  const fade = useFade(g.banner || g.icon, g.color);
+  const { dark, ...fade } = useFade(g.banner || g.icon, g.color);
   const desc = g.description ? shortDesc(g.description) : '';
   const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
   return (
-    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
+    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
       <ProgressiveBlur live={live} />
@@ -346,7 +346,8 @@ const withAlpha = (hex, a) => `${hex}${Math.round(clampTo(a, 0, 1) * 255).toStri
 
 // The fade's colours, like the New / Updated / Beta labels: in dark mode the picture's
 // own colour deepened (multiplied in, so it tints instead of greying) with white words;
-// in light mode a pale wash of that colour with the words in a dark shade of it.
+// in light mode a pale wash of that colour with the words in a dark shade of it, unless the
+// picture is really dark, where the dark look stays.
 function useFade(src, colors) {
   const [tone, setTone] = useState(null);
   useEffect(() => { let on = true; pictureTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
@@ -356,7 +357,7 @@ function useFade(src, colors) {
     ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7)]
     : deepAccent(colors);
   const base = hslHex(h, s, 0.5), c = tabColors(base);
-  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base);
+  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
   const fade = tone ? clampTo(0.35 + 1.1 * (mean - 0.2) + 0.9 * busy, 0.35, 1) : 0.7;
   const shade = tone ? clampTo(1.6 * (mean - 0.3) + 0.7 * busy, 0.1, 0.7) : 0.2;
@@ -366,7 +367,9 @@ function useFade(src, colors) {
     '--tint-0': withAlpha(deep, shade), '--tint-1': withAlpha(deep, shade * 0.75),
     '--soft-0': withAlpha(deep, fade * 0.9), '--soft-1': withAlpha(deep, fade * 0.65),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
-    '--ink': ink, '--ink-2': withAlpha(ink, 0.88),
+    '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
+    // a really dark picture keeps the dark fade and white words in light mode too
+    dark: !!tone && tone.mean < 0.3,
   };
 }
 
