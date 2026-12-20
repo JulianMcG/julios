@@ -769,3 +769,77 @@ img.icon-img { position: relative; }
 /* the bar's More button, when its menu has something new (Julio's Emulator's Info) */
 .ctl-pill .has-news { position: relative; }
 .ctl-pill .has-news::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+
+/* ---- Featured card concepts (preview only) ----------------------------------------- */
+/* progressive blur: five blur layers, each stronger one covering less, fading out from
+   the corner, the bottom edge, or a diagonal */
+.pblur { position: absolute; inset: 0; pointer-events: none; }
+.pblur > i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--b)); backdrop-filter: blur(var(--b)); -webkit-mask-image: var(--m); mask-image: var(--m); }
+.pblur > i:nth-child(1) { --b: 1px;  --k: 0.82; }
+.pblur > i:nth-child(2) { --b: 3px;  --k: 0.64; }
+.pblur > i:nth-child(3) { --b: 6px;  --k: 0.48; }
+.pblur > i:nth-child(4) { --b: 11px; --k: 0.33; }
+.pblur > i:nth-child(5) { --b: 18px; --k: 0.2; }
+.pblur.corner > i { --m: radial-gradient(ellipse 92% 135% at 0% 100%, #000 calc(var(--k) * 55%), transparent calc(var(--k) * 55% + 28%)); }
+.pblur.corner.wide > i { --m: radial-gradient(ellipse 110% 150% at 0% 100%, #000 calc(var(--k) * 55%), transparent calc(var(--k) * 55% + 28%)); }
+.pblur.diagonal > i { --m: linear-gradient(18deg, #000 calc(var(--k) * 42%), transparent calc(var(--k) * 42% + 30%)); }
+.pblur.band > i { --m: linear-gradient(to top, #000 calc(var(--k) * 40%), transparent calc(var(--k) * 40% + 22%)); }
+
+/* a soft, plain darkening under the words (black, not the game's colour, so it never muddies) */
+.cc-scrim { position: absolute; inset: 0; pointer-events: none; }
+.cc-a .cc-scrim, .cc-c .cc-scrim { background: radial-gradient(ellipse 95% 140% at 0% 100%, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.26) 40%, transparent 72%); }
+.cc-c .cc-scrim { background: radial-gradient(ellipse 110% 150% at 0% 100%, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0.26) 42%, transparent 74%), linear-gradient(180deg, rgba(0, 0, 0, 0.22), transparent 26%); }
+.cc-b .cc-scrim { background: linear-gradient(18deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.22) 38%, transparent 62%), linear-gradient(to top, rgba(0, 0, 0, 0.3), transparent 30%); }
+.cc-d .cc-scrim { background: linear-gradient(to top, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.28) 30%, transparent 55%); }
+
+.cc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; opacity: var(--words, 1); will-change: opacity; }
+.flow-card:not(.on) :is(.cc-copy, .cc-corner, .cc-chip) { pointer-events: none; }
+.cc-kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); margin-bottom: 6px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4); }
+.cc-desc { margin: 0 0 14px; max-width: 40ch; font-size: 14px; line-height: 1.42; color: rgba(255, 255, 255, 0.82); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-row { display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; }
+.cc-row .thumb-wrap { flex: none; }
+.cc-names { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cc-title { margin: 0; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em; color: #fff; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cc-cats { font-size: 13px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+.cc-play { flex: none; }
+.cc-play.sm { height: 34px; padding: 0 15px 0 12px; font-size: 14px; }
+.cc-corner { position: absolute; right: 24px; bottom: 26px; opacity: var(--words, 1); }
+
+/* A: everything in the corner. Play sits right after the name */
+.cc-a .cc-row .cc-play { margin-left: 4px; }
+/* B: the name with its genres, Play over in the other corner */
+.cc-b .cc-title { font-size: 28px; }
+.cc-b .cc-copy { right: 150px; }
+/* C: a little glass chip up top; the icon on its own line, then the name, the words, Play */
+.cc-chip { position: absolute; top: 18px; left: 20px; height: 26px; padding: 0 11px; display: flex; align-items: center; border-radius: 13px; font-size: 12px; color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.14); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); opacity: var(--words, 1); }
+.cc-c .cc-copy > .thumb-wrap { margin-bottom: 12px; }
+.cc-c .cc-title { font-size: 28px; margin-bottom: 4px; max-width: 100%; }
+.cc-c .cc-desc { margin-bottom: 14px; max-width: 38ch; }
+.cc-c .cc-row { gap: 12px; }
+/* D: a frosted band across the bottom */
+.cc-d .cc-title { font-size: 22px; }
+.cc-d .cc-copy { right: 150px; bottom: 20px; }
+.cc-d .cc-desc { margin-bottom: 12px; }
+.cc-d .cc-corner { bottom: 22px; }
+
+/* the switcher (preview only) */
+.cs-bar { position: fixed; z-index: 1000; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; border-radius: 16px;
+  background: rgba(20, 21, 25, 0.86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.08); max-width: calc(100vw - 24px); overflow-x: auto; }
+.cs-group { display: flex; gap: 2px; }
+.cs-group + .cs-group { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.1); }
+.cs-btn { height: 32px; padding: 0 12px; border-radius: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; transition: background 0.15s, color 0.15s; }
+.cs-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.cs-btn.on { color: #111; background: #fff; }
+
+@media (max-width: 760px) {
+  .cc-copy { left: 18px; right: 18px; bottom: 18px; }
+  .cc-title, .cc-b .cc-title, .cc-c .cc-title { font-size: 21px; }
+  .cc-desc { font-size: 13px; margin-bottom: 10px; }
+  .cc-b .cc-copy, .cc-d .cc-copy { right: 18px; bottom: 70px; }
+  .cc-b .cc-copy .cc-desc, .cc-d .cc-copy .cc-desc { display: none; }
+  .cc-corner { right: 18px; bottom: 18px; }
+  .cc-c .cc-copy > .thumb-wrap { display: none; }
+}

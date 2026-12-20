@@ -1,8 +1,9 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState, useStore } from '../store.js';
 import { PlayIcon, ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
-import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
+import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
@@ -41,9 +42,156 @@ function flowWidth(vw) {
   return vw <= 760 ? vw * 0.84 : Math.min(560, vw * 0.5);
 }
 
+// ---- Card concepts (preview only: featured-concepts branch) -----------------------
+// A switcher at the bottom of the page flips the Featured cards between the current
+// design and a few new ones, and between today's picks and games with banners.
+// ?concept=a|b|c|d|now and ?games=banners|today pick them from the address too.
+const CONCEPTS = [
+  { id: 'now', name: 'Current' },
+  { id: 'a', name: 'A · Corner' },
+  { id: 'b', name: 'B · Split' },
+  { id: 'c', name: 'C · Stack' },
+  { id: 'd', name: 'D · Glass' },
+];
+const BANNER_SET = ['untitled-goose-game', 'slime-rancher', 'minecraft', '10-minutes-till-dawn', 'bad-parenting', 'tattletail', 'santa-tracker'];
+const conceptStore = (() => {
+  const q = new URLSearchParams(window.location.search);
+  let st = {
+    concept: q.get('concept') || localStorage.getItem('concept') || 'a',
+    games: q.get('games') || localStorage.getItem('concept-games') || 'banners',
+  };
+  const subs = new Set();
+  return {
+    get: () => st,
+    sub: (f) => { subs.add(f); return () => subs.delete(f); },
+    set: (patch) => {
+      st = { ...st, ...patch };
+      localStorage.setItem('concept', st.concept);
+      localStorage.setItem('concept-games', st.games);
+      const u = new URL(window.location.href);
+      u.searchParams.set('concept', st.concept);
+      u.searchParams.set('games', st.games);
+      window.history.replaceState(window.history.state, '', u);
+      subs.forEach((f) => f());
+    },
+  };
+})();
+const useConcept = () => useSyncExternalStore(conceptStore.sub, conceptStore.get);
+
+function ConceptSwitch() {
+  const { concept, games } = useConcept();
+  return createPortal(
+    <div className="cs-bar" role="toolbar" aria-label="Featured card concepts">
+      <div className="cs-group">
+        {CONCEPTS.map((c) => (
+          <button key={c.id} type="button" className={`cs-btn${concept === c.id ? ' on' : ''}`} onClick={() => conceptStore.set({ concept: c.id })}>{c.name}</button>
+        ))}
+      </div>
+      <div className="cs-group">
+        <button type="button" className={`cs-btn${games === 'banners' ? ' on' : ''}`} onClick={() => conceptStore.set({ games: 'banners' })}>Banner games</button>
+        <button type="button" className={`cs-btn${games === 'today' ? ' on' : ''}`} onClick={() => conceptStore.set({ games: 'today' })}>Today's picks</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// the first sentence or two, without the stray source links some descriptions carry
+function shortDesc(text = '') {
+  const clean = text.replace(/\s*\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const parts = clean.match(/[^.!?]+[.!?]+(\s|$)/g) || [clean];
+  let out = parts[0].trim();
+  if (out.length < 60 && parts[1]) out += ` ${parts[1].trim()}`;
+  return out;
+}
+
+// progressive blur: stacked blur layers, each stronger one covering less, all fading out
+// from one place (the bottom-left corner, the bottom edge, or a diagonal)
+function ProgressiveBlur({ shape }) {
+  return (
+    <div className={`pblur ${shape}`} aria-hidden="true">
+      <i /><i /><i /><i /><i />
+    </div>
+  );
+}
+
+function ConceptPanel({ game: g, concept, onPlay, live }) {
+  const panel = useRef(null);
+  const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
+  const desc = g.description ? shortDesc(g.description) : '';
+  const cats = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
+  const shape = { a: 'corner', b: 'diagonal', c: 'corner wide', d: 'band' }[concept];
+  const play = (size) => (
+    <Squircle as="button" radius={size === 'sm' ? 9 : 10} className={`btn-play cc-play${size === 'sm' ? ' sm' : ''}`} tabIndex={live ? 0 : -1}
+      onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
+      <Icon icon={PlayIcon} size={size === 'sm' ? 14 : 16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
+    </Squircle>
+  );
+  return (
+    <Squircle ref={panel} radius={14} className={`flow-panel cc cc-${concept}${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
+      style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)` }}>
+      <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
+      <ProgressiveBlur shape={shape} />
+      <div className="cc-scrim" />
+      {concept === 'c' && <div className="cc-chip lbl">Featured today</div>}
+      <div className="cc-copy">
+        {concept === 'a' && (
+          <>
+            <div className="cc-kicker lbl">Featured today</div>
+            {desc && <p className="cc-desc">{desc}</p>}
+            <div className="cc-row">
+              <Thumb game={g} size={48} />
+              <h2 className="cc-title">{g.name}</h2>
+              {play()}
+            </div>
+          </>
+        )}
+        {concept === 'b' && (
+          <>
+            <div className="cc-kicker lbl">Featured today</div>
+            {desc && <p className="cc-desc">{desc}</p>}
+            <div className="cc-row">
+              <Thumb game={g} size={52} />
+              <div className="cc-names">
+                <h2 className="cc-title">{g.name}</h2>
+                {cats && <div className="cc-cats">{cats}</div>}
+              </div>
+            </div>
+          </>
+        )}
+        {concept === 'c' && (
+          <>
+            <Thumb game={g} size={60} />
+            <h2 className="cc-title">{g.name}</h2>
+            {desc && <p className="cc-desc">{desc}</p>}
+            <div className="cc-row">{play()}{cats && <span className="cc-cats">{cats}</span>}</div>
+          </>
+        )}
+        {concept === 'd' && (
+          <>
+            <div className="cc-kicker lbl">Featured today</div>
+            {desc && <p className="cc-desc">{desc}</p>}
+            <div className="cc-row">
+              <Thumb game={g} size={44} />
+              <div className="cc-names">
+                <h2 className="cc-title">{g.name}</h2>
+                {cats && <div className="cc-cats">{cats}</div>}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+      {(concept === 'b' || concept === 'd') && <div className="cc-corner">{play()}</div>}
+    </Squircle>
+  );
+}
+
 function Featured({ data }) {
   const { openGame } = useContext(PlayerContext);
-  const picks = useMemo(() => dailyPicks(data, 5), [data]);
+  const { concept, games: pickFrom } = useConcept();
+  const picks = useMemo(() => (pickFrom === 'banners'
+    ? BANNER_SET.map((s) => data.games.find((g) => g.slug === s)).filter(Boolean).slice(0, 5)
+    : dailyPicks(data, 5)), [data, pickFrom]);
   const [i, setI] = useState(0);             // the card in the middle (a place in `cards`)
   const [hold, setHold] = useState(false);
   const [moving, setMoving] = useState(false);   // being scrolled or dragged
@@ -159,10 +307,11 @@ function Featured({ data }) {
       >
         {cards.map((g, k) => (
           <FlowCard key={`${g.slug}-${Math.floor(k / picks.length)}`} game={g} k={k} n={n} at={at} flat={flat} W={W} flatStep={flatStep}
-            centre={k === i} onTurn={setReading} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
+            centre={k === i} concept={concept} onTurn={setReading} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
             onPlay={(el) => openGame(g.slug, el?.getBoundingClientRect())} />
         ))}
       </motion.div>
+      <ConceptSwitch />
       <div className="flow-dots">
         {picks.map((p, k) => {
           const here = i % picks.length;
@@ -182,7 +331,7 @@ function Featured({ data }) {
 
 // One card, placed by how far it is from the middle of the row (…, -1 left, 1
 // right, …) and by how straightened out the row is.
-function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, onTurn }) {
+function FlowCard({ game, k, n, at, flat, W, flatStep, centre, concept, onPick, onPlay, onTurn }) {
   const place = (v) => mod(k - v + n / 2, n) - n / 2;
   const use = (fn) => useTransform([at, flat], ([v, f]) => fn(place(v), f));   // eslint-disable-line react-hooks/rules-of-hooks
   const side = (p) => Math.min(1, Math.abs(p));
@@ -200,7 +349,9 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, o
     <motion.div className={`flow-card${centre ? ' on' : ''}`} aria-hidden={!centre}
       style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
       onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
-      <FlowPanel game={game} live={centre} onPlay={onPlay} onTurn={onTurn} />
+      {concept && concept !== 'now'
+        ? <ConceptPanel game={game} concept={concept} live={centre} onPlay={onPlay} />
+        : <FlowPanel game={game} live={centre} onPlay={onPlay} onTurn={onTurn} />}
       <Squircle as={motion.div} radius={14} className="flow-dim" style={{ opacity: dim }} />
     </motion.div>
   );
