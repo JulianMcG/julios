@@ -34,11 +34,18 @@ const CompassFilled = [
   ['rect', { ...SOLID, key: '2', x: '9.1', y: '1.1', width: '5.8', height: '1.8', rx: '0.9' }],
 ];
 
+// The three icons don't read the same size at the same box: Search is one plain
+// round shape and looks big, while Home and the compass break up into detail (roof,
+// door, stem, needle) and look small. So in the sidebar Home and the compass are
+// drawn a little larger and Search a little smaller (sideSize), and even() keeps
+// every line the same thickness on screen whatever the size.
+const even = (stroke, it) => stroke * 21 / (it.sideSize || 21);
+
 export function navItems(user) {
   return [
-    ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home07Line, sideOn: { icon: Home07Filled } }] : []),
-    { id: 'explore', label: 'Explore', path: '/explore', sideIcon: CompassIcon, sideOn: { icon: CompassFilled, stroke: 0 } },
-    { id: 'search', label: 'Search', path: '/search', icon: Search01Icon, sideOn: { stroke: 2.4 } },   // selected: bolder, not filled
+    ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home07Line, sideOn: { icon: Home07Filled }, sideSize: 22.5 }] : []),
+    { id: 'explore', label: 'Explore', path: '/explore', sideIcon: CompassIcon, sideOn: { icon: CompassFilled, stroke: 0 }, sideSize: 22.5 },
+    { id: 'search', label: 'Search', path: '/search', icon: Search01Icon, sideOn: { stroke: 2.4 }, sideSize: 20 },   // selected: bolder, not filled
   ];
 }
 
@@ -190,8 +197,8 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           )}
           <span className="nav-label side-tab-label">
             <span className="side-tab-icon" style={{ display: 'grid' }}>
-              <Icon icon={it.sideIcon || it.icon} size={21} style={{ gridArea: '1 / 1' }} />
-              <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={it.sideOn?.stroke} size={21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+              <Icon icon={it.sideIcon || it.icon} size={it.sideSize || 21} stroke={even(1.8, it)} style={{ gridArea: '1 / 1' }} />
+              <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
             </span>
             <span className="side-tab-name">{it.label}</span>
           </span>
