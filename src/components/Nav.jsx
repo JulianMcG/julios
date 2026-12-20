@@ -162,7 +162,8 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
 }
 
 export default function Nav({ active, position }) {
-  const user = useStore((s) => s.user);
+  const real = useStore((s) => s.user);
+  const user = location.search.includes('mocknav') ? (real || { username: 'julian' }) : real;   // TEST ONLY
   const items = navItems(user);
   const left = position === 'left';
   const light = useLight();

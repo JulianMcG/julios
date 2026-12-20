@@ -27,7 +27,12 @@ import './panel.css';
 export default function App() {
   const data = useGames();
   const route = useRoute();
-  const { user, navPosition, calm } = useStore((s) => s);
+  const st = useStore((s) => s);
+  // TEST ONLY (never merge): ?mocknav fakes a signed-in user and the left nav
+  const mock = location.search.includes('mocknav');
+  const { calm } = st;
+  const user = mock ? (st.user || { username: 'julian' }) : st.user;
+  const navPosition = mock ? 'left' : st.navPosition;
   useSettings();
   const [player, setPlayer] = useState(null); // { slug, rect, closing }
   const [arrival, setArrival] = useState(null); // a game just added in Julio's Emulator, flying to its card
