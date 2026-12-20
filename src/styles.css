@@ -787,7 +787,7 @@ img.icon-img { position: relative; }
 
 /* a soft, plain darkening under the words (black, not the game's colour, so it never muddies) */
 .cc-scrim { position: absolute; inset: 0; pointer-events: none; }
-.cc-a .cc-scrim, .cc-c .cc-scrim { background: radial-gradient(ellipse 95% 140% at 0% 100%, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.26) 40%, transparent 72%); }
+.cc-a .cc-scrim, .cc-c .cc-scrim { background: radial-gradient(ellipse 95% 140% at 0% 100%, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.32) 40%, transparent 74%); }
 .cc-c .cc-scrim { background: radial-gradient(ellipse 110% 150% at 0% 100%, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0.26) 42%, transparent 74%), linear-gradient(180deg, rgba(0, 0, 0, 0.22), transparent 26%); }
 .cc-b .cc-scrim { background: linear-gradient(18deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.22) 38%, transparent 62%), linear-gradient(to top, rgba(0, 0, 0, 0.3), transparent 30%); }
 .cc-d .cc-scrim { background: linear-gradient(to top, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.28) 30%, transparent 55%); }
@@ -842,4 +842,6 @@ img.icon-img { position: relative; }
   .cc-b .cc-copy .cc-desc, .cc-d .cc-copy .cc-desc { display: none; }
   .cc-corner { right: 18px; bottom: 18px; }
   .cc-c .cc-copy > .thumb-wrap { display: none; }
+  /* (A keeps Play beside the name, so a long name wraps instead of being cut) */
+  .cc-a .cc-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
