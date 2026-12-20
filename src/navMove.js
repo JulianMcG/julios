@@ -1,6 +1,8 @@
 // Moving the nav between the top and the side. The pill swings round the corner
 // along a curve, the logo's trash can glides across, and the page eases over.
 import { actions, getState } from './store.js';
+import { christmasLogo } from './data.js';
+const XMAS = christmasLogo();
 
 export const MS = 580;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -60,6 +62,8 @@ export function switchNav(position) {
 function can(r, side) {
   if (side) return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
   const s = r.height / 428;
+  // (the Christmas logo's character is a little taller, with its hat)
+  if (XMAS) return { x: r.left + 754 * s, y: r.top + 200 * s, h: 395 * s };
   return { x: r.left + 765 * s, y: r.top + 215 * s, h: 374 * s };
 }
 

@@ -105,6 +105,11 @@ export function dailyPicks(data, n = 3, date = new Date()) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const pool = data.games.filter((g) => g.icon && g.description);
+  // the run up to Christmas: every pick is a holiday game
+  if (christmasRun(date)) {
+    const picks = christmasPicks(pool, date, n);
+    if (picks.length >= n) return picks;
+  }
   // the week before a big holiday (and the day itself), a couple of its games are mixed in
   const holiday = holidayNear(date);
   const fits = holiday ? pool.filter((g) => holiday.fits(g)) : [];
@@ -119,6 +124,44 @@ export function dailyPicks(data, n = 3, date = new Date()) {
   // one leads the row, the other sits further along
   theirs.forEach((g, k) => out.splice(k ? Math.min(out.length, 3) : 0, 0, g));
   return out;
+}
+
+// ---- Christmas 2026 --------------------------------------------------------------
+// December 20 to 25: the Daily Picks are all holiday games, and Explore has a holiday
+// row near the top. Through December 31 the logo wears its Christmas look. All by the
+// visitor's own date, and back to normal on their own after.
+const on = (date, from, to) => {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return day >= from && day <= to;
+};
+export const christmasRun = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 25));
+export const christmasLogo = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 31));
+// the two biggest, in every day's picks (taking turns leading the row)
+const STARS = ['santa-tracker', 'tattletail'];
+const isHoliday = (g) => g.categories?.includes('holiday');
+export const holidayGames = (data) => {
+  const games = data.games.filter(isHoliday);
+  // the stars first, then the newest
+  const rank = (g) => { const k = STARS.indexOf(g.slug); return k < 0 ? STARS.length : k; };
+  return games.sort((a, b) => rank(a) - rank(b) || (b.added || '').localeCompare(a.added || ''));
+};
+function christmasPicks(pool, date, n) {
+  const games = pool.filter(isHoliday);
+  const stars = STARS.map((s) => games.find((g) => g.slug === s)).filter(Boolean);
+  // the rest go round in a set order, a few a day, so each turns up about as often
+  let h = 2166136261;
+  for (const ch of `christmas ${date.getFullYear()}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const rand = () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rest = games.filter((g) => !stars.includes(g));
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const k = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - new Date(date.getFullYear(), 11, 20)) / 864e5);
+  const want = Math.max(0, n - stars.length), others = [];
+  for (let i = 0; i < Math.min(want, rest.length); i++) others.push(rest[(k * want + i) % rest.length]);
+  const lead = k % 2 ? [...stars].reverse() : stars;
+  // one star leads, the other sits further along
+  const out = [lead[0], ...others];
+  if (lead[1]) out.splice(Math.min(out.length, 3), 0, lead[1]);
+  return out.filter(Boolean).slice(0, n);
 }
 
 // ---- holidays ----------------------------------------------------------------
