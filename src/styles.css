@@ -294,6 +294,17 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .pblur > b { position: absolute; inset: 0; mix-blend-mode: soft-light;
   background: linear-gradient(var(--ang), var(--soft-0, rgb(0 0 0 / 0.6)) 0%, var(--soft-1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
 @media (prefers-reduced-motion: reduce) { .pblur > *, .pblur.out > * { animation: none; } }
+/* light mode, like the labels: a pale wash of the picture's colour behind the words, and
+   the words in a dark shade of it (the wash only shows on the selected card, so the side
+   cards keep their own look) */
+[data-theme='light'] .pblur > s { mix-blend-mode: normal;
+  background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 26%)); }
+[data-theme='light'] .pblur > b { display: none; }
+[data-theme='light'] .flow-card.on .fc-title { color: var(--ink); }
+[data-theme='light'] .flow-card.on :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--ink-2); }
+[data-theme='light'] .flow-card.on .fc-play { background: var(--ink); color: #fff; }
+[data-theme='light'] .flow-card.on .fc-play:hover { background: color-mix(in srgb, var(--ink) 88%, #000); }
+:is(.fc-title, .fc-desc, .fc-kicker, .fc-genres) { transition: color 0.4s ease; }
 @media (max-width: 760px) {
   .fc-copy { left: 18px; right: 18px; bottom: 18px; }
   .fc-title { font-size: 21px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

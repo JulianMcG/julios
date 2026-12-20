@@ -8,7 +8,7 @@ import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
-import { NEW_ENOUGH, newest } from '../fresh.js';
+import { NEW_ENOUGH, newest, tabColors } from '../fresh.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
@@ -336,21 +336,37 @@ function deepAccent(colors = []) {
   const [h, s] = hsl.sort((a, b) => b[1] - a[1])[0];   // the more colourful of the two
   return [Math.round(h), s < 0.06 ? s : clampTo(s * 1.5, 0.35, 0.7), 0.26];
 }
+// a colour in #rrggbb from hue, saturation and lightness (0-360, 0-1, 0-1)
+function hslHex(h, s, l) {
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return `#${[0, 8, 4].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+const withAlpha = (hex, a) => `${hex}${Math.round(clampTo(a, 0, 1) * 255).toString(16).padStart(2, '0')}`;
+
+// The fade's colours, like the New / Updated / Beta labels: in dark mode the picture's
+// own colour deepened (multiplied in, so it tints instead of greying) with white words;
+// in light mode a pale wash of that colour with the words in a dark shade of it.
 function useFade(src, colors) {
   const [tone, setTone] = useState(null);
   useEffect(() => { let on = true; pictureTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
   // the accent comes from the banner itself, behind the words (the icon's colours only until
   // the banner has been measured)
-  const [h, s, l] = tone && tone.hue != null
-    ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7), 0.26]
+  const [h, s] = tone && tone.hue != null
+    ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7)]
     : deepAccent(colors);
-  const fade = tone ? clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1) : 0.7;
-  const shade = tone ? clampTo(1.6 * (tone.mean - 0.3) + 0.7 * tone.busy, 0.1, 0.7) : 0.2;
-  const tint = (a) => `hsl(${h} ${Math.round(s * 100)}% ${Math.round(l * 100)}% / ${a.toFixed(3)})`;
+  const c = tabColors(hslHex(h, s, 0.5));
+  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = c['--fresh-light-word'];
+  const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
+  const fade = tone ? clampTo(0.35 + 1.1 * (mean - 0.2) + 0.9 * busy, 0.35, 1) : 0.7;
+  const shade = tone ? clampTo(1.6 * (mean - 0.3) + 0.7 * busy, 0.1, 0.7) : 0.2;
+  // (light mode: a darker or busier picture needs more of the pale wash for dark words)
+  const wash = clampTo(0.58 + 0.7 * (0.5 - mean) + 0.6 * busy, 0.5, 0.9);
   return {
-    '--fade': fade,
-    '--tint-0': tint(shade), '--tint-1': tint(shade * 0.75),
-    '--soft-0': tint(fade * 0.9), '--soft-1': tint(fade * 0.65),
+    '--tint-0': withAlpha(deep, shade), '--tint-1': withAlpha(deep, shade * 0.75),
+    '--soft-0': withAlpha(deep, fade * 0.9), '--soft-1': withAlpha(deep, fade * 0.65),
+    '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
+    '--ink': ink, '--ink-2': withAlpha(ink, 0.82),
   };
 }
 
