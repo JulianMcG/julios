@@ -16,12 +16,12 @@ import { EMULATOR, markPlayed } from '../emulations.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  PlayIcon, PauseIcon, VolumeHighIcon, FullScreenIcon, MinimizeScreenIcon,
+  PlayIcon, PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
 import { Glyph, Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
-import { MutedSolid, PauseSolid, PlaySolid, TvSolid } from './glyphs.js';
+import { MutedSolid, PauseSolid, PlaySolid, TvSolid, VolumeSolid } from './glyphs.js';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
@@ -615,15 +615,15 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 </Squircle>
               </>}
               {/* pause and mute: on the bar for games that can be paused and muted from here
-                  (not games from other websites). Play and pause are always solid, like any
-                  player's; the speaker fills only while it's muted */}
+                  (not games from other websites). Play, pause and the speaker are always solid,
+                  like any player's */}
               {onBar && (
                 <span className="ctl-pair" data-tour="play">
                   <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? `Resume ${game.name}` : `Pause ${game.name}`}>
                     <Glyph shape={paused ? PlaySolid : PauseSolid} size={20} />
                   </Squircle>
                   <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
-                    <BarIcon icon={VolumeHighIcon} solid={MutedSolid} on={muted} />
+                    <Glyph shape={muted ? MutedSolid : VolumeSolid} size={20} />
                   </Squircle>
                 </span>
               )}
