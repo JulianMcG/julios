@@ -205,7 +205,7 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
 // The game's picture fills the card: its banner, or its icon blown up. In the bottom-left
 // corner: "Featured today", a line about it, then its icon, its name with its genres
 // under it, and Play. Behind the words, only on the selected card, a light progressive
-// blur rises from the corner, with a fade whose strength comes from the picture itself.
+// fade rises from the corner, its strength from the picture itself.
 function FlowPanel({ game: g, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
@@ -216,7 +216,7 @@ function FlowPanel({ game: g, onPlay, live }) {
     <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <ProgressiveBlur live={live} />
+      <div className="fc-fade" aria-hidden="true" />
       <div className="fc-copy">
         <div className="fc-kicker lbl">Featured today</div>
         {desc && <p className="fc-desc">{desc}</p>}
@@ -226,7 +226,7 @@ function FlowPanel({ game: g, onPlay, live }) {
             <h2 className="fc-title">{g.name}</h2>
             {genres && <div className="fc-genres">{genres}</div>}
           </div>
-          <Squircle as="button" radius={10} className="btn-play fc-play" tabIndex={live ? 0 : -1}
+          <Squircle as="button" radius={14} className="btn-play fc-play" tabIndex={live ? 0 : -1}
             onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
             <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
           </Squircle>
@@ -243,26 +243,6 @@ function shortDesc(text = '') {
   let out = parts[0].trim();
   if (out.length < 60 && parts[1]) out += ` ${parts[1].trim()}`;
   return out;
-}
-
-// Progressive blur: three blur layers, each stronger one covering less, a plain shade and
-// a soft-light layer. Only the selected card has them at all (the side cards draw nothing
-// extra); they fade in as it arrives and out as it leaves.
-function ProgressiveBlur({ live }) {
-  const [state, setState] = useState(live ? 'in' : 'off');
-  useEffect(() => {
-    if (live) { setState('in'); return undefined; }
-    if (state === 'off') return undefined;
-    setState('out');
-    const t = setTimeout(() => setState('off'), 400);
-    return () => clearTimeout(t);
-  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (state === 'off') return null;
-  return (
-    <div className={`pblur ${state}`} aria-hidden="true">
-      <i /><i /><i /><s /><b />
-    </div>
-  );
 }
 
 // How bright and how busy a picture is behind the words (its bottom-left two thirds),
@@ -359,13 +339,12 @@ function useFade(src, colors) {
   const base = hslHex(h, s, 0.5), c = tabColors(base);
   const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
-  const fade = tone ? clampTo(0.35 + 1.1 * (mean - 0.2) + 0.9 * busy, 0.35, 1) : 0.7;
-  const shade = tone ? clampTo(1.6 * (mean - 0.3) + 0.7 * busy, 0.1, 0.7) : 0.2;
+  // (dark: a plain fade of the deep accent, stronger over a pale or busy picture)
+  const fade = tone ? clampTo(0.5 + 0.6 * (mean - 0.2) + 0.5 * busy, 0.5, 0.86) : 0.66;
   // (light mode: a darker or busier picture needs more of the pale wash for dark words)
   const wash = clampTo(0.58 + 0.7 * (0.5 - mean) + 0.6 * busy, 0.5, 0.9);
   return {
-    '--tint-0': withAlpha(deep, shade), '--tint-1': withAlpha(deep, shade * 0.75),
-    '--soft-0': withAlpha(deep, fade * 0.9), '--soft-1': withAlpha(deep, fade * 0.65),
+    '--tint-0': withAlpha(deep, fade), '--tint-1': withAlpha(deep, fade * 0.72),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
     '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
     // a really dark picture keeps the dark fade and white words in light mode too
