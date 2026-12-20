@@ -16,12 +16,12 @@ import { EMULATOR, markPlayed } from '../emulations.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  PlayIcon, PauseIcon, FullScreenIcon, MinimizeScreenIcon,
+  PlayIcon, PauseIcon, VolumeHighIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
 import { Glyph, Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
-import { DpadSolid, FloppySolid, InfoSolid, MutedSolid, PauseSolid, PlaySolid, TvSolid, VolumeSolid } from './glyphs.js';
+import { MutedSolid, PauseSolid, PlaySolid, TvSolid } from './glyphs.js';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
@@ -600,29 +600,30 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
               {game.slug === EMULATOR && (
                 <Squircle as="button" radius={17} type="button" onClick={() => { seeInfo(); pop('info'); }} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={`${menu === 'info' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
-                  <BarIcon icon={InformationCircleIcon} solid={InfoSolid} on={menu === 'info'} />
+                  <Icon icon={InformationCircleIcon} size={20} />
                 </Squircle>
               )}
               {game.emulation && <>
                 <Squircle as="button" radius={17} type="button" data-tour="saves" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
-                  <BarIcon icon={FloppyDiskIcon} solid={FloppySolid} on={menu === 'saves'} />
+                  <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" data-tour="controls" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
-                  <BarIcon icon={GamepadDirectionalIcon} solid={DpadSolid} on={menu === 'controls'} />
+                  <Icon icon={GamepadDirectionalIcon} size={20} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" data-tour="filter" onClick={toggleCrt} title={crt ? `Turn off the ${filterName} look` : `${filterName} look`} aria-label={`${filterName} look`} aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
                   <BarIcon icon={Tv01Icon} solid={TvSolid} on={crt} />
                 </Squircle>
               </>}
               {/* pause and mute: on the bar for games that can be paused and muted from here
-                  (not games from other websites); always solid, like any player's */}
+                  (not games from other websites). Play and pause are always solid, like any
+                  player's; the speaker fills only while it's muted */}
               {onBar && (
                 <span className="ctl-pair" data-tour="play">
                   <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? `Resume ${game.name}` : `Pause ${game.name}`}>
                     <Glyph shape={paused ? PlaySolid : PauseSolid} size={20} />
                   </Squircle>
                   <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
-                    <Glyph shape={muted ? MutedSolid : VolumeSolid} size={20} />
+                    <BarIcon icon={VolumeHighIcon} solid={MutedSolid} on={muted} />
                   </Squircle>
                 </span>
               )}
