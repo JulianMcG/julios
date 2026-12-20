@@ -266,6 +266,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
 .fc-genres { font-size: 13px; color: rgba(255, 255, 255, 0.76); white-space: nowrap; }
 .fc-play { flex: none; margin-left: 6px; align-self: flex-end; margin-bottom: 4px; }
+.fc-row.solo .fc-play { align-self: center; margin-bottom: 0; position: relative; top: 3px; }   /* no genres: Play sits level with the title */
 
 /* progressive blur behind the words, from the bottom-left along --ang, far enough
    (--reach) to sit behind them: three light blur layers, each stronger one covering
@@ -297,13 +298,13 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* light mode, like the labels: a pale wash of the picture's colour behind the words, and
    the words in a dark shade of it (the wash only shows on the selected card, so the side
    cards keep their own look) */
-[data-theme='light'] .pblur > s { mix-blend-mode: normal;
+[data-theme='light'] .fc:not(.dark) .pblur > s { mix-blend-mode: normal;
   background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 26%)); }
-[data-theme='light'] .pblur > b { display: none; }
-[data-theme='light'] .flow-card.on .fc-title { color: var(--ink); }
-[data-theme='light'] .flow-card.on :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--ink-2); }
-[data-theme='light'] .flow-card.on .fc-play { background: var(--ink); color: #fff; }
-[data-theme='light'] .flow-card.on .fc-play:hover { background: color-mix(in srgb, var(--ink) 88%, #000); }
+[data-theme='light'] .fc:not(.dark) .pblur > b { display: none; }
+[data-theme='light'] .flow-card.on .fc:not(.dark) .fc-title { color: var(--fc-ink); }
+[data-theme='light'] .flow-card.on .fc:not(.dark) :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--fc-ink-2); }
+[data-theme='light'] .flow-card.on .fc:not(.dark) .fc-play { background: var(--fc-play); color: #fff; }
+[data-theme='light'] .flow-card.on .fc:not(.dark) .fc-play:hover { background: color-mix(in srgb, var(--fc-play) 88%, #000); }
 :is(.fc-title, .fc-desc, .fc-kicker, .fc-genres) { transition: color 0.4s ease; }
 @media (max-width: 760px) {
   .fc-copy { left: 18px; right: 18px; bottom: 18px; }
@@ -834,3 +835,4 @@ img.icon-img { position: relative; }
 /* the bar's More button, when its menu has something new (Julio's Emulator's Info) */
 .ctl-pill .has-news { position: relative; }
 .ctl-pill .has-news::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+

@@ -8,7 +8,7 @@ import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
-import { NEW_ENOUGH, newest, tabColors } from '../fresh.js';
+import { NEW_ENOUGH, accentInk, newest, tabColors } from '../fresh.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
@@ -209,18 +209,18 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
 function FlowPanel({ game: g, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
-  const fade = useFade(g.banner || g.icon, g.color);
+  const { dark, ...fade } = useFade(g.banner || g.icon, g.color);
   const desc = g.description ? shortDesc(g.description) : '';
   const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
   return (
-    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
+    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
       <ProgressiveBlur live={live} />
       <div className="fc-copy">
         <div className="fc-kicker lbl">Featured today</div>
         {desc && <p className="fc-desc">{desc}</p>}
-        <div className="fc-row">
+        <div className={`fc-row${genres ? "" : " solo"}`}>
           <Thumb game={g} size={window.innerWidth <= 760 ? 52 : 64} />
           <div className="fc-names">
             <h2 className="fc-title">{g.name}</h2>
@@ -284,12 +284,12 @@ function pictureTone(src) {
           // brightness and spread, and the picture's own colour there: its main hue (the
           // strongest band of hues, weighted by how colourful each pixel is, so grey and
           // near-white pixels count for little)
-          let sum = 0, sq = 0, n = 0, cw = 0;
+          let sum = 0, sq = 0, n = 0, cw = 0, dim = 0;
           const bins = Array.from({ length: 24 }, () => [0, 0, 0, 0]);   // weight, cos, sin, saturation
           for (let i = 0; i < px.length; i += 4) {
             const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
             const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            sum += l; sq += l * l; n++;
+            sum += l; sq += l * l; n++; if (l < 0.22) dim++;
             const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min;
             if (c < 0.04) continue;
             let h = max === r ? ((g - b) / c) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
@@ -309,7 +309,7 @@ function pictureTone(src) {
             // (how colourful the picture is there overall: a mostly grey one stays nearly grey)
             sat = (sel.reduce((t, x) => t + x[3], 0) / top) * Math.min(1, cw / n / 0.12);
           }
-          done({ mean, busy, hue, sat });
+          done({ mean, busy, hue, sat, dim: dim / n });   // (dim: the share of the corner that is near-dark)
         } catch { done(null); }
       };
       img.onerror = () => done(null);
@@ -346,7 +346,8 @@ const withAlpha = (hex, a) => `${hex}${Math.round(clampTo(a, 0, 1) * 255).toStri
 
 // The fade's colours, like the New / Updated / Beta labels: in dark mode the picture's
 // own colour deepened (multiplied in, so it tints instead of greying) with white words;
-// in light mode a pale wash of that colour with the words in a dark shade of it.
+// in light mode a pale wash of that colour with the words in a dark shade of it, unless the
+// picture is really dark, where the dark look stays.
 function useFade(src, colors) {
   const [tone, setTone] = useState(null);
   useEffect(() => { let on = true; pictureTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
@@ -355,8 +356,8 @@ function useFade(src, colors) {
   const [h, s] = tone && tone.hue != null
     ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7)]
     : deepAccent(colors);
-  const c = tabColors(hslHex(h, s, 0.5));
-  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = c['--fresh-light-word'];
+  const base = hslHex(h, s, 0.5), c = tabColors(base);
+  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
   const fade = tone ? clampTo(0.35 + 1.1 * (mean - 0.2) + 0.9 * busy, 0.35, 1) : 0.7;
   const shade = tone ? clampTo(1.6 * (mean - 0.3) + 0.7 * busy, 0.1, 0.7) : 0.2;
@@ -366,7 +367,9 @@ function useFade(src, colors) {
     '--tint-0': withAlpha(deep, shade), '--tint-1': withAlpha(deep, shade * 0.75),
     '--soft-0': withAlpha(deep, fade * 0.9), '--soft-1': withAlpha(deep, fade * 0.65),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
-    '--ink': ink, '--ink-2': withAlpha(ink, 0.82),
+    '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
+    // a really dark picture keeps the dark fade and white words in light mode too
+    dark: !!tone && (tone.mean < 0.3 || tone.dim > 0.45),
   };
 }
 
