@@ -15,19 +15,20 @@ function useTiming() {
   return (duration, delay = 0) => (reduced || calm ? { duration: 0 } : { duration, delay, ease: EASE });
 }
 
-// Four corners each, drawn 1 in from their edge and stroked 2 wide with round
-// joins, so the corners come out softly rounded. The pause bars match the
+// Four corners each, drawn 1.4 in from their edge and stroked 2.8 wide with
+// round joins, so the corners come out well rounded. The pause bars match the
 // solid pause from before (x 5.6–10 and 14–18.4, y 4.25–19.75).
+const R = 2.8;
 const quad = (p) => `M${p[0]} ${p[1]}L${p[2]} ${p[3]}L${p[4]} ${p[5]}L${p[6]} ${p[7]}Z`;
 const PAUSE = [
-  quad([6.6, 5.25, 9, 5.25, 9, 18.75, 6.6, 18.75]),
-  quad([15, 5.25, 17.4, 5.25, 17.4, 18.75, 15, 18.75]),
+  quad([7, 5.65, 8.6, 5.65, 8.6, 18.35, 7, 18.35]),
+  quad([15.4, 5.65, 17, 5.65, 17, 18.35, 15.4, 18.35]),
 ];
 // play: the triangle cut down its middle into two halves (the right half's tip
 // is two corners at the same point)
 const PLAY = [
-  quad([6.2, 5.4, 12, 8.7, 12, 15.3, 6.2, 18.6]),
-  quad([12, 8.7, 17.8, 12, 17.8, 12, 12, 15.3]),
+  quad([6.6, 6, 12, 9, 12, 15, 6.6, 18]),
+  quad([12, 9, 17.4, 12, 17.4, 12, 12, 15]),
 ];
 
 export function PlayPauseIcon({ paused, size = 20 }) {
@@ -37,7 +38,7 @@ export function PlayPauseIcon({ paused, size = 20 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       {look.map((d, i) => (
         <motion.path key={i} initial={false} animate={{ d }} transition={t(0.2)}
-          fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+          fill="currentColor" stroke="currentColor" strokeWidth={R} strokeLinejoin="round" />
       ))}
     </svg>
   );

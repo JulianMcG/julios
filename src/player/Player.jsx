@@ -16,7 +16,7 @@ import { EMULATOR, markPlayed } from '../emulations.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  PlayIcon, PauseIcon, FullScreenIcon, MinimizeScreenIcon,
+  PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
@@ -717,7 +717,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               >
                 {/* kept simple: the game stays in view under a light dim, with one button in the middle */}
                 <motion.span className="paused-copy" initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={{ duration: 0.16, ease: 'easeOut' }}>
-                  <Squircle as="span" radius={10} className="btn-play"><Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Resume</span></Squircle>
+                  <Squircle as="span" radius={10} className="btn-play"><PlayPauseIcon paused size={16} /> <span className="lbl">Resume</span></Squircle>
                 </motion.span>
               </motion.button>
             )}
