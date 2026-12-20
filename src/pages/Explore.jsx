@@ -226,7 +226,7 @@ function FlowPanel({ game: g, onPlay, live }) {
             <h2 className="fc-title">{g.name}</h2>
             {genres && <div className="fc-genres">{genres}</div>}
           </div>
-          <Squircle as="button" radius={10} className="btn-play fc-play" tabIndex={live ? 0 : -1}
+          <Squircle as="button" radius={14} className="btn-play fc-play" tabIndex={live ? 0 : -1}
             onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
             <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
           </Squircle>
