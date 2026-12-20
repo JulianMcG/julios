@@ -110,15 +110,16 @@ const top = (games, seed, n) => games
   .map((g) => [dayScore(seed, g.slug), g]).sort((a, b) => b[0] - a[0] || (a[1].slug < b[1].slug ? -1 : 1))
   .slice(0, n).map(([, g]) => g);
 export function dailyPicks(data, n = 3, date = new Date()) {
+  // (up to December 20, 2026 they keep the way they were chosen before, so that
+  // day's picks don't move)
+  if (date < new Date(2026, 11, 21)) return dailyPicksBefore(data, n, date);
   const day = dayKey(date);
   const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const ready = (g, from = midnight) => g.icon && g.description && !(g.added && new Date(g.added) >= from);
+  const ready = (g) => g.icon && g.description && !(g.added && new Date(g.added) >= midnight);
   const pool = data.games.filter((g) => ready(g));
-  // the run up to Christmas: every pick is a holiday game (on its first day, the
-  // holiday games added that morning count too)
-  if (christmasRun(date)) {
-    const from = new Date(Math.max(midnight, Date.UTC(2026, 11, 20, 21)));
-    const picks = christmasPicks(data.games.filter((g) => ready(g, from)), date, n);
+  // the run up to Christmas: every pick is a holiday game
+  if (christmasPicksOn(date)) {
+    const picks = christmasPicks(pool, date, n);
     if (picks.length >= n) return picks;
   }
   // the week before a big holiday (and the day itself), a couple of its games are mixed in
@@ -130,15 +131,44 @@ export function dailyPicks(data, n = 3, date = new Date()) {
   return out;
 }
 
+// The way they were chosen before (by place in the whole list, which moved
+// whenever games were added): kept for December 20, 2026 and earlier.
+function dailyPicksBefore(data, n, date) {
+  const day = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  let h = 2166136261;
+  for (const ch of day) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const rand = () => {              // mulberry32, seeded by the day
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pool = data.games.filter((g) => g.icon && g.description);
+  const holiday = holidayNear(date);
+  const fits = holiday ? pool.filter((g) => holiday.fits(g)) : [];
+  const theirs = [];
+  while (theirs.length < Math.min(2, Math.ceil(n / 2)) && fits.length) {
+    const g = fits.splice(Math.floor(rand() * fits.length), 1)[0];
+    theirs.push(g);
+    pool.splice(pool.indexOf(g), 1);
+  }
+  const out = [];
+  while (out.length < n - theirs.length && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  theirs.forEach((g, k) => out.splice(k ? Math.min(out.length, 3) : 0, 0, g));
+  return out;
+}
+
 // ---- Christmas 2026 --------------------------------------------------------------
-// December 20 to 25: the Daily Picks are all holiday games, and Explore has a holiday
-// row near the top. Through December 31 the logo wears its Christmas look. All by the
+// December 21 to 25 the Daily Picks are all holiday games; December 20 to 25 Explore
+// has a holiday row near the top. Through December 31 the logo wears its Christmas look. All by the
 // visitor's own date, and back to normal on their own after.
 const on = (date, from, to) => {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   return day >= from && day <= to;
 };
 export const christmasRun = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 25));
+// (the picks start a day later, on the 21st)
+const christmasPicksOn = (date) => on(date, new Date(2026, 11, 21), new Date(2026, 11, 25));
 export const christmasLogo = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 31));
 // the two biggest, in every day's picks (taking turns leading the row)
 const STARS = ['santa-tracker', 'tattletail'];
@@ -154,7 +184,7 @@ function christmasPicks(pool, date, n) {
   const stars = STARS.map((s) => games.find((g) => g.slug === s)).filter(Boolean);
   // the rest take turns in a set order, a few a day, so each turns up about as often
   // (the order goes by each game's own score, so it's the same all day)
-  const k = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - new Date(date.getFullYear(), 11, 20)) / 864e5);
+  const k = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - new Date(date.getFullYear(), 11, 21)) / 864e5);
   const rest = top(games.filter((g) => !stars.includes(g)), `christmas ${date.getFullYear()}`, Infinity);
   const want = Math.min(Math.max(0, n - stars.length), rest.length);
   const others = Array.from({ length: want }, (_, i) => rest[(k * want + i) % rest.length]);
