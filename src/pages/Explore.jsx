@@ -209,7 +209,7 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
 function FlowPanel({ game: g, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
-  const fade = useFade(g.banner || g.icon);
+  const fade = useFade(g.banner || g.icon, g.color);
   const desc = g.description ? shortDesc(g.description) : '';
   const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
   return (
@@ -239,7 +239,7 @@ function FlowPanel({ game: g, onPlay, live }) {
 // the first sentence or two, without the stray source links some descriptions carry
 function shortDesc(text = '') {
   const clean = text.replace(/\s*\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-  const parts = clean.match(/[^.!?]+[.!?]+(\s|$)/g) || [clean];
+  const parts = clean.match(/.+?[.!?]+(?=\s|$)/g) || [clean];
   let out = parts[0].trim();
   if (out.length < 60 && parts[1]) out += ` ${parts[1].trim()}`;
   return out;
@@ -297,13 +297,33 @@ function pictureTone(src) {
   return tones.get(src);
 }
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-function useFade(src) {
+// The fade's colour: the game's own accent, deepened and given a little more colour, so
+// that multiplied over the picture it tints and deepens it instead of greying it.
+function deepAccent(colors = []) {
+  const hsl = colors.map((hex) => {
+    const n = parseInt(String(hex).replace('#', ''), 16);
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, s];
+  }).filter(([h, s]) => !Number.isNaN(h) && !Number.isNaN(s));
+  if (!hsl.length) return [228, 0.3, 0.22];
+  const [h, s] = hsl.sort((a, b) => b[1] - a[1])[0];   // the more colourful of the two
+  return [Math.round(h), s < 0.06 ? s : clampTo(s * 1.5, 0.35, 0.7), 0.26];
+}
+function useFade(src, colors) {
   const [tone, setTone] = useState(null);
   useEffect(() => { let on = true; pictureTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
-  if (!tone) return { '--fade': 0.7, '--shade': 0.12 };
+  const [h, s, l] = deepAccent(colors);
+  const fade = tone ? clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1) : 0.7;
+  const shade = tone ? clampTo(1.6 * (tone.mean - 0.3) + 0.7 * tone.busy, 0.1, 0.7) : 0.2;
+  const tint = (a) => `hsl(${h} ${Math.round(s * 100)}% ${Math.round(l * 100)}% / ${a.toFixed(3)})`;
   return {
-    '--fade': clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1),
-    '--shade': clampTo(1.6 * (tone.mean - 0.3) + 0.7 * tone.busy, 0.08, 0.62),
+    '--fade': fade,
+    '--tint-0': tint(shade), '--tint-1': tint(shade * 0.75),
+    '--soft-0': tint(fade * 0.9), '--soft-1': tint(fade * 0.65),
   };
 }
 

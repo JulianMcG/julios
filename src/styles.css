@@ -286,10 +286,13 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .pblur > i:nth-child(1) { --b: 1.25px; --k: 1; }
 .pblur > i:nth-child(2) { --b: 3px;    --k: 0.75; }
 .pblur > i:nth-child(3) { --b: 7px;    --k: 0.45; }
-.pblur > s { position: absolute; inset: 0;
-  background: linear-gradient(var(--ang), rgb(0 0 0 / var(--shade, 0.12)) 0%, rgb(0 0 0 / calc(var(--shade, 0.12) * 0.75)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 28%)); }
+/* the fade is the game's own accent, deepened (--tint, --soft, from the card): multiplied
+   over the picture it deepens and tints it without greying it, and in soft light it adds
+   contrast. Both as strong as the picture needs */
+.pblur > s { position: absolute; inset: 0; mix-blend-mode: multiply;
+  background: linear-gradient(var(--ang), var(--tint-0, rgb(0 0 0 / 0.2)) 0%, var(--tint-1, rgb(0 0 0 / 0.15)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 28%)); }
 .pblur > b { position: absolute; inset: 0; mix-blend-mode: soft-light;
-  background: linear-gradient(var(--ang), rgb(0 0 0 / calc(var(--fade, 0.7) * 0.95)) 0%, rgb(0 0 0 / calc(var(--fade, 0.7) * 0.7)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+  background: linear-gradient(var(--ang), var(--soft-0, rgb(0 0 0 / 0.6)) 0%, var(--soft-1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
 @media (prefers-reduced-motion: reduce) { .pblur > *, .pblur.out > * { animation: none; } }
 @media (max-width: 760px) {
   .fc-copy { left: 18px; right: 18px; bottom: 18px; }
