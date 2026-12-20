@@ -17,14 +17,18 @@ export function freshness(game, now = Date.now()) {
   return null;
 }
 
-// Explore's New row (and its See all page): the games added over the last couple of
-// weeks, newest first. Games from the site's launch have no `added`, so they never
-// show here. The row only shows once it has a few games in it (see Explore.jsx).
-export const NEW_DAYS = 14;
+// Explore's New row (and its See all page): the games added since the last Explore
+// period began (Explore changes every two days, so that's the two days before this
+// period plus this period so far), newest first. It only shows when there are plenty
+// of them: NEW_ENOUGH, the same bar as Explore's other rows of their own. Games from
+// the site's launch have no `added`, so they never show here.
+export const NEW_ENOUGH = 10;
+const PERIOD_DAYS = 2;   // (the same as explore.js)
 export function newest(data, now = Date.now()) {
+  const since = (Math.floor(now / DAY / PERIOD_DAYS) - 1) * PERIOD_DAYS * DAY;
   const when = (g) => (g.added ? Date.parse(g.added) : NaN);
   return data.games
-    .filter((g) => { const t = when(g); return t <= now && now - t < NEW_DAYS * DAY; })
+    .filter((g) => { const t = when(g); return t >= since && t <= now; })
     .sort((a, b) => when(b) - when(a));
 }
 

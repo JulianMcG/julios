@@ -8,7 +8,7 @@ import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
-import { newest } from '../fresh.js';
+import { NEW_ENOUGH, newest } from '../fresh.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
@@ -306,9 +306,12 @@ export default function Explore({ data, category }) {
   // (Trending moves every minute, so the rows under it are trimmed again when it does)
   const shown = useMemo(() => apart([
     { key: 'trending', title: 'Trending', games: trending, fixed: true },
-    // (just under Trending: only shows with 4 or more new games left once Trending's are taken out)
-    { key: 'new', title: 'New', games: fresh, seeAll: '/explore/new', least: 4 },
-    ...(rows || []),
+    // New sits two rows under Trending (new games are often trending too, and this way
+    // they can be in both), and only when there are plenty of them left once the row
+    // just above has taken its own
+    ...(rows || []).slice(0, 2),
+    ...(ready ? [{ key: 'new', title: 'New', games: fresh, seeAll: '/explore/new', least: NEW_ENOUGH }] : []),
+    ...(rows || []).slice(2),
     ...(ready ? [{ key: 'all', title: 'All Games', games: data.games, seeAll: '/explore/all' }] : []),
   ]), [trending, fresh, rows, ready, data]);
   if (category) {
