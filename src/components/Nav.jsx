@@ -15,14 +15,15 @@ import { SIGN_UP } from './Welcome.jsx';
 
 // Filled versions of the sidebar icons, for the selected tab. Hugeicons' own
 // solid set isn't in the free package, so these are drawn from the free outlines:
-// the shape is filled and its detail (door, needle) is cut out of it.
+// the shape is filled and its detail (door, needle) is cut out of it. The needle
+// is drawn 1.4x larger so the hole reads the same size as the outline's needle.
 const FILL = { fill: 'currentColor', fillRule: 'evenodd', clipRule: 'evenodd', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' };
 const LINE = { stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' };
 const Home07Filled = [
   ['path', { ...FILL, key: '0', d: 'M12.8924 2.80982L21.4876 9.59547C21.8112 9.85095 22 10.2405 22 10.6528C22 11.3969 21.3969 12 20.6528 12H20V15.5C20 18.3284 20 19.7426 19.1213 20.6213C18.2426 21.5 16.8284 21.5 14.5 21.5V17C14.5 16.0654 14.5 15.5981 14.299 15.25C14.1674 15.022 13.978 14.8326 13.75 14.701C13.4019 14.5 12.9346 14.5 12 14.5C11.0654 14.5 10.5981 14.5 10.25 14.701C10.022 14.8326 9.83261 15.022 9.70096 15.25C9.5 15.5981 9.5 16.0654 9.5 17V21.5C7.17157 21.5 5.75736 21.5 4.87868 20.6213C4 19.7426 4 18.3284 4 15.5V12H3.34716C2.60315 12 2 11.3969 2 10.6528C2 10.2405 2.1888 9.85095 2.5124 9.59547L11.1076 2.80982C11.3617 2.60915 11.6761 2.5 12 2.5C12.3239 2.5 12.6383 2.60915 12.8924 2.80982Z' }],
 ];
 const CompassFilled = [
-  ['path', { ...FILL, key: '0', d: 'M21 13C21 17.9706 16.9706 22 12 22C7.02944 22 3 17.9706 3 13C3 8.02944 7.02944 4 12 4C16.9706 4 21 8.02944 21 13ZM14.7728 10.2571C15.5061 10.9837 14.3328 16.8933 13.1289 16.9974C12.1189 17.0848 11.8041 15.0928 11.5914 14.4614C11.3815 13.8383 11.1478 13.6139 10.5298 13.4095C8.95989 12.8901 8.17492 12.6304 8.0195 12.2192C7.60796 11.1304 13.8362 9.32902 14.7728 10.2571Z' }],
+  ['path', { ...FILL, key: '0', d: 'M21 13C21 17.9706 16.9706 22 12 22C7.02944 22 3 17.9706 3 13C3 8.02944 7.02944 4 12 4C16.9706 4 21 8.02944 21 13ZM16.06 8.98C17.09 9.997 15.45 18.27 13.76 18.42C12.35 18.54 11.91 15.75 11.61 14.87C11.31 13.99 10.99 13.68 10.12 13.39C7.924 12.67 6.825 12.3 6.607 11.73C6.031 10.2 14.75 7.681 16.06 8.98Z' }],
   ['path', { ...LINE, key: '1', d: 'M12 3.5V2' }],
   ['path', { ...LINE, key: '2', d: 'M10 2H14' }],
 ];
