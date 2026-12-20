@@ -787,9 +787,9 @@ img.icon-img { position: relative; }
   -webkit-backdrop-filter: blur(var(--b)) saturate(1.1); backdrop-filter: blur(var(--b)) saturate(1.1);
   --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 30%));
   -webkit-mask-image: var(--m); mask-image: var(--m); }
-.pblur > i:nth-child(1) { --b: 1.5px; --k: 1; }
-.pblur > i:nth-child(2) { --b: 4px;   --k: 0.75; }
-.pblur > i:nth-child(3) { --b: 10px;  --k: 0.45; }
+.pblur > i:nth-child(1) { --b: 0.75px; --k: 1; }
+.pblur > i:nth-child(2) { --b: 2px;    --k: 0.7; }
+.pblur > i:nth-child(3) { --b: 4px;    --k: 0.4; }
 /* the fade: a soft-light deepening (keeps the colours) plus, over pale pictures only, a
    plain shade. Both follow the blur's shape, and their strength comes from the card
    (--fade, --shade), measured from its own banner */
