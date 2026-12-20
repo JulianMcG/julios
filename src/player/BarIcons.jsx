@@ -19,11 +19,14 @@ function useTiming() {
 // a corner's radius is half the stroke, so each shape is drawn that far in from
 // its edge, and the stroke changes along with the shape.
 const quad = (p) => `M${p[0]} ${p[1]}L${p[2]} ${p[3]}L${p[4]} ${p[5]}L${p[6]} ${p[7]}Z`;
-// pause: Hugeicons' own pause filled in, two bars x 4–10 and 14–20, y 4–20, with
-// its round corners (stroke 5, so a radius of 2.5)
+// pause: Hugeicons' pause, filled, but slimmer. Filled at its own proportions
+// (bars 6 wide with a 2.5 radius) it came out as two heavy, soft blocks beside
+// the bar's thin outlines. These bars are 4 wide with a wider gap and tighter
+// corners (x 5.5–9.5 and 14.5–18.5, y 4.5–19.5, radius 1.5), so the icon
+// carries about as much ink as its neighbours.
 const PAUSE = {
-  stroke: 5,
-  d: [quad([6.5, 6.5, 7.5, 6.5, 7.5, 17.5, 6.5, 17.5]), quad([16.5, 6.5, 17.5, 6.5, 17.5, 17.5, 16.5, 17.5])],
+  stroke: 3,
+  d: [quad([7, 6, 8, 6, 8, 18, 7, 18]), quad([16, 6, 17, 6, 17, 18, 16, 18])],
 };
 // play: the triangle cut down its middle into two halves (the right half's tip
 // is two corners at the same point); a touch bigger than its box would say and
