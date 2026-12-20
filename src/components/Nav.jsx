@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Search01Icon, Home07Icon, CompassIcon } from '@hugeicons/core-free-icons';
+import { Search01Icon, CompassIcon } from '@hugeicons/core-free-icons';
 import GradualBlur from './GradualBlur.jsx';
 // Favorites bubble (src/components/Favorites.jsx) is switched off for now.
 import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
@@ -15,6 +15,11 @@ import { SIGN_UP } from './Welcome.jsx';
 
 // The selected tab's icon in the sidebar. Hugeicons' own solid set isn't in the
 // free package, so these are drawn from the free outlines.
+// Home07Icon as one outline: the door opens straight through the bottom edge (no
+// line under it), so it matches the filled version below.
+const Home07Line = [
+  ['path', { stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '0', d: 'M12.8924 2.80982L21.4876 9.59547C21.8112 9.85095 22 10.2405 22 10.6528C22 11.3969 21.3969 12 20.6528 12H20V15.5C20 18.3284 20 19.7426 19.1213 20.6213C18.2426 21.5 16.8284 21.5 14.5 21.5V17C14.5 16.0654 14.5 15.5981 14.299 15.25C14.1674 15.022 13.978 14.8326 13.75 14.701C13.4019 14.5 12.9346 14.5 12 14.5C11.0654 14.5 10.5981 14.5 10.25 14.701C10.022 14.8326 9.83261 15.022 9.70096 15.25C9.5 15.5981 9.5 16.0654 9.5 17V21.5C7.17157 21.5 5.75736 21.5 4.87868 20.6213C4 19.7426 4 18.3284 4 15.5V12H3.34716C2.60315 12 2 11.3969 2 10.6528C2 10.2405 2.1888 9.85095 2.5124 9.59547L11.1076 2.80982C11.3617 2.60915 11.6761 2.5 12 2.5C12.3239 2.5 12.6383 2.60915 12.8924 2.80982Z' }],
+];
 // Home: the house filled, with its door cut out.
 const FILL = { fill: 'currentColor', fillRule: 'evenodd', clipRule: 'evenodd', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' };
 const Home07Filled = [
@@ -31,7 +36,7 @@ const CompassFilled = [
 
 export function navItems(user) {
   return [
-    ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home07Icon, sideOn: { icon: Home07Filled } }] : []),
+    ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home07Line, sideOn: { icon: Home07Filled } }] : []),
     { id: 'explore', label: 'Explore', path: '/explore', sideIcon: CompassIcon, sideOn: { icon: CompassFilled, stroke: 0 } },
     { id: 'search', label: 'Search', path: '/search', icon: Search01Icon, sideOn: { stroke: 2.4 } },   // selected: bolder, not filled
   ];
