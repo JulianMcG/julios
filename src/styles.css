@@ -789,7 +789,7 @@ img.icon-img { position: relative; }
   -webkit-mask-image: var(--m); mask-image: var(--m); }
 .pblur > i:nth-child(1) { --b: 1.5px; --k: 1; }
 .pblur > i:nth-child(2) { --b: 4px;   --k: 0.75; }
-.pblur > i:nth-child(3) { --b: 8px;   --k: 0.45; }
+.pblur > i:nth-child(3) { --b: 10px;  --k: 0.45; }
 /* the fade: a soft-light deepening (keeps the colours) plus, over pale pictures only, a
    plain shade. Both follow the blur's shape, and their strength comes from the card
    (--fade, --shade), measured from its own banner */
