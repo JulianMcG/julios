@@ -787,9 +787,9 @@ img.icon-img { position: relative; }
   -webkit-backdrop-filter: blur(var(--b)) saturate(1.1); backdrop-filter: blur(var(--b)) saturate(1.1);
   --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 30%));
   -webkit-mask-image: var(--m); mask-image: var(--m); }
-.pblur > i:nth-child(1) { --b: 0.75px; --k: 1; }
-.pblur > i:nth-child(2) { --b: 2px;    --k: 0.7; }
-.pblur > i:nth-child(3) { --b: 4px;    --k: 0.4; }
+.pblur > i:nth-child(1) { --b: 1.25px; --k: 1; }
+.pblur > i:nth-child(2) { --b: 3px;    --k: 0.75; }
+.pblur > i:nth-child(3) { --b: 7px;    --k: 0.45; }
 /* the fade: a soft-light deepening (keeps the colours) plus, over pale pictures only, a
    plain shade. Both follow the blur's shape, and their strength comes from the card
    (--fade, --shade), measured from its own banner */
@@ -817,7 +817,7 @@ img.icon-img { position: relative; }
 .cc-row { display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; }
 .cc-copy .thumb-wrap { flex: none; }
 .cc-names { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.cc-title { margin: 0; font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+.cc-title { margin: 0; padding-bottom: 0.12em; margin-bottom: -0.12em; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
 .cc-genres, .cc-dot { font-size: 13px; color: rgba(255, 255, 255, 0.76); white-space: nowrap; }
 .cc-play { flex: none; }
 
@@ -839,7 +839,7 @@ img.icon-img { position: relative; }
 .cc-s4 .cc-head { align-items: flex-start; margin: 4px 0 14px; }
 .cc-s4 .cc-names .cc-desc { margin: 2px 0 0; max-width: 36ch; }
 /* Mix 3 */
-.cc-s5 .cc-row .cc-play { margin-left: 6px; }
+.cc-s5 .cc-row .cc-play { margin-left: 6px; align-self: flex-end; margin-bottom: 4px; }
 /* Mix 4 */
 .cc-s6 .cc-head { margin: 4px 0 10px; }
 .cc-s6 .cc-head .cc-play { margin-left: 4px; }
