@@ -322,6 +322,8 @@ function hslHex(h, s, l) {
   const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
   return `#${[0, 8, 4].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`;
 }
+// part way from one colour to another (to calm the dark-mode fade toward near-black)
+const mixHex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const withAlpha = (hex, a) => `${hex}${Math.round(clampTo(a, 0, 1) * 255).toString(16).padStart(2, '0')}`;
 
 // The fade's colours, like the New / Updated / Beta labels: in dark mode the picture's
@@ -338,13 +340,14 @@ function useFade(src, colors) {
     : deepAccent(colors);
   const base = hslHex(h, s, 0.5), c = tabColors(base);
   const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
+  const calm = mixHex(deep, '#121317', 0.45);   // (dark mode: the accent, toned down)
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
   // (dark: a plain fade of the deep accent, stronger over a pale or busy picture)
   const fade = tone ? clampTo(0.5 + 0.6 * (mean - 0.2) + 0.5 * busy, 0.5, 0.86) : 0.66;
   // (light mode: a darker or busier picture needs more of the pale wash for dark words)
   const wash = clampTo(0.58 + 0.7 * (0.5 - mean) + 0.6 * busy, 0.5, 0.9);
   return {
-    '--tint-0': withAlpha(deep, fade), '--tint-1': withAlpha(deep, fade * 0.72),
+    '--tint-0': withAlpha(calm, fade), '--tint-1': withAlpha(calm, fade * 0.72),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
     '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
     // a really dark picture keeps the dark fade and white words in light mode too
