@@ -216,6 +216,7 @@ function FlowPanel({ game: g, onPlay, live }) {
     <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
+      <Frost src={g.banner || g.icon} live={live} />
       <div className="fc-fade" aria-hidden="true" />
       <div className="fc-copy">
         <div className="fc-kicker lbl">Featured today</div>
@@ -243,6 +244,22 @@ function shortDesc(text = '') {
   let out = parts[0].trim();
   if (out.length < 60 && parts[1]) out += ` ${parts[1].trim()}`;
   return out;
+}
+
+// A blurred copy of the picture, for the looks that use blur. It is blurred once (an
+// ordinary filter on a picture that doesn't change, kept on its own layer), not live like a
+// backdrop blur. Only the selected card has it, fading in as it arrives and out as it leaves.
+function Frost({ src, live }) {
+  const [state, setState] = useState(live ? 'in' : 'off');
+  useEffect(() => {
+    if (live) { setState('in'); return undefined; }
+    if (state === 'off') return undefined;
+    setState('out');
+    const t = setTimeout(() => setState('off'), 400);
+    return () => clearTimeout(t);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (state === 'off') return null;
+  return <div className={`fc-frost ${state}`} aria-hidden="true"><img src={src} alt="" decoding="async" draggable={false} /></div>;
 }
 
 // How bright and how busy a picture is behind the words (its bottom-left two thirds),
@@ -345,6 +362,8 @@ function useFade(src, colors) {
   const wash = clampTo(0.58 + 0.7 * (0.5 - mean) + 0.6 * busy, 0.5, 0.9);
   return {
     '--tint-0': withAlpha(deep, fade), '--tint-1': withAlpha(deep, fade * 0.72),
+    '--veil-0': withAlpha(deep, fade * 0.6), '--veil-1': withAlpha(deep, fade * 0.42),
+    '--wv-0': withAlpha(pale, wash * 0.7), '--wv-1': withAlpha(pale, wash * 0.52),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
     '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
     // a really dark picture keeps the dark fade and white words in light mode too
@@ -352,13 +371,21 @@ function useFade(src, colors) {
   };
 }
 
-// Preview only (featured-plain-fade branch): a light / dark switch for checking the cards.
+// Preview only (featured-legibility branch): light / dark, and the looks to compare.
+const LOOKS = [['tilt', 'Tilted fade'], ['pool', 'Corner glow'], ['glow', 'Soft box'], ['band', 'Bottom fade'],
+  ['frost-box', 'Blurred box'], ['frost-pool', 'Blurred corner'], ['frost-band', 'Blurred bottom']];
 function ThemeSwitch() {
   const theme = useStore((st) => st.theme);
+  const [fx, setFx] = useState(() => localStorage.getItem('fc-fx') || 'tilt');
+  useEffect(() => { document.documentElement.dataset.fx = fx; localStorage.setItem('fc-fx', fx); }, [fx]);
   return (
-    <div className="cs-bar" role="toolbar" aria-label="Theme">
+    <div className="cs-bar" role="toolbar" aria-label="Preview">
       {['light', 'dark'].map((t) => (
-        <button key={t} type="button" className={`cs-btn${theme === t ? ' on' : ''}`} onClick={() => setState({ theme: t })}>{t === 'light' ? 'Light mode' : 'Dark mode'}</button>
+        <button key={t} type="button" className={`cs-btn${theme === t ? ' on' : ''}`} onClick={() => setState({ theme: t })}>{t === 'light' ? 'Light' : 'Dark'}</button>
+      ))}
+      <span className="cs-sep" />
+      {LOOKS.map(([k, name]) => (
+        <button key={k} type="button" data-fx={k} className={`cs-btn${fx === k ? ' on' : ''}`} onClick={() => setFx(k)}>{name}</button>
       ))}
     </div>
   );

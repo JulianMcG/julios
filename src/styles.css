@@ -272,15 +272,46 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
    as strong as the picture needs). No blur and no blend modes, so it costs nothing to draw;
    it shows only on the selected card */
 .fc-fade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s ease;
-  background: linear-gradient(var(--ang), var(--tint-0, rgb(0 0 0 / 0.6)) 0%, var(--tint-1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+  background: linear-gradient(var(--ang), var(--f0, rgb(0 0 0 / 0.6)) 0%, var(--f1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
 .flow-card.on .fc-fade { opacity: 1; }
 /* the icon gets a soft shadow, to lift it off the picture */
 .fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.3)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.2)); }
 /* light mode, like the labels: a pale wash of the picture's colour behind the words, and
    the words in a dark shade of it (the wash only shows on the selected card, so the side
    cards keep their own look) */
-[data-theme='light'] .fc:not(.dark) .fc-fade {
-  background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 26%)); }
+
+/* ---- preview: the looks to compare (html[data-fx]); the fills follow light and dark ---- */
+.fc { --f0: var(--tint-0); --f1: var(--tint-1); --v0: var(--veil-0); --v1: var(--veil-1); }
+[data-theme='light'] .fc:not(.dark) { --f0: var(--wash-0); --f1: var(--wash-1); --v0: var(--wv-0); --v1: var(--wv-1); }
+.fc-copy { right: auto; max-width: calc(100% - 48px); }
+.fc-frost { display: none; position: absolute; inset: 0; pointer-events: none; overflow: hidden; will-change: opacity; }
+.fc-frost img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; filter: blur(16px) saturate(1.2); transform: scale(1.06); transform-origin: 50% 40%; }
+.flow-panel.wide .fc-frost img { object-position: 50% 50%; transform-origin: 50% 50%; }
+.fc-frost.in { animation: pblur-in 0.45s cubic-bezier(.32,.72,0,1) 0.05s both; }
+.fc-frost.out { animation: pblur-out 0.35s ease-out both; }
+@keyframes pblur-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pblur-out { from { opacity: 1; } to { opacity: 0; } }
+html[data-fx^='frost'] .fc-frost { display: block; }
+/* Corner glow: a soft oval of colour from the corner */
+html[data-fx='pool'] .fc .fc-fade { background: radial-gradient(ellipse 85% 100% at 0% 100%, var(--f0) 0%, var(--f1) 42%, transparent 74%); }
+/* Bottom fade: straight up from the bottom */
+html[data-fx='band'] .fc .fc-fade { background: linear-gradient(to top, var(--f0) 0%, var(--f1) 32%, transparent 64%); }
+/* Soft box: a rounded box of colour that hugs the words, its edges blurred away */
+html[data-fx='glow'] .fc .fc-fade { display: none; }
+.fc-copy::before { content: ''; display: none; position: absolute; inset: -12px -16px -10px -16px; z-index: -1; border-radius: 28px;
+  background: var(--f1); box-shadow: 0 0 46px 30px var(--f1); opacity: 0; transition: opacity 0.4s ease; }
+html[data-fx='glow'] .fc-copy::before { display: block; }
+html[data-fx='glow'] .flow-card.on .fc-copy::before { opacity: 1; }
+/* Blurred box / corner / bottom: the blurred picture in that shape, with a lighter tint over it */
+html[data-fx='frost-box'] .fc { --mk: linear-gradient(to right, #000 52%, transparent 74%), linear-gradient(to top, #000 50%, transparent 72%); }
+html[data-fx='frost-box'] :is(.fc-frost, .fc-fade) { -webkit-mask-image: var(--mk); mask-image: var(--mk); -webkit-mask-composite: source-in; mask-composite: intersect; }
+html[data-fx='frost-box'] .fc .fc-fade { background: var(--v0); }
+html[data-fx='frost-pool'] .fc { --mk: radial-gradient(ellipse 85% 100% at 0% 100%, #000 38%, transparent 74%); }
+html[data-fx='frost-pool'] .fc-frost { -webkit-mask-image: var(--mk); mask-image: var(--mk); }
+html[data-fx='frost-pool'] .fc .fc-fade { background: radial-gradient(ellipse 85% 100% at 0% 100%, var(--v0) 0%, var(--v1) 42%, transparent 74%); }
+html[data-fx='frost-band'] .fc { --mk: linear-gradient(to top, #000 34%, transparent 64%); }
+html[data-fx='frost-band'] .fc-frost { -webkit-mask-image: var(--mk); mask-image: var(--mk); }
+html[data-fx='frost-band'] .fc .fc-fade { background: linear-gradient(to top, var(--v0) 0%, var(--v1) 32%, transparent 64%); }
 [data-theme='light'] .fc:not(.dark) .fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.16)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.12)); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) .fc-title { color: var(--fc-ink); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--fc-ink-2); }
@@ -824,3 +855,4 @@ img.icon-img { position: relative; }
 .cs-btn { height: 32px; padding: 0 14px; border-radius: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; }
 .cs-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
 .cs-btn.on { color: #111; background: #fff; }
+.cs-sep { width: 1px; margin: 6px 4px; background: rgba(255, 255, 255, 0.14); }
