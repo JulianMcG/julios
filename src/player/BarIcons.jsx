@@ -20,15 +20,18 @@ function useTiming() {
 // solid pause from before (x 5.6–10 and 14–18.4, y 4.25–19.75).
 const R = 2.8;
 const quad = (p) => `M${p[0]} ${p[1]}L${p[2]} ${p[3]}L${p[4]} ${p[5]}L${p[6]} ${p[7]}Z`;
+// (sized by eye: the bars as tall as the speaker beside them, and the triangle
+// a little bigger than its box would say and nudged right, since a triangle
+// looks smaller and further left than it is)
 const PAUSE = [
-  quad([7, 5.65, 8.6, 5.65, 8.6, 18.35, 7, 18.35]),
-  quad([15.4, 5.65, 17, 5.65, 17, 18.35, 15.4, 18.35]),
+  quad([7, 5.2, 8.6, 5.2, 8.6, 18.8, 7, 18.8]),
+  quad([15.4, 5.2, 17, 5.2, 17, 18.8, 15.4, 18.8]),
 ];
 // play: the triangle cut down its middle into two halves (the right half's tip
 // is two corners at the same point)
 const PLAY = [
-  quad([6.6, 6, 12, 9, 12, 15, 6.6, 18]),
-  quad([12, 9, 17.4, 12, 17.4, 12, 12, 15]),
+  quad([7, 5.2, 12.9, 8.6, 12.9, 15.4, 7, 18.8]),
+  quad([12.9, 8.6, 18.8, 12, 18.8, 12, 12.9, 15.4]),
 ];
 
 export function PlayPauseIcon({ paused, size = 20 }) {

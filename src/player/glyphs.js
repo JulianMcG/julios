@@ -16,8 +16,10 @@
 // closed a gap or thickened a line.
 import { Tv01Icon } from '@hugeicons/core-free-icons';
 
-const solid = ([tag, a]) => [tag, { ...a, w: 0 }];
-
 // (pause, play and mute are animated: see BarIcons.jsx)
-// Screen filter: the set solid, its aerial a line
-export const TvSolid = { solid: [solid(Tv01Icon[0])], line: [Tv01Icon[1]] };
+// Screen filter, while it's on: the set's outline with its frame thickened
+// inward (a second line just inside the first), so the screen reads as framed
+// without a solid block on the bar. Its aerial stays a line.
+export const TvOn = {
+  line: [Tv01Icon[0], ['rect', { x: '3.35', y: '7.35', width: '17.3', height: '13.3', rx: '3.6' }], Tv01Icon[1]],
+};

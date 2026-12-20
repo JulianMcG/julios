@@ -21,7 +21,7 @@ import {
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
 import { Glyph, Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
-import { TvSolid } from './glyphs.js';
+import { TvOn } from './glyphs.js';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
@@ -37,8 +37,14 @@ const EASE_SOFT = 'cubic-bezier(0.45, 0, 0.2, 1)';   // gentle in-out for the ba
 const CLOSE_MS = 440;
 const PANELS = '.profile-menu, .fav-pop';   // panels that open from the bar
 const THUMB_RADIUS = 12;
-// a bar button's icon: its outline, or filled while the button is on (see glyphs.js)
-const BarIcon = ({ icon, solid, on }) => (on ? <Glyph shape={solid} size={20} /> : <Icon icon={icon} size={20} />);
+// Icons sized and placed by eye, not by their boxes, so they read alike on the bar:
+// the d-pad is all gaps and looks small at the same box, so it's drawn larger
+// (its lines kept the same thickness on screen); the TV's weight sits low in its
+// box (the aerial is on top), so it's lifted a little.
+const DPAD = 22;
+const TV_LIFT = { transform: 'translateY(-1px)' };
+// the screen filter: its outline, or its frame thickened while it's on (see glyphs.js)
+const FilterIcon = ({ on }) => (on ? <Glyph shape={TvOn} size={20} style={TV_LIFT} /> : <Icon icon={Tv01Icon} size={20} style={TV_LIFT} />);
 const FRAME_RADIUS = 14;
 
 function targetRect(immersive, side) {
@@ -538,11 +544,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // the bar's menus: 'more', or for your own games 'saves' and 'controls'
   const pop = (name) => setMenu((v) => (v === name ? false : name));
 
-  // Julio's Emulator: what it plays is behind an Info button in the bar, marked with a dot until it's been opened once
-  const INFO_SEEN = 'julios:emulator-info-seen';
-  const [infoNew, setInfoNew] = useState(() => { try { return game.slug === EMULATOR && !localStorage.getItem(INFO_SEEN); } catch { return false; } });
-  useEffect(() => { try { setInfoNew(game.slug === EMULATOR && !localStorage.getItem(INFO_SEEN)); } catch { setInfoNew(false); } }, [game.slug]);
-  const seeInfo = () => { setInfoNew(false); try { localStorage.setItem(INFO_SEEN, '1'); } catch { /* private mode */ } };
   const favorite = favorites.includes(counts);
   const showBar = !immersive || barPeek || menu;
 
@@ -600,7 +601,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
           <div className="ctl-wrap" ref={moreRef}>
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
               {game.slug === EMULATOR && (
-                <Squircle as="button" radius={17} type="button" onClick={() => { seeInfo(); pop('info'); }} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={`${menu === 'info' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
+                <Squircle as="button" radius={17} type="button" onClick={() => pop('info')} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={menu === 'info' ? 'on' : ''}>
                   <Icon icon={InformationCircleIcon} size={20} />
                 </Squircle>
               )}
@@ -609,10 +610,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" data-tour="controls" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
-                  <Icon icon={GamepadDirectionalIcon} size={20} />
+                  <Icon icon={GamepadDirectionalIcon} size={DPAD} stroke={1.8 * 20 / DPAD} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" data-tour="filter" onClick={toggleCrt} title={crt ? `Turn off the ${filterName} look` : `${filterName} look`} aria-label={`${filterName} look`} aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
-                  <BarIcon icon={Tv01Icon} solid={TvSolid} on={crt} />
+                  <FilterIcon on={crt} />
                 </Squircle>
               </>}
               {/* pause and mute: on the bar for games that can be paused and muted from here
