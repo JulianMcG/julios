@@ -220,7 +220,7 @@ function FlowPanel({ game: g, onPlay, live }) {
       <div className="fc-copy">
         <div className="fc-kicker lbl">Featured today</div>
         {desc && <p className="fc-desc">{desc}</p>}
-        <div className="fc-row">
+        <div className={`fc-row${genres ? "" : " solo"}`}>
           <Thumb game={g} size={window.innerWidth <= 760 ? 52 : 64} />
           <div className="fc-names">
             <h2 className="fc-title">{g.name}</h2>

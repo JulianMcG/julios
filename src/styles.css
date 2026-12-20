@@ -266,6 +266,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
 .fc-genres { font-size: 13px; color: rgba(255, 255, 255, 0.76); white-space: nowrap; }
 .fc-play { flex: none; margin-left: 6px; align-self: flex-end; margin-bottom: 4px; }
+.fc-row.solo .fc-play { align-self: center; margin-bottom: 0; }   /* no genres: Play sits level with the title */
 
 /* progressive blur behind the words, from the bottom-left along --ang, far enough
    (--reach) to sit behind them: three light blur layers, each stronger one covering
