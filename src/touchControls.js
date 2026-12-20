@@ -14,7 +14,6 @@
 //   aspect   the game's shape, so a phone held upright gives it just the room it
 //            needs and the controls the rest
 const ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-const WASD = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' };
 
 export const TOUCH = {
   // a ball rolling down a slope: it only turns
@@ -26,20 +25,13 @@ export const TOUCH = {
   'the-little-giant': {
     left: { pad: ARROWS },
     right: { buttons: [{ key: 'ArrowUp', label: 'Jump' }, { key: 'ShiftLeft', label: 'Dash' }] },
-    aspect: 4 / 3,
+    aspect: 16 / 9,
   },
   // Google's Snake turns on the arrows; any arrow starts it
   'google-snake': {
     left: { pad: ARROWS },
     right: { buttons: [{ key: 'Space', label: 'Start' }] },
-    aspect: 1,
-  },
-  // move with one pad, shoot in four directions with the other
-  'the-binding-of-isaac-wrath-of-the-lamb': {
-    left: { pad: WASD, eight: true, label: 'Move' },
-    right: { pad: ARROWS, label: 'Shoot' },
-    middle: [{ key: 'KeyE', label: 'Bomb' }, { key: 'Space', label: 'Item' }, { key: 'KeyQ', label: 'Pill' }],
-    aspect: 4 / 3,
+    aspect: 4 / 5,     // (its page needs a little more height than width)
   },
 };
 
