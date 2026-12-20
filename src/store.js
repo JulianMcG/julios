@@ -31,6 +31,12 @@ const initial = {
 let state = { ...initial, ...safeLoad() };
 // (an uploaded banner used to be kept inside `banner`)
 if (state.banner?.src) state = { ...state, ownBanner: state.banner.src, banner: { own: true } };
+// (preview copies only: ?theme=light|dark and ?nav=left|top set how the site looks, to check a change)
+if (typeof window !== 'undefined' && !/(^|\.)julios\.games$/.test(window.location.hostname)) {
+  const q = new URLSearchParams(window.location.search);
+  if (['light', 'dark', 'auto'].includes(q.get('theme'))) state = { ...state, theme: q.get('theme') };
+  if (['left', 'top'].includes(q.get('nav'))) state = { ...state, navPosition: q.get('nav') };
+}
 const listeners = new Set();
 
 function safeLoad() {
