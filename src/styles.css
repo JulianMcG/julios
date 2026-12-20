@@ -779,13 +779,13 @@ img.icon-img { position: relative; }
 .pblur > i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--b)) brightness(var(--l)); backdrop-filter: blur(var(--b)) brightness(var(--l));
   -webkit-mask-image: var(--m); mask-image: var(--m); opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s; }
 .cc.live .pblur > i { opacity: 1; transition-delay: 0.12s; }
-.pblur > i:nth-child(1) { --b: 1px;  --l: 0.94; --k: 0.82; }
-.pblur > i:nth-child(2) { --b: 3px;  --l: 0.93; --k: 0.64; }
-.pblur > i:nth-child(3) { --b: 6px;  --l: 0.93; --k: 0.48; }
-.pblur > i:nth-child(4) { --b: 12px; --l: 0.92; --k: 0.33; }
-.pblur > i:nth-child(5) { --b: 20px; --l: 0.92; --k: 0.2; }
+.pblur > i:nth-child(1) { --b: 1px;  --l: 0.88; --k: 0.86; }
+.pblur > i:nth-child(2) { --b: 3px;  --l: 0.88; --k: 0.68; }
+.pblur > i:nth-child(3) { --b: 6px;  --l: 0.88; --k: 0.52; }
+.pblur > i:nth-child(4) { --b: 12px; --l: 0.88; --k: 0.36; }
+.pblur > i:nth-child(5) { --b: 20px; --l: 0.88; --k: 0.22; }
 .pblur.corner > i { --m: radial-gradient(ellipse 95% 140% at 0% 100%, #000 calc(var(--k) * 58%), transparent calc(var(--k) * 58% + 30%)); }
-.pblur.corner.wide > i { --m: radial-gradient(ellipse 115% 165% at 0% 100%, #000 calc(var(--k) * 58%), transparent calc(var(--k) * 58% + 30%)); }
+.pblur.corner.wide > i { --m: radial-gradient(ellipse 135% 175% at 0% 100%, #000 calc(var(--k) * 60%), transparent calc(var(--k) * 60% + 32%)); }
 @media (prefers-reduced-motion: reduce) { .pblur > i { transition: none; } }
 
 .cc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; opacity: var(--words, 1); will-change: opacity; }
@@ -809,14 +809,20 @@ img.icon-img { position: relative; }
 /* Stack 2 */
 .cc-s1 .cc-copy > .thumb-wrap { margin-bottom: 14px; }
 .cc-s1 .cc-title { margin-bottom: 4px; }
-/* Stack 3 */
+/* Mix 1 */
 .cc-s2 .cc-head { margin: 4px 0 12px; }
-/* Stack 4 */
+/* Stack 3 */
 .cc-s3 .cc-copy > .thumb-wrap { margin-bottom: 14px; }
 .cc-s3 .cc-title { margin-bottom: 4px; }
-/* Stack 5 */
+/* Mix 2 */
 .cc-s4 .cc-head { align-items: flex-start; margin: 4px 0 14px; }
 .cc-s4 .cc-names .cc-desc { margin: 2px 0 0; max-width: 36ch; }
+/* Mix 3 */
+.cc-s5 .cc-row .cc-play { margin-left: 6px; }
+/* Mix 4 */
+.cc-s6 .cc-head { margin: 4px 0 10px; }
+.cc-s6 .cc-head .cc-play { margin-left: 4px; }
+.cc-desc.cc-after { margin: 0; }
 
 /* the switcher (preview only) */
 .cs-bar { position: fixed; z-index: 1000; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; border-radius: 16px;

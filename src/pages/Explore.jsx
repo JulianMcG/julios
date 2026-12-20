@@ -51,15 +51,17 @@ const CONCEPTS = [
   { id: 'a', name: 'Corner' },
   { id: 'c', name: 'Stack' },
   { id: 's1', name: 'Stack 2' },
-  { id: 's2', name: 'Stack 3' },
-  { id: 's3', name: 'Stack 4' },
-  { id: 's4', name: 'Stack 5' },
+  { id: 's3', name: 'Stack 3' },
+  { id: 's2', name: 'Mix 1' },
+  { id: 's4', name: 'Mix 2' },
+  { id: 's5', name: 'Mix 3' },
+  { id: 's6', name: 'Mix 4' },
 ];
 const BANNER_SET = ['untitled-goose-game', 'slime-rancher', 'minecraft', '10-minutes-till-dawn', 'bad-parenting', 'tattletail', 'santa-tracker'];
 const conceptStore = (() => {
   const q = new URLSearchParams(window.location.search);
   let st = {
-    concept: q.get('concept') || 's1',
+    concept: q.get('concept') || 's2',
     games: q.get('games') || localStorage.getItem('concept-games') || 'banners',
   };
   const subs = new Set();
@@ -141,17 +143,26 @@ function ConceptPanel({ game: g, concept, onPlay, live }) {
     // Stack 2: a big icon, then the label, name, words and Play on their own
     body = (<><Thumb game={g} size={84} />{kicker}<h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}{play()}</>);
   } else if (concept === 's2') {
-    // Stack 3: compact like Corner: big icon beside the name (genres under it), words, Play
+    // Mix 1: compact like Corner: big icon beside the name (genres under it), words, Play
     body = (<>{kicker}
       <div className="cc-row cc-head"><Thumb game={g} size={72} /><div className="cc-names"><h2 className="cc-title">{g.name}</h2>{genres && <div className="cc-genres">{genres}</div>}</div></div>
       {desc && <p className="cc-desc">{desc}</p>}{play()}</>);
   } else if (concept === 's3') {
-    // Stack 4: the label and genres share one quiet line over the name; no separate label
+    // Stack 3: the label and genres share one quiet line over the name; no separate label
     body = (<><Thumb game={g} size={80} />
       <div className="cc-kicker lbl">Featured today{genres && <span className="cc-dot"> · {genres}</span>}</div>
       <h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}{play()}</>);
+  } else if (concept === 's5') {
+    // Mix 3: Corner's row with a bigger icon and the genres under the name, words above
+    body = (<>{kicker}{desc && <p className="cc-desc">{desc}</p>}
+      <div className="cc-row"><Thumb game={g} size={64} /><div className="cc-names"><h2 className="cc-title">{g.name}</h2>{genres && <div className="cc-genres">{genres}</div>}</div>{play()}</div></>);
+  } else if (concept === 's6') {
+    // Mix 4: Corner's row first (bigger icon, name, Play), the words under it
+    body = (<>{kicker}
+      <div className="cc-row cc-head"><Thumb game={g} size={64} /><h2 className="cc-title">{g.name}</h2>{play()}</div>
+      {desc && <p className="cc-desc cc-after">{desc}</p>}</>);
   } else {
-    // Stack 5: Corner's single row, scaled up: icon, name over its words, Play
+    // Mix 2: Corner's single row, scaled up: icon, name over its words, Play
     body = (<>{kicker}
       <div className="cc-row cc-head"><Thumb game={g} size={76} /><div className="cc-names"><h2 className="cc-title">{g.name}</h2>{desc && <p className="cc-desc">{desc}</p>}</div></div>
       {play()}</>);
@@ -160,7 +171,7 @@ function ConceptPanel({ game: g, concept, onPlay, live }) {
     <Squircle ref={panel} radius={14} className={`flow-panel cc cc-${concept}${g.banner ? ' wide' : ''}${live ? ' live' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)` }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <ProgressiveBlur shape={concept === 'a' || concept === 's4' ? 'corner' : 'corner wide'} />
+      <ProgressiveBlur shape="corner wide" />
       <div className="cc-copy">{body}</div>
     </Squircle>
   );

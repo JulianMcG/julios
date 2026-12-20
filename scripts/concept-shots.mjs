@@ -9,7 +9,7 @@ for (const [vw, vh, tag] of [[1440, 900, 'desktop'], [390, 844, 'phone']]) {
   const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: tag === 'phone' ? 2 : 1.25 });
   await ctx.addInitScript(() => { try { localStorage.setItem('julios-welcomed', '1'); for (const k of ['welcome', 'welcomed', 'seen-welcome']) localStorage.setItem(k, '1'); } catch {} });
   const page = await ctx.newPage();
-  for (const concept of ['a', 'c', 's1', 's2', 's3', 's4']) {
+  for (const concept of ['a', 'c', 's1', 's3', 's2', 's4', 's5', 's6']) {
     for (const games of ['banners', 'today']) {
       if (tag === 'phone' && games === 'today') continue;
       await page.goto(`${BASE}/?concept=${concept}&games=${games}`, { waitUntil: 'networkidle' }).catch(() => {});
