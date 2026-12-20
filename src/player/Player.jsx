@@ -531,7 +531,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
     ...(onBar ? [{ id: 'play', icon: PauseIcon, title: 'Pause and mute', text: 'Stop the game for a moment, or turn its sound off. Your game waits right where you left it.' }] : []),
     { id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: side ? 'Play bigger. Move to the left edge to bring this bar back.' : 'Play bigger. Move to the top of the screen to bring this bar back.' },
-    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: compact ? 'Pause, mute, restart and more are in here.' : 'Restart the game, copy its link and more are in here.' },
+    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: compact ? 'Pause, mute, the screen filter, restart and more are in here.' : 'The screen filter, restart and more are in here.' },
   ];
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
   const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
