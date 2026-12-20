@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState, useStore } from '../store.js';
+import { useLight } from '../theme.js';
 import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -210,10 +211,12 @@ function FlowPanel({ game: g, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
   const { dark, ...fade } = useFade(g.banner || g.icon, g.color);
+  // the game icons' hairline: 10% white on dark, 5% black on light (as --icon-stroke)
+  const light = useLight();
   const desc = g.description ? shortDesc(g.description) : '';
   const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
   return (
-    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border="currentColor"
+    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border={light ? "#000000" : "#ffffff"} borderOpacity={light ? 0.05 : 0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
       <div className="fc-fade" aria-hidden="true" />
@@ -226,7 +229,7 @@ function FlowPanel({ game: g, onPlay, live }) {
             <h2 className="fc-title">{g.name}</h2>
             {genres && <div className="fc-genres">{genres}</div>}
           </div>
-          <Squircle as="button" radius={14} className="btn-play fc-play" tabIndex={live ? 0 : -1}
+          <Squircle as="button" radius={20} className="btn-play fc-play" tabIndex={live ? 0 : -1}
             onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
             <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
           </Squircle>
