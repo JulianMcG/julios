@@ -250,6 +250,54 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   mask: linear-gradient(transparent calc(var(--top-room) - 26px), #000 calc(var(--top-room) - 4px), #000 calc(100% - var(--low-room) + 10px), transparent calc(100% - 28px)); }
 .flow-all::-webkit-scrollbar { display: none; }
 .flow-panel.more .flow-bg { transform: scale(1.06); }
+/* The card's words, in the bottom-left corner: "Featured today", a line about the game,
+   then its icon, its name with its genres under it, and Play */
+.fc { --ang: 20deg; --reach: 50%; }
+.fc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; opacity: var(--words, 1); will-change: opacity; }
+.flow-card:not(.on) .fc-copy { pointer-events: none; }
+.fc-kicker { font-size: 13px; color: rgba(255, 255, 255, 0.72); margin-bottom: 4px; }
+.fc-desc { margin: 0 0 14px; max-width: 40ch; font-size: 14px; line-height: 1.42; color: rgba(255, 255, 255, 0.86);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fc-row { display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; }
+.fc-row .thumb-wrap { flex: none; }
+.fc-names { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+/* (room under the line for the tails of g, y and p, without changing the spacing) */
+.fc-title { margin: 0 0 -0.12em; padding-bottom: 0.12em; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+.fc-genres { font-size: 13px; color: rgba(255, 255, 255, 0.76); white-space: nowrap; }
+.fc-play { flex: none; margin-left: 6px; align-self: flex-end; margin-bottom: 4px; }
+
+/* progressive blur behind the words, from the bottom-left along --ang, far enough
+   (--reach) to sit behind them: three light blur layers, each stronger one covering
+   less, then a plain shade and a soft-light layer (which deepens without greying), both
+   as strong as the card's own picture needs (--shade, --fade, measured from it). Only
+   the selected card draws it. */
+.pblur { position: absolute; inset: 0; pointer-events: none; }
+/* (the fade runs on each layer, not the wrapper: a see-through wrapper would cut the
+   blur off from the picture behind it while it fades) */
+.pblur > * { animation: pblur-in 0.45s cubic-bezier(.32,.72,0,1) 0.1s both; }
+.pblur.out > * { animation: pblur-out 0.35s ease-out both; }
+@keyframes pblur-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pblur-out { from { opacity: 1; } to { opacity: 0; } }
+.pblur > i { position: absolute; inset: 0;
+  -webkit-backdrop-filter: blur(var(--b)) saturate(1.1); backdrop-filter: blur(var(--b)) saturate(1.1);
+  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 30%));
+  -webkit-mask-image: var(--m); mask-image: var(--m); }
+.pblur > i:nth-child(1) { --b: 1.25px; --k: 1; }
+.pblur > i:nth-child(2) { --b: 3px;    --k: 0.75; }
+.pblur > i:nth-child(3) { --b: 7px;    --k: 0.45; }
+.pblur > s { position: absolute; inset: 0;
+  background: linear-gradient(var(--ang), rgb(0 0 0 / var(--shade, 0.12)) 0%, rgb(0 0 0 / calc(var(--shade, 0.12) * 0.75)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 28%)); }
+.pblur > b { position: absolute; inset: 0; mix-blend-mode: soft-light;
+  background: linear-gradient(var(--ang), rgb(0 0 0 / calc(var(--fade, 0.7) * 0.95)) 0%, rgb(0 0 0 / calc(var(--fade, 0.7) * 0.7)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+@media (prefers-reduced-motion: reduce) { .pblur > *, .pblur.out > * { animation: none; } }
+@media (max-width: 760px) {
+  .fc-copy { left: 18px; right: 18px; bottom: 18px; }
+  .fc-title { font-size: 21px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .fc-row { gap: 12px; }
+  .fc-play { margin-left: 2px; }
+  .fc-desc { font-size: 13px; margin-bottom: 10px; }
+}
 /* a banner is made for this card: show it whole, from the middle */
 .flow-panel.wide :is(.flow-bg, .flow-blur) { object-position: 50% 50%; }
 .flow-panel.wide .flow-bg { transform-origin: 50% 50%; }

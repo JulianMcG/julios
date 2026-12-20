@@ -1,8 +1,8 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState, useStore } from '../store.js';
-import { PlayIcon, ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
-import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
+import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
@@ -21,9 +21,6 @@ const FLOW_SPRING = { type: 'spring', stiffness: 170, damping: 26, mass: 0.9 };
 const OPEN = { type: 'spring', stiffness: 190, damping: 27 };     // straightening out
 const CURL = { type: 'spring', stiffness: 120, damping: 21 };     // and curling back
 const FLOW_GAP = 16;
-// a card turning to its words: everything on the one curve, so it moves as one
-const TURN = { duration: 0.55, ease: [0.32, 0.72, 0, 1] };
-const OUT = { duration: 0.14, ease: 'easeOut' };
 // half the on-screen width of a turned side card, as a share of a card's width
 const SIDE_HALF = 0.33;   // (after the side squish below)
 // side cards are squished sideways a little, on top of shrinking
@@ -47,7 +44,6 @@ function Featured({ data }) {
   const [i, setI] = useState(0);             // the card in the middle (a place in `cards`)
   const [hold, setHold] = useState(false);
   const [moving, setMoving] = useState(false);   // being scrolled or dragged
-  const [reading, setReading] = useState(false);  // a card's turned to its words
   const [away, setAway] = useState(false);       // nobody can see it: scrolled off, or a game's over it
   const hi = useWelcoming();                      // the first-visit hello is over it
   const box = useRef(null);
@@ -159,7 +155,7 @@ function Featured({ data }) {
       >
         {cards.map((g, k) => (
           <FlowCard key={`${g.slug}-${Math.floor(k / picks.length)}`} game={g} k={k} n={n} at={at} flat={flat} W={W} flatStep={flatStep}
-            centre={k === i} onTurn={setReading} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
+            centre={k === i} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
             onPlay={(el) => openGame(g.slug, el?.getBoundingClientRect())} />
         ))}
       </motion.div>
@@ -171,7 +167,7 @@ function Featured({ data }) {
               onClick={() => { let d = mod(k - here, picks.length); if (d > picks.length / 2) d -= picks.length; glide(Math.round(goal.current) + d); }}>
               {/* fills up over 7 s, then the row moves on; waits while the pointer is on the row, and while
                   it can't be seen (so it isn't turning cards behind a game) */}
-              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving || away || reading || hi ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
+              {k === here && <span className="dot-fill" style={{ animationPlayState: hold || moving || away || hi ? 'paused' : 'running' }} onAnimationEnd={() => { if (n > 1) glide(Math.round(goal.current) + 1); }} />}
             </button>
           );
         })}
@@ -182,7 +178,7 @@ function Featured({ data }) {
 
 // One card, placed by how far it is from the middle of the row (…, -1 left, 1
 // right, …) and by how straightened out the row is.
-function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, onTurn }) {
+function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay }) {
   const place = (v) => mod(k - v + n / 2, n) - n / 2;
   const use = (fn) => useTransform([at, flat], ([v, f]) => fn(place(v), f));   // eslint-disable-line react-hooks/rules-of-hooks
   const side = (p) => Math.min(1, Math.abs(p));
@@ -200,95 +196,115 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay, o
     <motion.div className={`flow-card${centre ? ' on' : ''}`} aria-hidden={!centre}
       style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
       onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
-      <FlowPanel game={game} live={centre} onPlay={onPlay} onTurn={onTurn} />
+      <FlowPanel game={game} live={centre} onPlay={onPlay} />
       <Squircle as={motion.div} radius={14} className="flow-dim" style={{ opacity: dim }} />
     </motion.div>
   );
 }
 
-// The game's picture fills the card: its banner, or its icon blown up. Along the bottom, on a fade of its own colour:
-// its name and a line about it, with Play across from them. More opens it up: the
-// picture blurs where it is, the name rises to the top and the whole description
-// comes up under it.
-function FlowPanel({ game: g, onPlay, live, onTurn }) {
+// The game's picture fills the card: its banner, or its icon blown up. In the bottom-left
+// corner: "Featured today", a line about it, then its icon, its name with its genres
+// under it, and Play. Behind the words, only on the selected card, a light progressive
+// blur rises from the corner, with a fade whose strength comes from the picture itself.
+function FlowPanel({ game: g, onPlay, live }) {
   const panel = useRef(null);
-  const [more, setMore] = useState(false);      // the whole description, opened up
-  useEffect(() => { if (!live) setMore(false); }, [live]);
-  useEffect(() => { if (live) onTurn(more); }, [live, more]); // eslint-disable-line react-hooks/exhaustive-deps
-  // (the row holds still while it's being read)
-  // (the words start under the name, however many lines it takes)
-  const title = useRef(null);
-  useLayoutEffect(() => {
-    const h = title.current, el = panel.current;
-    if (!more || !h || !el) return undefined;
-    const fit = () => el.style.setProperty('--top-room', `${h.offsetTop + h.offsetHeight + 30}px`);
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(h);
-    return () => { ro.disconnect(); el.style.removeProperty('--top-room'); };
-  }, [more]);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
+  const fade = useFade(g.banner || g.icon);
+  const desc = g.description ? shortDesc(g.description) : '';
+  const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
   return (
-    <Squircle ref={panel} radius={14} className={`flow-panel${more ? ' more' : ''}${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
-      style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, '--tint': c0 }}>
-      {/* its banner if it has one, or else its icon, blown up */}
+    <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}`} border="#ffffff" borderOpacity={0.1}
+      style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <img src={g.banner || g.icon} alt="" className="flow-blur" decoding="async" draggable={false} aria-hidden="true" />
-      <div className="flow-shade" />
-      <div className="flow-deep" />
-      <div className="flow-kicker lbl">Featured today</div>
-      <div className="flow-copy">
-        <div className="flow-words">
-          <motion.h2 ref={title} className="flow-title" layout="position" layoutDependency={more} transition={TURN}>{g.name}</motion.h2>
-          {/* the two lines step aside first, then the whole of it rises into place (and back) */}
-          {g.description && (
-            <AnimatePresence initial={false}>
-              {more
-                // (the words ride up with the name, on the same curve, and fade in through the
-                // soft edge under it; the box itself stays put, so that edge doesn't move)
-                ? <motion.div key="all" className="flow-all" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.35, ease: 'easeOut', delay: 0.1 } }} exit={{ opacity: 0, transition: OUT }}>
-                    <motion.p initial={{ y: 44 }} animate={{ y: 0, transition: TURN }}>{g.description}</motion.p>
-                  </motion.div>
-                : <motion.div key="some" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.3 } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.16, ease: 'easeOut' } }}><Desc text={g.description} live={live} onMore={() => setMore(true)} /></motion.div>}
-            </AnimatePresence>
-          )}
+      <ProgressiveBlur live={live} />
+      <div className="fc-copy">
+        <div className="fc-kicker lbl">Featured today</div>
+        {desc && <p className="fc-desc">{desc}</p>}
+        <div className="fc-row">
+          <Thumb game={g} size={window.innerWidth <= 760 ? 52 : 64} />
+          <div className="fc-names">
+            <h2 className="fc-title">{g.name}</h2>
+            {genres && <div className="fc-genres">{genres}</div>}
+          </div>
+          <Squircle as="button" radius={10} className="btn-play fc-play" tabIndex={live ? 0 : -1}
+            onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
+            <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
+          </Squircle>
         </div>
-        <Squircle as={motion.button} layout="position" layoutDependency={more} transition={TURN} radius={10} className="btn-play" tabIndex={live ? 0 : -1}
-          onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
-          <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
-        </Squircle>
-        <AnimatePresence>
-          {/* (over the name, which runs underneath it) */}
-          {more && (
-            <motion.button key="x" type="button" className="flow-x" aria-label="Close" title="Close" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1, transition: { ...TURN, delay: 0.2 } }} exit={{ opacity: 0, transition: OUT }}
-              onClick={(e) => { e.stopPropagation(); setMore(false); }}><Icon icon={Cancel01Icon} size={17} /></motion.button>
-          )}
-        </AnimatePresence>
       </div>
     </Squircle>
   );
 }
 
-// Two lines of it; if there's more, the last line fades out into a More button.
-function Desc({ text, live, onMore }) {
-  const words = useRef(null);
-  const [[line, full], setSize] = useState([0, 0]);
-  useLayoutEffect(() => {
-    const el = words.current;
-    const look = () => setSize([parseFloat(getComputedStyle(el).lineHeight), el.scrollHeight]);
-    look();
-    const ro = new ResizeObserver(look);
-    ro.observe(el);
-    document.fonts?.ready.then(look);
-    return () => ro.disconnect();
-  }, [text]);
-  const long = line > 0 && full > line * 2 + 2;
+// the first sentence or two, without the stray source links some descriptions carry
+function shortDesc(text = '') {
+  const clean = text.replace(/\s*\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const parts = clean.match(/[^.!?]+[.!?]+(\s|$)/g) || [clean];
+  let out = parts[0].trim();
+  if (out.length < 60 && parts[1]) out += ` ${parts[1].trim()}`;
+  return out;
+}
+
+// Progressive blur: three blur layers, each stronger one covering less, a plain shade and
+// a soft-light layer. Only the selected card has them at all (the side cards draw nothing
+// extra); they fade in as it arrives and out as it leaves.
+function ProgressiveBlur({ live }) {
+  const [state, setState] = useState(live ? 'in' : 'off');
+  useEffect(() => {
+    if (live) { setState('in'); return undefined; }
+    if (state === 'off') return undefined;
+    setState('out');
+    const t = setTimeout(() => setState('off'), 400);
+    return () => clearTimeout(t);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (state === 'off') return null;
   return (
-    <div className={`flow-desc${long ? ' long' : ''}`} style={{ '--line': `${line}px` }}>
-      <div className="flow-desc-box"><p ref={words}>{text}</p></div>
-      {long && <button type="button" className="flow-more" tabIndex={live ? 0 : -1} onClick={(e) => { e.stopPropagation(); onMore(); }}><span className="lbl">More</span></button>}
+    <div className={`pblur ${state}`} aria-hidden="true">
+      <i /><i /><i /><s /><b />
     </div>
   );
+}
+
+// How bright and how busy a picture is behind the words (its bottom-left two thirds),
+// measured once per picture on a tiny canvas. The card sets its fade from it: stronger
+// over pale or busy pictures, lighter over dark, calm ones.
+const tones = new Map();
+function pictureTone(src) {
+  if (!tones.has(src)) {
+    tones.set(src, new Promise((done) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = 48, h = 27, c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const top = Math.round(h * 0.4);
+          const px = ctx.getImageData(0, top, Math.round(w * 0.72), h - top).data;
+          let sum = 0, sq = 0, n = 0;
+          for (let i = 0; i < px.length; i += 4) {
+            const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+            sum += l; sq += l * l; n++;
+          }
+          const mean = sum / n, busy = Math.sqrt(Math.max(0, sq / n - mean * mean));
+          done({ mean, busy });
+        } catch { done(null); }
+      };
+      img.onerror = () => done(null);
+      img.src = src;
+    }));
+  }
+  return tones.get(src);
+}
+const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function useFade(src) {
+  const [tone, setTone] = useState(null);
+  useEffect(() => { let on = true; pictureTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
+  if (!tone) return { '--fade': 0.7, '--shade': 0.12 };
+  return {
+    '--fade': clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1),
+    '--shade': clampTo(1.6 * (tone.mean - 0.3) + 0.7 * tone.busy, 0.08, 0.62),
+  };
 }
 
 export default function Explore({ data, category }) {
