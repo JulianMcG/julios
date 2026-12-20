@@ -281,13 +281,35 @@ function pictureTone(src) {
           ctx.drawImage(img, 0, 0, w, h);
           const top = Math.round(h * 0.4);
           const px = ctx.getImageData(0, top, Math.round(w * 0.72), h - top).data;
-          let sum = 0, sq = 0, n = 0;
+          // brightness and spread, and the picture's own colour there: its main hue (the
+          // strongest band of hues, weighted by how colourful each pixel is, so grey and
+          // near-white pixels count for little)
+          let sum = 0, sq = 0, n = 0, cw = 0;
+          const bins = Array.from({ length: 24 }, () => [0, 0, 0, 0]);   // weight, cos, sin, saturation
           for (let i = 0; i < px.length; i += 4) {
-            const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+            const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+            const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
             sum += l; sq += l * l; n++;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min;
+            if (c < 0.04) continue;
+            let h = max === r ? ((g - b) / c) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
+            h = (h * 60 + 360) % 360;
+            const bin = bins[Math.floor(h / 15) % 24], rad = (h * Math.PI) / 180;
+            bin[0] += c; bin[1] += Math.cos(rad) * c; bin[2] += Math.sin(rad) * c; bin[3] += (c / (1 - Math.abs(max + min - 1))) * c;
+            cw += c;
           }
           const mean = sum / n, busy = Math.sqrt(Math.max(0, sq / n - mean * mean));
-          done({ mean, busy });
+          let hue = null, sat = 0;
+          if (cw) {
+            const near = (k) => [-1, 0, 1].map((j) => bins[(k + j + 24) % 24]);
+            let best = 0, top = -1;
+            for (let k = 0; k < 24; k++) { const w = near(k).reduce((t, x) => t + x[0], 0); if (w > top) { top = w; best = k; } }
+            const sel = near(best);
+            hue = ((Math.atan2(sel.reduce((t, x) => t + x[2], 0), sel.reduce((t, x) => t + x[1], 0)) * 180) / Math.PI + 360) % 360;
+            // (how colourful the picture is there overall: a mostly grey one stays nearly grey)
+            sat = (sel.reduce((t, x) => t + x[3], 0) / top) * Math.min(1, cw / n / 0.12);
+          }
+          done({ mean, busy, hue, sat });
         } catch { done(null); }
       };
       img.onerror = () => done(null);
@@ -297,8 +319,9 @@ function pictureTone(src) {
   return tones.get(src);
 }
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-// The fade's colour: the game's own accent, deepened and given a little more colour, so
-// that multiplied over the picture it tints and deepens it instead of greying it.
+// The fade's colour from the game's icon colours, deepened and given a little more colour,
+// so that multiplied over the picture it tints and deepens it instead of greying it. Used
+// until the banner itself has been measured.
 function deepAccent(colors = []) {
   const hsl = colors.map((hex) => {
     const n = parseInt(String(hex).replace('#', ''), 16);
@@ -316,7 +339,11 @@ function deepAccent(colors = []) {
 function useFade(src, colors) {
   const [tone, setTone] = useState(null);
   useEffect(() => { let on = true; pictureTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
-  const [h, s, l] = deepAccent(colors);
+  // the accent comes from the banner itself, behind the words (the icon's colours only until
+  // the banner has been measured)
+  const [h, s, l] = tone && tone.hue != null
+    ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7), 0.26]
+    : deepAccent(colors);
   const fade = tone ? clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1) : 0.7;
   const shade = tone ? clampTo(1.6 * (tone.mean - 0.3) + 0.7 * tone.busy, 0.1, 0.7) : 0.2;
   const tint = (a) => `hsl(${h} ${Math.round(s * 100)}% ${Math.round(l * 100)}% / ${a.toFixed(3)})`;
