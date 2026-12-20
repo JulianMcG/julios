@@ -771,42 +771,38 @@ img.icon-img { position: relative; }
 .ctl-pill .has-news::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 
 /* ---- Featured card concepts (preview only) ----------------------------------------- */
-/* progressive blur behind the words. It runs from the bottom-left along an angle set
-   per design (--ang), far enough (--reach) to sit behind every word, the icon and Play.
-   The first layers cover that whole area evenly; the strongest ones gather near the
-   corner. Each layer also lifts saturation, and a soft-light layer deepens it, so the
-   banner stays colourful under the words instead of going grey or muddy. Only the
-   selected card has it, fading in as the card reaches the middle. */
-.cc { --ang: 40deg; --reach: 58%; }
+/* progressive blur behind the words, from the bottom-left along an angle set per design
+   (--ang), far enough (--reach) to sit behind the words, the icon and Play. Kept light:
+   three gentle blur layers and one soft-light layer (black in soft light deepens and
+   adds contrast without greying). Only the selected card draws it. */
+.cc { --ang: 40deg; --reach: 50%; }
+/* (the fade runs on each layer, not the wrapper: a see-through wrapper would cut the
+   blur off from the picture behind it while it fades) */
 .pblur { position: absolute; inset: 0; pointer-events: none; }
+.pblur > * { animation: pblur-in 0.45s cubic-bezier(.32,.72,0,1) 0.1s both; }
+.pblur.out > * { animation: pblur-out 0.35s ease-out both; }
+@keyframes pblur-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pblur-out { from { opacity: 1; } to { opacity: 0; } }
 .pblur > i { position: absolute; inset: 0;
-  -webkit-backdrop-filter: blur(var(--b)) saturate(var(--sat)) brightness(var(--l)); backdrop-filter: blur(var(--b)) saturate(var(--sat)) brightness(var(--l));
-  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 18%));
-  -webkit-mask-image: var(--m); mask-image: var(--m); opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s; }
-.pblur > i:nth-child(1) { --b: 2px;  --sat: 1.25; --l: 0.96; --k: 1; }
-.pblur > i:nth-child(2) { --b: 4px;  --sat: 1.15; --l: 0.95; --k: 0.95; }
-.pblur > i:nth-child(3) { --b: 8px;  --sat: 1.1;  --l: 0.95; --k: 0.85; }
-.pblur > i:nth-child(4) { --b: 14px; --sat: 1.05; --l: 0.95; --k: 0.62; }
-.pblur > i:nth-child(5) { --b: 22px; --sat: 1.05; --l: 0.95; --k: 0.38; }
-/* soft light: a gentle deepening that keeps the colours (black in soft light darkens
-   and adds contrast without greying), the same shape as the blur */
-.pblend { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s;
-  background: linear-gradient(var(--ang), rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.7) calc(var(--reach) * 0.85), transparent calc(var(--reach) + 18%)); }
-/* and a light multiply for a touch more depth right behind the words */
-.pdeep { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s;
-  background: linear-gradient(var(--ang), rgba(40, 40, 48, 0.55) 0%, rgba(40, 40, 48, 0.35) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 16%)); }
-.cc.live :is(.pblur > i, .pblend, .pdeep) { opacity: 1; transition-delay: 0.12s; }
-@media (prefers-reduced-motion: reduce) { :is(.pblur > i, .pblend, .pdeep) { transition: none; } }
+  -webkit-backdrop-filter: blur(var(--b)) saturate(1.1); backdrop-filter: blur(var(--b)) saturate(1.1);
+  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 30%));
+  -webkit-mask-image: var(--m); mask-image: var(--m); }
+.pblur > i:nth-child(1) { --b: 1.5px; --k: 1; }
+.pblur > i:nth-child(2) { --b: 4px;   --k: 0.75; }
+.pblur > i:nth-child(3) { --b: 8px;   --k: 0.45; }
+.pblur > b { position: absolute; inset: 0; mix-blend-mode: soft-light;
+  background: linear-gradient(var(--ang), rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.32) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+@media (prefers-reduced-motion: reduce) { .pblur > *, .pblur.out > * { animation: none; } }
 
 /* each design's angle and reach, to cover where its words sit */
-.cc-a  { --ang: 18deg; --reach: 60%; }   /* Corner: a wide, low block */
-.cc-s5 { --ang: 18deg; --reach: 62%; }   /* Mix 3 */
-.cc-c  { --ang: 62deg; --reach: 64%; }   /* Stack: a tall column on the left */
-.cc-s1 { --ang: 62deg; --reach: 66%; }   /* Stack 2 */
-.cc-s3 { --ang: 62deg; --reach: 66%; }   /* Stack 3 */
-.cc-s2 { --ang: 40deg; --reach: 64%; }   /* Mix 1 */
-.cc-s4 { --ang: 32deg; --reach: 64%; }   /* Mix 2 */
-.cc-s6 { --ang: 22deg; --reach: 62%; }   /* Mix 4 */
+.cc-a  { --ang: 18deg; --reach: 50%; }   /* Corner: a wide, low block */
+.cc-s5 { --ang: 20deg; --reach: 50%; }   /* Mix 3 */
+.cc-c  { --ang: 62deg; --reach: 54%; }   /* Stack: a tall column on the left */
+.cc-s1 { --ang: 62deg; --reach: 56%; }   /* Stack 2 */
+.cc-s3 { --ang: 62deg; --reach: 56%; }   /* Stack 3 */
+.cc-s2 { --ang: 40deg; --reach: 54%; }   /* Mix 1 */
+.cc-s4 { --ang: 32deg; --reach: 54%; }   /* Mix 2 */
+.cc-s6 { --ang: 22deg; --reach: 52%; }   /* Mix 4 */
 
 .cc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; opacity: var(--words, 1); will-change: opacity; }
 .flow-card:not(.on) .cc-copy { pointer-events: none; }

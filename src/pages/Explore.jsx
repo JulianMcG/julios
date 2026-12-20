@@ -61,7 +61,7 @@ const BANNER_SET = ['untitled-goose-game', 'slime-rancher', 'minecraft', '10-min
 const conceptStore = (() => {
   const q = new URLSearchParams(window.location.search);
   let st = {
-    concept: q.get('concept') || 's2',
+    concept: q.get('concept') || 's5',
     games: q.get('games') || localStorage.getItem('concept-games') || 'banners',
   };
   const subs = new Set();
@@ -109,12 +109,22 @@ function shortDesc(text = '') {
   return out;
 }
 
-// progressive blur: stacked blur layers, each stronger one covering less, all fading out
-// from one place (the bottom-left corner, the bottom edge, or a diagonal)
-function ProgressiveBlur({ shape }) {
+// progressive blur: three blur layers, each stronger one covering less, plus one
+// soft-light layer. Only the selected card has them at all (the side cards draw
+// nothing extra); they fade in as it arrives and out as it leaves.
+function ProgressiveBlur({ live }) {
+  const [state, setState] = useState(live ? 'in' : 'off');
+  useEffect(() => {
+    if (live) { setState('in'); return undefined; }
+    if (state === 'off') return undefined;
+    setState('out');
+    const t = setTimeout(() => setState('off'), 400);
+    return () => clearTimeout(t);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (state === 'off') return null;
   return (
-    <div className={`pblur ${shape}`} aria-hidden="true">
-      <i /><i /><i /><i /><i />
+    <div className={`pblur ${state}`} aria-hidden="true">
+      <i /><i /><i /><b />
     </div>
   );
 }
@@ -171,9 +181,7 @@ function ConceptPanel({ game: g, concept, onPlay, live }) {
     <Squircle ref={panel} radius={14} className={`flow-panel cc cc-${concept}${g.banner ? ' wide' : ''}${live ? ' live' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)` }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <ProgressiveBlur shape="corner wide" />
-      <div className="pdeep" />
-      <div className="pblend" />
+      <ProgressiveBlur live={live} />
       <div className="cc-copy">{body}</div>
     </Squircle>
   );
