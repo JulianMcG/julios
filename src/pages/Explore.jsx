@@ -124,14 +124,57 @@ function ProgressiveBlur({ live }) {
   if (state === 'off') return null;
   return (
     <div className={`pblur ${state}`} aria-hidden="true">
-      <i /><i /><i /><b />
+      <i /><i /><i /><s /><b />
     </div>
   );
+}
+
+// How bright and how busy a banner is behind the words (the bottom-left two thirds),
+// measured once per picture on a tiny canvas. The card sets its fade from it: stronger
+// over pale or busy pictures, lighter over dark, calm ones.
+const tones = new Map();
+function bannerTone(src) {
+  if (!tones.has(src)) {
+    tones.set(src, new Promise((done) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = 48, h = 27, c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const top = Math.round(h * 0.4);
+          const px = ctx.getImageData(0, top, Math.round(w * 0.72), h - top).data;
+          let sum = 0, sq = 0, n = 0;
+          for (let i = 0; i < px.length; i += 4) {
+            const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+            sum += l; sq += l * l; n++;
+          }
+          const mean = sum / n, busy = Math.sqrt(Math.max(0, sq / n - mean * mean));
+          done({ mean, busy });
+        } catch { done(null); }
+      };
+      img.onerror = () => done(null);
+      img.src = src;
+    }));
+  }
+  return tones.get(src);
+}
+const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function useFade(src) {
+  const [tone, setTone] = useState(null);
+  useEffect(() => { let on = true; bannerTone(src).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [src]);
+  if (!tone) return { '--fade': 0.7, '--shade': 0.12 };
+  return {
+    '--fade': clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1),
+    '--shade': clampTo(1.1 * (tone.mean - 0.4) + 0.5 * tone.busy, 0, 0.45),
+  };
 }
 
 function ConceptPanel({ game: g, concept, onPlay, live }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
+  const fade = useFade(g.banner || g.icon);
   const desc = g.description ? shortDesc(g.description) : '';
   const genres = (g.categories || []).filter((c) => c !== 'trending').slice(0, 2).map(label).join(' · ');
   const play = () => (
@@ -179,7 +222,7 @@ function ConceptPanel({ game: g, concept, onPlay, live }) {
   }
   return (
     <Squircle ref={panel} radius={14} className={`flow-panel cc cc-${concept}${g.banner ? ' wide' : ''}${live ? ' live' : ''}`} border="#ffffff" borderOpacity={0.1}
-      style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)` }}>
+      style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
       <ProgressiveBlur live={live} />
       <div className="cc-copy">{body}</div>

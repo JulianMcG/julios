@@ -790,8 +790,13 @@ img.icon-img { position: relative; }
 .pblur > i:nth-child(1) { --b: 1.5px; --k: 1; }
 .pblur > i:nth-child(2) { --b: 4px;   --k: 0.75; }
 .pblur > i:nth-child(3) { --b: 8px;   --k: 0.45; }
+/* the fade: a soft-light deepening (keeps the colours) plus, over pale pictures only, a
+   plain shade. Both follow the blur's shape, and their strength comes from the card
+   (--fade, --shade), measured from its own banner */
 .pblur > b { position: absolute; inset: 0; mix-blend-mode: soft-light;
-  background: linear-gradient(var(--ang), rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.32) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+  background: linear-gradient(var(--ang), rgb(0 0 0 / calc(var(--fade, 0.7) * 0.95)) 0%, rgb(0 0 0 / calc(var(--fade, 0.7) * 0.7)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+.pblur > s { position: absolute; inset: 0;
+  background: linear-gradient(var(--ang), rgb(0 0 0 / var(--shade, 0.12)) 0%, rgb(0 0 0 / calc(var(--shade, 0.12) * 0.75)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 28%)); }
 @media (prefers-reduced-motion: reduce) { .pblur > *, .pblur.out > * { animation: none; } }
 
 /* each design's angle and reach, to cover where its words sit */
@@ -813,7 +818,7 @@ img.icon-img { position: relative; }
 .cc-copy .thumb-wrap { flex: none; }
 .cc-names { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .cc-title { margin: 0; font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
-.cc-genres, .cc-dot { font-size: 13px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; }
+.cc-genres, .cc-dot { font-size: 13px; color: rgba(255, 255, 255, 0.76); white-space: nowrap; }
 .cc-play { flex: none; }
 
 /* Corner */
