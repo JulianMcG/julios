@@ -284,6 +284,8 @@
         window.onload = function () {
             gameInstance = UnityLoader.instantiate("gameContainer", "https://cdn.jsdelivr.net/gh/unblocked1889/slope@latest/slope.json", {
                 onProgress: UnityProgress,
+                // (phones: skip Unity's "not supported on mobiles" box; it runs fine on today's phones)
+                compatibilityCheck: function (instance, go) { go(); },
                 Module: {
                     onRuntimeInitialized: function() {
                         UnityProgress(gameInstance, "complete");
