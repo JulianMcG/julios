@@ -352,7 +352,7 @@ function useFade(src, colors) {
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15, lo = tone ? tone.lo : 0.3;
   const pale = clampTo((mean - 0.35) / 0.35, 0, 1);
   const fade = tone ? clampTo(0.5 + 0.6 * (mean - 0.2) + 0.5 * busy, 0.5, 0.86) : 0.66;
-  const wash = clampTo((0.74 - lo) / Math.max(0.05, 0.92 - lo) + 0.2 * busy, 0.45, 0.88);
+  const wash = clampTo((0.78 - lo) / Math.max(0.05, 0.92 - lo) + 0.2 * busy, 0.45, 0.88);
   const reachD = `${Math.round(50 + 20 * pale)}%`, reachL = `${Math.round(50 + (18 * (wash - 0.45)) / 0.43)}%`;
   return {
     '--tint-0': withAlpha(calm, fade), '--tint-1': withAlpha(calm, fade * (0.72 + 0.2 * pale)), '--reach-d': reachD,
