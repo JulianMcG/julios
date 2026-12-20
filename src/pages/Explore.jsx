@@ -284,12 +284,12 @@ function pictureTone(src) {
           // brightness and spread, and the picture's own colour there: its main hue (the
           // strongest band of hues, weighted by how colourful each pixel is, so grey and
           // near-white pixels count for little)
-          let sum = 0, sq = 0, n = 0, cw = 0;
+          let sum = 0, sq = 0, n = 0, cw = 0, dim = 0;
           const bins = Array.from({ length: 24 }, () => [0, 0, 0, 0]);   // weight, cos, sin, saturation
           for (let i = 0; i < px.length; i += 4) {
             const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
             const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            sum += l; sq += l * l; n++;
+            sum += l; sq += l * l; n++; if (l < 0.22) dim++;
             const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min;
             if (c < 0.04) continue;
             let h = max === r ? ((g - b) / c) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
@@ -309,7 +309,7 @@ function pictureTone(src) {
             // (how colourful the picture is there overall: a mostly grey one stays nearly grey)
             sat = (sel.reduce((t, x) => t + x[3], 0) / top) * Math.min(1, cw / n / 0.12);
           }
-          done({ mean, busy, hue, sat });
+          done({ mean, busy, hue, sat, dim: dim / n });   // (dim: the share of the corner that is near-dark)
         } catch { done(null); }
       };
       img.onerror = () => done(null);
