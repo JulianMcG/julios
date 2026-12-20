@@ -343,19 +343,20 @@ function useFade(src, colors) {
     ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7)]
     : deepAccent(colors);
   const base = hslHex(h, s, 0.5), c = tabColors(base);
-  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
+  const deep = c['--fresh-deep'], paleTone = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
   const calm = mixHex(deep, '#121317', 0.45);   // (dark mode: the accent, toned down)
-  // How much fade the words need: enough that the brightest spots behind them (dark mode,
-  // white words) come down to a dark enough level, or the darkest spots (light mode, dark
-  // words) come up to a light enough one, with a little more for a busy picture. A paler
-  // or busier picture also gets the fade held strong further out, over all the words.
-  const busy = tone ? tone.busy : 0.15, hi = tone ? tone.hi : 0.7, lo = tone ? tone.lo : 0.3;
-  const fade = clampTo((hi - 0.16) / Math.max(0.05, hi - 0.03) + 0.25 * busy, 0.45, 0.92);
-  const wash = clampTo((0.78 - lo) / Math.max(0.05, 0.92 - lo) + 0.25 * busy, 0.45, 0.92);
-  const reach = (a) => `${Math.round(50 + (18 * (a - 0.45)) / 0.47)}%`;
+  // How much fade the words need. Dark mode (white words): more over a paler or busier
+  // picture, and over a pale one it also holds strong further out, across all the words.
+  // Light mode (dark words): enough that the darkest spots behind the words come up to a
+  // light enough level, a little more for a busy picture, held out further the more it needs.
+  const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15, lo = tone ? tone.lo : 0.3;
+  const pale = clampTo((mean - 0.35) / 0.35, 0, 1);
+  const fade = tone ? clampTo(0.5 + 0.6 * (mean - 0.2) + 0.5 * busy, 0.5, 0.86) : 0.66;
+  const wash = clampTo((0.74 - lo) / Math.max(0.05, 0.92 - lo) + 0.2 * busy, 0.45, 0.88);
+  const reachD = `${Math.round(50 + 20 * pale)}%`, reachL = `${Math.round(50 + (18 * (wash - 0.45)) / 0.43)}%`;
   return {
-    '--tint-0': withAlpha(calm, fade), '--tint-1': withAlpha(calm, fade * 0.85), '--reach-d': reach(fade),
-    '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.85), '--reach-l': reach(wash),
+    '--tint-0': withAlpha(calm, fade), '--tint-1': withAlpha(calm, fade * (0.72 + 0.2 * pale)), '--reach-d': reachD,
+    '--wash-0': withAlpha(paleTone, wash), '--wash-1': withAlpha(paleTone, wash * 0.85), '--reach-l': reachL,
     '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
     // a really dark picture keeps the dark fade and white words in light mode too
     dark: !!tone && (tone.mean < 0.3 || tone.dim > 0.45),
