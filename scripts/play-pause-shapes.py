@@ -1,3 +1,7 @@
+# Prints the pause and play shapes used in src/player/playPauseShapes.js (as JSON, to paste in).
+# Usage: node -e "import('@lisse/core/path').then(m => console.log(m.generatePath(3.4, 17, { radius: 1.7, smoothing: 0.6 })))" > capsule.txt
+#        python3 scripts/play-pause-shapes.py capsule.txt 2.6
+
 import math, re, sys, json
 
 N = 48
