@@ -1,5 +1,5 @@
 // Shared building blocks: squircle shapes, icons, avatar.
-import { forwardRef, useRef } from 'react';
+import { forwardRef, useId, useRef } from 'react';
 import { useSmoothCorners } from '@lisse/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CheckmarkBadge01Icon } from '@hugeicons/core-free-icons';
@@ -29,6 +29,36 @@ export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 
 export function Icon({ icon, size = 20, stroke = 1.8, ...rest }) {
   return <HugeiconsIcon icon={icon} size={size} strokeWidth={stroke} color="currentColor" {...rest} />;
 }
+
+// A filled icon, for a button that's on (like the selected tab in the sidebar).
+// Hugeicons' solid set isn't in the free package, so these are drawn from the
+// free outlines (see src/player/glyphs.js). `solid` parts are filled out to the
+// outline's own outer edge (filled and stroked at the same width), so the filled
+// icon is exactly the size of its outline; `line` parts stay lines; `cut` parts
+// are cut out of the solid ones, so whatever is behind shows through.
+export function Glyph({ shape, size = 20, stroke = 1.8, ...rest }) {
+  const id = useId();
+  const draw = (parts, look) => parts?.map(([Tag, a], i) => {
+    // (the outline's own colours and widths give way to ours; `w` sets a part's own width)
+    const { key: _k, stroke: _s, strokeWidth: _sw, fill, w, ...attrs } = a;
+    return <Tag key={`${look}${i}`} {...attrs} {...LOOKS[look](w ?? stroke, fill)} />;
+  });
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <mask id={id} maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">
+        {draw(shape.solid, 'solid')}{draw(shape.line, 'line')}{draw(shape.cut, 'cut')}
+      </mask>
+      <rect x="-2" y="-2" width="28" height="28" fill="currentColor" mask={`url(#${id})`} />
+    </svg>
+  );
+}
+const ROUND = { strokeLinecap: 'round', strokeLinejoin: 'round' };
+const LOOKS = {
+  solid: (w) => ({ fill: '#fff', stroke: '#fff', strokeWidth: w, ...ROUND }),
+  line: (w) => ({ fill: 'none', stroke: '#fff', strokeWidth: w, ...ROUND }),
+  // a cut is a line by default, or a hole when it says fill
+  cut: (w, fill) => ({ fill: fill ? '#000' : 'none', stroke: '#000', strokeWidth: fill ? 0 : w, ...ROUND }),
+};
 
 // Someone's username, with a blue check if they're verified.
 const CHECK = CheckmarkBadge01Icon.map(([tag, a], i) => [tag, { ...a, ...(i ? { stroke: '#fff', strokeWidth: 2.2 } : { stroke: 'none', strokeWidth: 0, fill: '#0a84ff' }) }]);

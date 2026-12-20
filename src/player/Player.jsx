@@ -16,11 +16,12 @@ import { EMULATOR, markPlayed } from '../emulations.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  PlayIcon, FullScreenIcon, MinimizeScreenIcon,
+  PlayIcon, PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Tv01Icon,
 } from '@hugeicons/core-free-icons';
-import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
+import { Glyph, Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
+import { DpadSolid, FloppySolid, InfoSolid, MutedSolid, PauseSolid, PlaySolid, TvSolid, VolumeSolid } from './glyphs.js';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
@@ -35,6 +36,8 @@ const EASE_SOFT = 'cubic-bezier(0.45, 0, 0.2, 1)';   // gentle in-out for the ba
 const CLOSE_MS = 440;
 const PANELS = '.profile-menu, .fav-pop';   // panels that open from the bar
 const THUMB_RADIUS = 12;
+// a bar button's icon: its outline, or filled while the button is on (see glyphs.js)
+const BarIcon = ({ icon, solid, on }) => (on ? <Glyph shape={solid} size={20} /> : <Icon icon={icon} size={20} />);
 const FRAME_RADIUS = 14;
 
 function targetRect(immersive, side) {
@@ -450,6 +453,37 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     return () => window.removeEventListener('pointermove', move);
   }, [immersive, side]);
 
+  // ---- a crowded sidebar ---------------------------------------------------
+  // In the sidebar, on a short window, pause and mute could push the bottom of the
+  // bar off the screen. Then they move into the ... menu instead.
+  const [crowded, setCrowded] = useState(false);     // the sidebar is taller than the window
+  const compact = side && crowded;
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
+  // (Julio's Emulator's own library has nothing playing to pause)
+  const pausable = canControl && game.slug !== EMULATOR;
+  const onBar = pausable && !compact;
+  useLayoutEffect(() => {
+    if (!side) { setCrowded(false); return undefined; }
+    const bar = barRef.current;
+    const measure = () => {
+      // (the tabs only open up for a moment on hover: wait for them to close)
+      if (bar.querySelector('.side-tabs.wide')) return;
+      const css = getComputedStyle(bar);
+      const kids = [...bar.children].filter((el) => !/absolute|fixed/.test(getComputedStyle(el).position) && el.offsetHeight > 0);
+      let need = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + (parseFloat(css.rowGap) || 0) * (kids.length - 1)
+        + kids.reduce((sum, el) => sum + el.offsetHeight, 0);
+      // count the two buttons the menu took, or they'd come straight back
+      if (compactRef.current && pausable) need += 2 * (bar.querySelector('.ctl-pill button')?.offsetHeight || 0);
+      setCrowded(need > bar.clientHeight + 0.5);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    [...bar.children].forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [side, pausable]);
+
   // ---- Julio's Emulator: its buttons live in the bar, not over the game ------------
   // (the emulator page offers window.__juliosEmu once a game of yours is playing)
   const emu = () => { try { return iframe.current?.contentWindow?.__juliosEmu || null; } catch { return null; } };
@@ -494,8 +528,9 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     { id: 'saves', icon: FloppyDiskIcon, title: 'Save anywhere', text: 'Keep the exact moment you’re at and jump back to it later. Saves made inside the game stay too.' },
     { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
     { id: 'filter', icon: Tv01Icon, title: filterName, text: filterName === 'CRT' ? 'The glow and scanlines of an old TV. Turn it off for a sharp picture.' : 'The look of the console’s own screen. Turn it off for a sharp picture.' },
+    ...(onBar ? [{ id: 'play', icon: PauseIcon, title: 'Pause and mute', text: 'Stop the game for a moment, or turn its sound off. Your game waits right where you left it.' }] : []),
     { id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: side ? 'Play bigger. Move to the left edge to bring this bar back.' : 'Play bigger. Move to the top of the screen to bring this bar back.' },
-    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: 'Pause, mute and restart are in here.' },
+    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: compact ? 'Pause, mute, restart and more are in here.' : 'Restart the game, copy its link and more are in here.' },
   ];
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
   const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
@@ -565,20 +600,32 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
               {game.slug === EMULATOR && (
                 <Squircle as="button" radius={17} type="button" onClick={() => { seeInfo(); pop('info'); }} title="Info" aria-label="Info about Julio’s Emulator" aria-expanded={menu === 'info'} className={`${menu === 'info' ? 'on' : ''}${infoNew ? ' has-news' : ''}`}>
-                  <Icon icon={InformationCircleIcon} size={20} />
+                  <BarIcon icon={InformationCircleIcon} solid={InfoSolid} on={menu === 'info'} />
                 </Squircle>
               )}
               {game.emulation && <>
                 <Squircle as="button" radius={17} type="button" data-tour="saves" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
-                  <Icon icon={FloppyDiskIcon} size={20} />
+                  <BarIcon icon={FloppyDiskIcon} solid={FloppySolid} on={menu === 'saves'} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" data-tour="controls" onClick={() => pop('controls')} title="Controls" aria-label="Controls" aria-expanded={menu === 'controls'} className={menu === 'controls' ? 'on' : ''}>
-                  <Icon icon={GamepadDirectionalIcon} size={20} />
+                  <BarIcon icon={GamepadDirectionalIcon} solid={DpadSolid} on={menu === 'controls'} />
                 </Squircle>
                 <Squircle as="button" radius={17} type="button" data-tour="filter" onClick={toggleCrt} title={crt ? `Turn off the ${filterName} look` : `${filterName} look`} aria-label={`${filterName} look`} aria-pressed={crt} aria-disabled={!emuReady || undefined} className={crt ? 'on' : ''}>
-                  <Icon icon={Tv01Icon} size={20} />
+                  <BarIcon icon={Tv01Icon} solid={TvSolid} on={crt} />
                 </Squircle>
               </>}
+              {/* pause and mute: on the bar for games that can be paused and muted from here
+                  (not games from other websites); always solid, like any player's */}
+              {onBar && (
+                <span className="ctl-pair" data-tour="play">
+                  <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? `Resume ${game.name}` : `Pause ${game.name}`}>
+                    <Glyph shape={paused ? PlaySolid : PauseSolid} size={20} />
+                  </Squircle>
+                  <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
+                    <Glyph shape={muted ? MutedSolid : VolumeSolid} size={20} />
+                  </Squircle>
+                </span>
+              )}
               <Squircle as="button" radius={17} type="button" data-tour="fullscreen" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
               </Squircle>
@@ -606,8 +653,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   onControls={game.emulation ? () => setMenu('controls') : undefined}
                   // and a way to see the walkthrough again
                   onTour={game.emulation ? () => { setMenu(false); setTour(true); } : undefined}
-                  // pause and mute live in this menu (a game on another website can't be paused or muted from here)
-                  controls={canControl ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: toggleMute } : null}
+                  // pause and mute move into this menu only when the sidebar has no room for them
+                  controls={canControl && !onBar ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: toggleMute } : null}
                 />
               )}
             </AnimatePresence>

@@ -551,6 +551,8 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .ctl-pill button:hover, .ctl-pill button.on { background: rgb(var(--ink) / 0.1); }
 /* Julio's Emulator: save, load and controls sit before full screen, set off by a thin line */
 .ctl-pill button[aria-disabled] { opacity: 0.35; cursor: default; }
+/* pause and mute travel as a pair (the walkthrough points at both at once) */
+.ctl-pair { display: flex; flex-direction: inherit; }
 .ctl-pill button[aria-disabled]:hover { background: none; }
 
 .frame { position: absolute; z-index: 2; }
