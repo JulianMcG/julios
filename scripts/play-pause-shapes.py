@@ -1,7 +1,3 @@
-# Prints the pause and play shapes used in src/player/playPauseShapes.js (as JSON, to paste in).
-# Usage: node -e "import('@lisse/core/path').then(m => console.log(m.generatePath(4, 15, { radius: 2, smoothing: 0.6 })))" > capsule.txt
-#        python3 scripts/play-pause-shapes.py capsule.txt 2.6
-
 import math, re, sys, json
 
 N = 48
@@ -132,15 +128,15 @@ def fmt(p):
 
 cap = parse(open(sys.argv[1]).read())
 bar = resample(cap)
-left = [(x + 5.5, y + 4.5) for x, y in bar]
-right = [(x + 14.5, y + 4.5) for x, y in bar]
+left = [(x + 5.8, y + 3.5) for x, y in bar]
+right = [(x + 14.8, y + 3.5) for x, y in bar]
 
 # play: a triangle with well rounded corners (visual extent about x 5.6–19.6, y 4–20),
 # cut down its middle; the halves overlap a little so no seam shows between them
 r = float(sys.argv[2]) if len(sys.argv) > 2 else 2.6
 tri = rounded_poly([(5.9, 3.2), (21.0, 12.0), (5.9, 20.8)], r)
 xs = [p[0] for p in tri]; ys = [p[1] for p in tri]
-X0, X1, Y0, Y1 = 5.6, 19.6, 4.2, 19.8
+X0, X1, Y0, Y1 = 5.1, 20.1, 3.5, 20.5
 tri = [(X0 + (x - min(xs)) * (X1 - X0) / (max(xs) - min(xs)), Y0 + (y - min(ys)) * (Y1 - Y0) / (max(ys) - min(ys))) for x, y in tri]
 xs = [p[0] for p in tri]; ys = [p[1] for p in tri]
 mid = (min(xs) + max(xs)) / 2
