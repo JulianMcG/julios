@@ -172,6 +172,8 @@ function ConceptPanel({ game: g, concept, onPlay, live }) {
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)` }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
       <ProgressiveBlur shape="corner wide" />
+      <div className="pdeep" />
+      <div className="pblend" />
       <div className="cc-copy">{body}</div>
     </Squircle>
   );

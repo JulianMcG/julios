@@ -771,22 +771,42 @@ img.icon-img { position: relative; }
 .ctl-pill .has-news::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 
 /* ---- Featured card concepts (preview only) ----------------------------------------- */
-/* progressive blur from the bottom-left corner: five layers, each stronger one covering
-   less. Each also darkens a touch, so the shade under the words follows the blur
-   exactly (no separate dark gradient, no shadows around letters). It only shows on the
-   selected card, and fades in as the card arrives in the middle. */
+/* progressive blur behind the words. It runs from the bottom-left along an angle set
+   per design (--ang), far enough (--reach) to sit behind every word, the icon and Play.
+   The first layers cover that whole area evenly; the strongest ones gather near the
+   corner. Each layer also lifts saturation, and a soft-light layer deepens it, so the
+   banner stays colourful under the words instead of going grey or muddy. Only the
+   selected card has it, fading in as the card reaches the middle. */
+.cc { --ang: 40deg; --reach: 58%; }
 .pblur { position: absolute; inset: 0; pointer-events: none; }
-.pblur > i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--b)) brightness(var(--l)); backdrop-filter: blur(var(--b)) brightness(var(--l));
+.pblur > i { position: absolute; inset: 0;
+  -webkit-backdrop-filter: blur(var(--b)) saturate(var(--sat)) brightness(var(--l)); backdrop-filter: blur(var(--b)) saturate(var(--sat)) brightness(var(--l));
+  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 26%));
   -webkit-mask-image: var(--m); mask-image: var(--m); opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s; }
-.cc.live .pblur > i { opacity: 1; transition-delay: 0.12s; }
-.pblur > i:nth-child(1) { --b: 1px;  --l: 0.93; --k: 0.86; }
-.pblur > i:nth-child(2) { --b: 3px;  --l: 0.9;  --k: 0.68; }
-.pblur > i:nth-child(3) { --b: 6px;  --l: 0.86; --k: 0.52; }
-.pblur > i:nth-child(4) { --b: 10px; --l: 0.82; --k: 0.36; }
-.pblur > i:nth-child(5) { --b: 16px; --l: 0.8;  --k: 0.22; }
-.pblur.corner > i { --m: radial-gradient(ellipse 95% 140% at 0% 100%, #000 calc(var(--k) * 58%), transparent calc(var(--k) * 58% + 30%)); }
-.pblur.corner.wide > i { --m: radial-gradient(ellipse 125% 170% at 0% 100%, #000 calc(var(--k) * 60%), transparent calc(var(--k) * 60% + 30%)); }
-@media (prefers-reduced-motion: reduce) { .pblur > i { transition: none; } }
+.pblur > i:nth-child(1) { --b: 2px;  --sat: 1.25; --l: 0.96; --k: 1; }
+.pblur > i:nth-child(2) { --b: 4px;  --sat: 1.15; --l: 0.95; --k: 0.95; }
+.pblur > i:nth-child(3) { --b: 8px;  --sat: 1.1;  --l: 0.95; --k: 0.85; }
+.pblur > i:nth-child(4) { --b: 14px; --sat: 1.05; --l: 0.95; --k: 0.62; }
+.pblur > i:nth-child(5) { --b: 22px; --sat: 1.05; --l: 0.95; --k: 0.38; }
+/* soft light: a gentle deepening that keeps the colours (black in soft light darkens
+   and adds contrast without greying), the same shape as the blur */
+.pblend { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s;
+  background: linear-gradient(var(--ang), rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.7) calc(var(--reach) * 0.85), transparent calc(var(--reach) + 26%)); }
+/* and a light multiply for a touch more depth right behind the words */
+.pdeep { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.6s cubic-bezier(.32,.72,0,1) 0.05s;
+  background: linear-gradient(var(--ang), rgba(40, 40, 48, 0.55) 0%, rgba(40, 40, 48, 0.35) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 22%)); }
+.cc.live :is(.pblur > i, .pblend, .pdeep) { opacity: 1; transition-delay: 0.12s; }
+@media (prefers-reduced-motion: reduce) { :is(.pblur > i, .pblend, .pdeep) { transition: none; } }
+
+/* each design's angle and reach, to cover where its words sit */
+.cc-a  { --ang: 18deg; --reach: 60%; }   /* Corner: a wide, low block */
+.cc-s5 { --ang: 18deg; --reach: 62%; }   /* Mix 3 */
+.cc-c  { --ang: 62deg; --reach: 64%; }   /* Stack: a tall column on the left */
+.cc-s1 { --ang: 62deg; --reach: 66%; }   /* Stack 2 */
+.cc-s3 { --ang: 62deg; --reach: 66%; }   /* Stack 3 */
+.cc-s2 { --ang: 40deg; --reach: 64%; }   /* Mix 1 */
+.cc-s4 { --ang: 32deg; --reach: 64%; }   /* Mix 2 */
+.cc-s6 { --ang: 22deg; --reach: 62%; }   /* Mix 4 */
 
 .cc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; opacity: var(--words, 1); will-change: opacity; }
 .flow-card:not(.on) .cc-copy { pointer-events: none; }
