@@ -81,3 +81,9 @@ export function tabColors(hex = '#2c2d35') {
   }
   return made.get(hex);
 }
+
+// a dark shade of a colour, for words over a pale wash of it (Featured cards in light mode)
+export function accentInk(hex = '#2c2d35') {
+  const [C, H] = oklch(hex);
+  return fit(0.3, C < 0.02 ? C : clamp(C * 1.2, 0.05, 0.13), H);   // (a grey stays grey)
+}

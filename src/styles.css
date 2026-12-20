@@ -834,3 +834,10 @@ img.icon-img { position: relative; }
 /* the bar's More button, when its menu has something new (Julio's Emulator's Info) */
 .ctl-pill .has-news { position: relative; }
 .ctl-pill .has-news::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+
+/* preview only: the light / dark switch */
+.cs-bar { position: fixed; z-index: 1000; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 2px; padding: 6px; border-radius: 16px;
+  background: rgba(20, 21, 25, 0.86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.cs-btn { height: 32px; padding: 0 14px; border-radius: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; }
+.cs-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.cs-btn.on { color: #111; background: #fff; }

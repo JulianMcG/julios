@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
-import { getState, useStore } from '../store.js';
+import { getState, setState, useStore } from '../store.js';
 import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -8,7 +8,7 @@ import { dailyPicks, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
-import { NEW_ENOUGH, newest, tabColors } from '../fresh.js';
+import { NEW_ENOUGH, accentInk, newest, tabColors } from '../fresh.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
@@ -355,8 +355,8 @@ function useFade(src, colors) {
   const [h, s] = tone && tone.hue != null
     ? [Math.round(tone.hue), tone.sat < 0.03 ? tone.sat : clampTo(tone.sat * 1.5, 0.35, 0.7)]
     : deepAccent(colors);
-  const c = tabColors(hslHex(h, s, 0.5));
-  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = c['--fresh-light-word'];
+  const base = hslHex(h, s, 0.5), c = tabColors(base);
+  const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base);
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
   const fade = tone ? clampTo(0.35 + 1.1 * (mean - 0.2) + 0.9 * busy, 0.35, 1) : 0.7;
   const shade = tone ? clampTo(1.6 * (mean - 0.3) + 0.7 * busy, 0.1, 0.7) : 0.2;
@@ -366,8 +366,20 @@ function useFade(src, colors) {
     '--tint-0': withAlpha(deep, shade), '--tint-1': withAlpha(deep, shade * 0.75),
     '--soft-0': withAlpha(deep, fade * 0.9), '--soft-1': withAlpha(deep, fade * 0.65),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
-    '--ink': ink, '--ink-2': withAlpha(ink, 0.82),
+    '--ink': ink, '--ink-2': withAlpha(ink, 0.88),
   };
+}
+
+// Preview only (featured-light-ink branch): a light / dark switch for checking the cards.
+function ThemeSwitch() {
+  const theme = useStore((st) => st.theme);
+  return (
+    <div className="cs-bar" role="toolbar" aria-label="Theme">
+      {['light', 'dark'].map((t) => (
+        <button key={t} type="button" className={`cs-btn${theme === t ? ' on' : ''}`} onClick={() => setState({ theme: t })}>{t === 'light' ? 'Light mode' : 'Dark mode'}</button>
+      ))}
+    </div>
+  );
 }
 
 export default function Explore({ data, category }) {
@@ -415,6 +427,7 @@ export default function Explore({ data, category }) {
         <h1 className="hero-title">Explore</h1>
       </header>
       <Featured data={data} />
+      <ThemeSwitch />
       {/* (signed out, Explore is the home page, so your own emulated games show here) */}
       {!signedIn && <MyEmulations data={data} />}
       {shown.map((r) => <Row key={r.key} title={r.title} games={r.games} seeAll={r.seeAll} />)}
