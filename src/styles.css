@@ -272,14 +272,14 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
    as strong as the picture needs). No blur and no blend modes, so it costs nothing to draw.
    Every card in the row has it */
 .fc-fade { position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(var(--ang), var(--tint-0, rgb(0 0 0 / 0.6)) 0%, var(--tint-1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+  background: linear-gradient(var(--ang), var(--tint-0, rgb(0 0 0 / 0.6)) 0%, var(--tint-1, rgb(0 0 0 / 0.45)) calc(var(--reach-d, var(--reach)) * 0.8), transparent calc(var(--reach-d, var(--reach)) + 30%)); }
 /* the icon gets a soft shadow, to lift it off the picture */
 .fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.3)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.2)); }
 /* light mode, like the labels: a pale wash of the picture's colour behind the words, and
    the words in a dark shade of it (the wash only shows on the selected card, so the side
    cards keep their own look) */
 [data-theme='light'] .fc:not(.dark) .fc-fade {
-  background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 26%)); }
+  background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach-l, var(--reach)) * 0.8), transparent calc(var(--reach-l, var(--reach)) + 26%)); }
 [data-theme='light'] .fc:not(.dark) .fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.16)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.12)); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) .fc-title { color: var(--fc-ink); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--fc-ink-2); }
