@@ -369,7 +369,7 @@ function useFade(src, colors) {
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
     '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
     // a really dark picture keeps the dark fade and white words in light mode too
-    dark: !!tone && tone.mean < 0.3,
+    dark: !!tone && (tone.mean < 0.3 || tone.dim > 0.45),
   };
 }
 
