@@ -11,13 +11,16 @@ import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
 import { EMULATOR, markPlayed } from '../emulations.js';
+import TouchPad from './TouchPad.jsx';
+import { TOUCH, emulatorAspect, emulatorLayout } from '../touchControls.js';
+import { safeArea, useDevice } from '../device.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
 // while animating, and reverses back into the thumbnail when closed.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   PauseIcon, FullScreenIcon, MinimizeScreenIcon,
-  MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
+  MoreHorizontalIcon, MoreVerticalIcon, Search01Icon, ArrowLeft01Icon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
@@ -42,9 +45,28 @@ const THUMB_RADIUS = 12;
 const DPAD = 22;
 const FRAME_RADIUS = 14;
 
-function targetRect(immersive, side) {
+// Phones: the bar is a slim row along the top (held upright), or a rail down the left
+// side (on its side), and the game takes all the rest. With on-screen controls on an
+// upright phone, the game gets the top of the screen, just as tall as its shape needs,
+// and the controls the bottom (at least DECK of it).
+const PBAR = 56;
+const RAIL = 62;
+const DECK = 320;
+const PHONE_BEZEL = 8;
+function targetRect(immersive, side, m) {
   const w = window.innerWidth, h = window.innerHeight;
   if (immersive) return { top: 0, left: 0, width: w, height: h };
+  if (m) {
+    const s = m.safe;
+    if (m.landscape) {
+      const left = RAIL + s.left, right = Math.max(PHONE_BEZEL, s.right);
+      return { top: PHONE_BEZEL, left, width: w - left - right, height: h - PHONE_BEZEL * 2 };
+    }
+    const top = PBAR + s.top, width = w - PHONE_BEZEL * 2;
+    let height = h - top - Math.max(PHONE_BEZEL, s.bottom);
+    if (m.deck) height = Math.round(Math.max(Math.min(height - DECK, width / m.aspect), width * 0.5));
+    return { top, left: PHONE_BEZEL, width, height };
+  }
   if (side) return { top: BEZEL, left: SIDE, width: w - SIDE - BEZEL, height: h - BEZEL * 2 };
   return { top: BAR, left: BEZEL, width: w - BEZEL * 2, height: h - BAR - BEZEL };
 }
@@ -98,10 +120,26 @@ function cardRect(slug) {
   return rectOf(r);
 }
 
-export default function Player({ game, fromRect, swap, onClosed, onNavigate, onSwitch, closing }) {
+export default function Player({ game, fromRect, swap, onClosed, onNavigate, onSwitch, onClose, closing }) {
   const [spot, setSpot] = useState(false);       // spotlight search over the game
   const user = useStore((s) => s.user);
-  const side = useStore((s) => s.navPosition) === 'left';
+  const dev = useDevice();
+  const phone = dev.phone;
+  const rail = phone && dev.landscape;       // a phone on its side: the bar runs down the left
+  const side = useStore((s) => s.navPosition) === 'left' && !phone;
+  // ---- on-screen controls (phones and tablets) ---------------------------------
+  // For games that need a keyboard and run on Julio's own pages (src/touchControls.js),
+  // and for your own games in Julio's Emulator. They can be turned off in the ... menu.
+  const [padOn, setPadOn] = useState(() => { try { return localStorage.getItem('julios:touch-controls') !== '0'; } catch { return true; } });
+  const togglePad = () => setPadOn((v) => { try { localStorage.setItem('julios:touch-controls', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
+  const shape = game.emulation ? { aspect: emulatorAspect(game.core) } : (!game.external && TOUCH[game.slug]) || null;
+  const padWanted = dev.touch && !!shape;
+  // an upright phone keeps the bottom of the screen for them from the start, so the game never jumps
+  const deck = padWanted && padOn && phone && !dev.landscape;
+  const metrics = phone ? { phone: true, landscape: dev.landscape, safe: safeArea(), deck, aspect: shape?.aspect || 4 / 3 } : null;
+  const mRef = useRef(metrics);
+  mRef.current = metrics;
+  const rectFor = (imm, sd) => targetRect(imm, sd, mRef.current);
   const favorites = useStore((s) => s.favorites);
   const ambientSaved = useStore((s) => s.ambient);
   // turned on or off from the ... menu: only for this game, this time
@@ -139,7 +177,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     );
   }, [ghost]);
   const iframe = useRef(null);
-  const [box, setBox] = useState(() => targetRect(false, side));
+  const [box, setBox] = useState(() => rectFor(false, side));
   const [phase, setPhase] = useState('opening');   // opening | open | closing
   const [loaded, setLoaded] = useState(false);
   // Start loading the game as the opening motion settles: loading it on the
@@ -170,7 +208,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // the icon glides to the centre.
   useLayoutEffect(() => {
     const frame = frameRef.current, icon = iconRef.current;
-    const b = targetRect(false, side);
+    const b = rectFor(false, side);
     const start = rectOf(fromRect);
     let anim;
     if (swap) {
@@ -210,7 +248,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const opening = dir === 'open';
     const opts = { duration: opening ? OPEN_MS : CLOSE_MS, easing: opening ? EASE_SOFT : EASE, fill: opening ? 'none' : 'forwards' };
     const bar = barRef.current;
-    const n = navRects();
+    const n = phone ? null : navRects();
     // the page fades away behind the game instead of vanishing at once
     bgRef.current?.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
       { duration: opening ? OPEN_MS : CLOSE_MS, easing: 'ease', fill: opening ? 'none' : 'forwards' });
@@ -275,7 +313,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     wasSide.current = side;
     navMoved(true);
     if (immersive) return;
-    const o = boxRef.current, n = targetRect(false, side);
+    const o = boxRef.current, n = rectFor(false, side);
     setBox(n);
     if (getState().calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     frameRef.current?.animate([
@@ -286,11 +324,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
 
   // keep the frame sized to the window
   useEffect(() => {
-    const fit = () => setBox(targetRect(immersive, side));
+    const fit = () => setBox(rectFor(immersive, side));
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [immersive, side]);
+  }, [immersive, side, phone, dev.landscape, deck]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the ... menu closes on a click anywhere else, a click into the game (the page
   // loses focus to it), or Escape (which then doesn't also close the game)
@@ -464,7 +502,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   compactRef.current = compact;
   // (Julio's Emulator's own library has nothing playing to pause)
   const pausable = canControl && game.slug !== EMULATOR;
-  const onBar = pausable && !compact;
+  const onBar = pausable && !compact && !phone;
   useLayoutEffect(() => {
     if (!side) { setCrowded(false); return undefined; }
     const bar = barRef.current;
@@ -514,6 +552,25 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     try { setCrt(!!emu().crt()); setFilterName(emu().filterName?.() || 'CRT'); } catch { setCrt(false); }
   }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleCrt = () => { try { setCrt(emu().setCrt(!crt)); } catch { /* not started yet */ } };
+  // the console's own controller, once the game is running
+  const [emuPad, setEmuPad] = useState(null);
+  useEffect(() => {
+    if (!emuReady) { setEmuPad(null); return; }
+    try { const p = emu().pad(); setEmuPad(emulatorLayout(p.core, p.list)); } catch { setEmuPad(null); }
+  }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const padLayout = padWanted ? (game.emulation ? emuPad : shape) : null;
+  // a press goes to the emulator, or to the game's page as a key (see /bridge.js)
+  const send = useCallback((key, down) => {
+    if (typeof key === 'number') { try { emu()?.press(key, down); } catch { /* not started */ } return; }
+    try { iframe.current?.contentWindow?.__julios?.press(key, down); } catch { /* gone */ }
+    // (the game keeps the keyboard: if something of ours took it, hand it back)
+    if (down && document.activeElement !== iframe.current) focusGame();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // paused or covered: let go of anything still held
+  useEffect(() => {
+    if (!paused && !menu && !spot) return;
+    try { iframe.current?.contentWindow?.__julios?.releaseAll(); } catch { /* gone */ }
+  }, [paused, menu, spot]);
   // the first time one of your games starts: a quick walk through the buttons along the top
   const TOUR_SEEN = 'julios:emulator-tour-seen-3';   // (bumped: the new walkthrough plays once more for anyone who saw the first one)
   const [tour, setTour] = useState(false);
@@ -525,12 +582,14 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     try { if (!localStorage.getItem(TOUR_SEEN)) setTour(true); } catch { /* private mode: skip it */ }
   }, [game.emulation, emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const endTour = useCallback(() => { setTour(false); try { localStorage.setItem(TOUR_SEEN, '1'); } catch { /* private mode */ } setTimeout(focusGame, 0); }, [focusGame]);
-  const tourIntro = { title: `${game.name} is ready`, text: side ? 'Everything for your game lives in the bar on the left. Here’s a quick look before you play.' : 'Everything for your game lives in the bar up top. Here’s a quick look before you play.' };
+  // (full screen: iPhones only let videos go full screen, so there it's left out)
+  const canFull = typeof document !== 'undefined' && document.fullscreenEnabled !== false && !!document.documentElement.requestFullscreen;
+  const tourIntro = { title: `${game.name} is ready`, text: side || rail ? 'Everything for your game lives in the bar on the left. Here’s a quick look before you play.' : 'Everything for your game lives in the bar up top. Here’s a quick look before you play.' };
   const tourSteps = [
     { id: 'saves', icon: FloppyDiskIcon, title: 'Save anywhere', text: 'Keep the exact moment you’re at and jump back to it later. Saves made inside the game stay too.' },
-    { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
+    { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: padWanted ? 'The buttons on the screen are your controller. With a keyboard, see which key does what and change any of them here.' : 'See which key does what, and change any of them.' },
     ...(onBar ? [{ id: 'play', icon: PauseIcon, title: 'Pause and mute', text: 'Stop the game for a moment, or turn its sound off. Your game waits right where you left it.' }] : []),
-    { id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: side ? 'Play bigger. Move to the left edge to bring this bar back.' : 'Play bigger. Move to the top of the screen to bring this bar back.' },
+    ...(!canFull ? [] : [{ id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: side ? 'Play bigger. Move to the left edge to bring this bar back.' : 'Play bigger. Move to the top of the screen to bring this bar back.' }]),
     { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: compact ? 'Pause, mute, the screen filter, restart and more are in here.' : 'The screen filter, restart and more are in here.' },
   ];
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
@@ -539,7 +598,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const pop = (name) => setMenu((v) => (v === name ? false : name));
 
   const favorite = favorites.includes(counts);
-  const showBar = !immersive || barPeek || menu;
+  const showBar = !immersive || barPeek || menu || phone;
 
   return (
     <div className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}`}>
@@ -566,13 +625,23 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       <motion.header
         ref={barRef}
         onClick={barClicked}
-        className={`player-bar${side ? ' player-side' : ''}${immersive ? ' floating' : ''}${glow ? ' glow' : ''}`}
+        className={`player-bar${side ? ' player-side' : ''}${phone ? ' phone' : ''}${rail ? ' rail' : ''}${immersive ? ' floating' : ''}${glow ? ' glow' : ''}`}
         initial={false}
-        animate={side ? { opacity: showBar ? 1 : 0, x: showBar ? 0 : -SIDE, y: 0 } : { opacity: showBar ? 1 : 0, y: showBar ? 0 : -BAR, x: 0 }}
+        animate={side || rail ? { opacity: showBar ? 1 : 0, x: showBar ? 0 : -SIDE, y: 0 } : { opacity: showBar ? 1 : 0, y: showBar ? 0 : -BAR, x: 0 }}
         transition={{ duration: 0.25 }}
       >
+        {phone ? (
+          // phones: back to where you were, and the game's name
+          <>
+            <Squircle as="button" radius={20} type="button" className="p-back" onClick={() => (onClose ? onClose() : onNavigate('/'))} aria-label={`Close ${game.name}`}>
+              <Icon icon={ArrowLeft01Icon} size={22} stroke={2} />
+            </Squircle>
+            {!rail && <span className="p-title">{game.name}</span>}
+          </>
+        ) : (
         <button type="button" className="nav-logo" onClick={() => onNavigate('/')} aria-label="Julio's home">{side ? <LogoMark /> : <><Logo />{light && <Logo light className="logo-page" aria-hidden="true" />}</>}</button>
-        {side ? (
+        )}
+        {phone ? null : side ? (
           <SideTabs
             items={navItems(user)}
             active={null}
@@ -620,23 +689,25 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   </Squircle>
                 </span>
               )}
-              <Squircle as="button" radius={17} type="button" data-tour="fullscreen" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
+              {canFull && <Squircle as="button" radius={17} type="button" data-tour="fullscreen" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
                 <Icon icon={immersive ? MinimizeScreenIcon : FullScreenIcon} size={20} />
-              </Squircle>
+              </Squircle>}
               <Squircle as="button" radius={17} type="button" data-tour="more" onClick={() => pop('more')} title="More" aria-label="More options" className={menu === 'more' ? 'on' : ''}>
-                <Icon icon={side ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
+                <Icon icon={side || rail ? MoreVerticalIcon : MoreHorizontalIcon} size={20} />
               </Squircle>
             </Squircle>
             <AnimatePresence>
               {tour && !menu && !immersive && phase === 'open' && <EmuTour key="tour" steps={tourSteps} intro={tourIntro} emu={emu} onDone={endTour} />}
-              {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side} ready={emuReady} onDone={() => setMenu(false)} />}
-              {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
+              {menu === 'saves' && <SavesMenu key="saves" emu={emu} game={game} side={side || rail} ready={emuReady} onDone={() => setMenu(false)} />}
+              {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side || rail} ready={emuReady} />}
               {(menu === 'more' || menu === 'info') && (
                 <MoreMenu
                   key={menu}
                   startPage={menu === 'info' ? 'info' : null}
                   game={game}
-                  side={side}
+                  side={side || rail}
+                  // phones and tablets: the buttons on the screen can be turned off (and back on)
+                  onscreen={padWanted ? { on: padOn, onToggle: togglePad } : null}
                   favorite={favorite}
                   onFavorite={() => actions.toggleFavorite(counts)}
                   ambient={ambient}
@@ -655,7 +726,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               )}
             </AnimatePresence>
           </div>
-          <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>
+          {!phone && <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>}
         </div>
       </motion.header>
 
@@ -719,7 +790,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         </div>
 
         <AnimatePresence>
-          {card && !paused && phase === 'open' && (
+          {card && !paused && phase === 'open' && !padLayout && (
             <motion.div
               className="k-bar-wrap"
               initial={{ opacity: 0, y: 16 }}
@@ -734,6 +805,23 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
           )}
         </AnimatePresence>
       </div>
+
+      {/* on-screen controls: below the game on an upright phone, over its corners otherwise */}
+      <AnimatePresence>
+        {padLayout && padOn && playing && phase === 'open' && !paused && (
+          <motion.div key="pad" className="tpad-wrap" initial={{ opacity: 0, y: deck && !immersive ? 24 : 0 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            transition={{ type: 'spring', stiffness: 380, damping: 36 }}>
+            <TouchPad
+              layout={padLayout}
+              send={send}
+              mode={deck && !immersive ? 'deck' : 'overlay'}
+              style={deck && !immersive
+                ? { top: box.top + box.height, left: 0, width: dev.width, height: dev.height - box.top - box.height }
+                : { top: box.top, left: box.left, width: box.width, height: box.height }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

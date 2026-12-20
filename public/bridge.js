@@ -250,7 +250,61 @@
     });
   }
 
+  // ---- on-screen controls (phones and tablets) --------------------------------
+  // The player's buttons press keys here, as if on a keyboard: the event goes to
+  // whatever the game is listening on (the thing it has focused, else its canvas or
+  // Flash player, reaching inside its shadow root), and bubbles up to the page and
+  // window from there. Old games read keyCode / which, newer ones key / code.
+  var KEYS = {
+    ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'],
+    Space: [32, ' '], Enter: [13, 'Enter'], Escape: [27, 'Escape'], ShiftLeft: [16, 'Shift'], ControlLeft: [17, 'Control'], Tab: [9, 'Tab']
+  };
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { KEYS['Key' + c] = [c.charCodeAt(0), c.toLowerCase()]; });
+  '0123456789'.split('').forEach(function (c) { KEYS['Digit' + c] = [c.charCodeAt(0), c]; });
+  var down = {};
+  function keyTarget() {
+    var a = document.activeElement;
+    if (a && a !== document.body && a !== document.documentElement && a.tagName !== 'IFRAME') return a;
+    var best = null, area = 0;
+    document.querySelectorAll('canvas, ruffle-player, ruffle-embed, ruffle-object, object, embed').forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.width * r.height > area) { area = r.width * r.height; best = el; }
+    });
+    if (best && best.shadowRoot) best = best.shadowRoot.activeElement || best.shadowRoot.querySelector('canvas') || best;
+    return best || document.body || document.documentElement;
+  }
+  function sendKey(type, code, k, t) {
+    var ev, ch = code === 'Enter' ? 13 : k[1].charCodeAt(0);
+    var n = type === 'keypress' ? ch : k[0];
+    try { ev = new KeyboardEvent(type, { key: k[1], code: code, keyCode: n, which: n, charCode: type === 'keypress' ? ch : 0, bubbles: true, cancelable: true, composed: true, view: window }); }
+    catch (e) { return; }
+    try {
+      Object.defineProperty(ev, 'keyCode', { get: function () { return n; } });
+      Object.defineProperty(ev, 'which', { get: function () { return n; } });
+      if (type === 'keypress') Object.defineProperty(ev, 'charCode', { get: function () { return n; } });
+    } catch (e) { /* (already right in this browser) */ }
+    t.dispatchEvent(ev);
+  }
+  // (two controls can hold the same key, like a d-pad's up and a Jump button: it's let
+  // go only once both are)
+  function press(code, isDown) {
+    var k = KEYS[code];
+    if (!k) return;
+    var n = down[code] || 0;
+    down[code] = Math.max(0, n + (isDown ? 1 : -1));
+    if (isDown ? n > 0 : n !== 1) return;
+    var t = keyTarget();
+    if (isDown && t.focus && document.activeElement !== t) { try { t.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+    sendKey(isDown ? 'keydown' : 'keyup', code, k, t);
+    // (some old games only listen for the character a key types)
+    if (isDown && (k[1].length === 1 || code === 'Enter')) sendKey('keypress', code, k, t);
+  }
+  // everything let go: the game was paused or closed with a finger still down
+  function releaseAll() { Object.keys(down).forEach(function (c) { if (down[c]) { down[c] = 1; press(c, false); } }); }
+
   window.__julios = {
+    press: press,
+    releaseAll: releaseAll,
     pause: function () {
       if (paused) return;
       pausedAt = origNow();

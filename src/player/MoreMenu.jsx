@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, FavouriteIcon, GameController01Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
@@ -52,7 +52,7 @@ function Item({ icon, name, children, ...rest }) {
   );
 }
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onTour, startPage = null }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onTour, onscreen, startPage = null }) {
   const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
   const copy = async () => {
@@ -103,6 +103,14 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
             <Item icon={RefreshIcon} name="Restart game" onClick={onRestart} />
             <Item icon={Link01Icon} name="Copy link" onClick={copy} />
             {onTour && <Item icon={HelpCircleIcon} name="Show the walkthrough" onClick={onTour} />}
+            {/* phones and tablets: the buttons on the screen */}
+            {onscreen && (
+              <Item icon={GameController01Icon} name="On-screen controls" role="switch" aria-checked={onscreen.on} onClick={onscreen.onToggle}>
+                <Squircle as="span" radius={11} className={`p-switch small${onscreen.on ? ' on' : ''}`} aria-hidden="true">
+                  <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
+                </Squircle>
+              </Item>
+            )}
             <Item icon={Sun03Icon} name="Ambient mode" role="switch" aria-checked={ambient} onClick={onAmbient}>
               <Squircle as="span" radius={11} className={`p-switch small${ambient ? ' on' : ''}`} aria-hidden="true">
                 <span className="p-knob"><Squircle as="span" radius={8.5} /></span>

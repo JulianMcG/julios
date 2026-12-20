@@ -1,6 +1,7 @@
 // `start`: the friend whose page it opens on.
 // Your panel: slides in from the side your picture is on. The nav's own tab pill
 // along the top, and one plain page of settings under it at a time.
+import { getDevice } from '../device.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -525,8 +526,9 @@ function Look({ st }) {
     <>
       <Shots title="Theme" value={st.theme} onChange={(theme) => setState({ theme })}
         options={[['dark', 'Dark', { look: 'dark', left }], ['light', 'Light', { look: 'light', left }], ['auto', 'Auto', { look: 'dark', left }, { look: 'light', left }]]} />
-      <Shots title="Menu" value={at} onChange={switchNav}
-        options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
+      {/* (phones always have the menu along the top, with tabs at the bottom) */}
+      {!getDevice().phone && <Shots title="Menu" value={at} onChange={switchNav}
+        options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />}
       <Group title="Games">
         <Toggle name="Ambient mode" note="A soft glow around the game" on={st.ambient} onChange={actions.toggleAmbient} />
       </Group>

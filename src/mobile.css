@@ -1,0 +1,174 @@
+/* ==========================================================================
+   Phones and tablets
+   .is-touch   a finger is the pointer (src/device.js)
+   .is-phone   a small screen, either way up
+   ========================================================================== */
+
+/* the phone's safe areas, read into JS by safeArea() */
+.safe-probe {
+  position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* no grey flash where a finger lands, and no press-and-hold menu on pictures */
+.is-touch { -webkit-tap-highlight-color: transparent; }
+.is-touch .card, .is-touch .card * { -webkit-touch-callout: none; }
+
+/* ---------- Pages on a phone ---------- */
+/* the logo and your picture along the top; the tabs move to the bottom */
+.is-phone .nav-top {
+  height: calc(80px + env(safe-area-inset-top)); align-items: flex-start;
+  padding: calc(18px + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+}
+.is-phone .nav-top .nav-center { display: none; }
+.is-phone .nav-top .nav-logo img { height: 34px !important; width: auto !important; }
+.is-phone .nav-top .signup-btn { height: 38px; padding: 0 17px; font-size: 14px; }
+.is-phone .page-inner {
+  padding-top: calc(84px + env(safe-area-inset-top));
+  padding-bottom: calc(118px + env(safe-area-inset-bottom));
+  padding-left: max(var(--lead), env(safe-area-inset-left));
+}
+.is-phone .search-wrap { width: calc(100% - var(--gutter)); margin-left: 0; transform: none; }
+.is-phone .see-all { flex: none; white-space: nowrap; }
+.is-phone .row-head h2 { font-size: 19px; min-width: 0; margin-right: 12px; }
+.is-phone .search-box { height: 54px; padding: 0 18px; }
+
+/* the tab bar: frosted glass floating over the bottom of the page */
+.tabbar-wrap {
+  position: fixed; z-index: 35; left: 0; right: 0; bottom: 0;
+  display: flex; justify-content: center; pointer-events: none;
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+}
+/* the page fades out under it, so cards don't run into it */
+.tabbar-wrap::before {
+  content: ''; position: absolute; inset: -40px 0 0; z-index: -1;
+  background: linear-gradient(rgb(var(--page) / 0), rgb(var(--page) / 0.8) 55%, rgb(var(--page) / 0.95));
+}
+.tabbar {
+  pointer-events: auto; display: flex; gap: 2px; padding: 6px;
+  background: rgb(36 37 44 / 0.72);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+[data-theme='light'] .tabbar { background: rgb(255 255 255 / 0.78); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06); }
+.tabbar-lift { filter: drop-shadow(0 8px 22px rgb(0 0 0 / 0.3)); }
+[data-theme='light'] .tabbar-lift { filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.1)); }
+.tab {
+  position: relative; width: 88px; height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--text-2); transition: color 0.15s;
+}
+.tab.on { color: var(--strong); }
+.tab:active .tab-icon { transform: scale(0.9); }
+.tab-icon { position: relative; z-index: 1; display: grid; transition: transform 0.12s; }
+.tab-name { position: relative; z-index: 1; font-size: 11.5px; line-height: 1; letter-spacing: 0.005em; }
+.tab-lit { position: absolute; inset: 0; }
+.tab-lit-fill { width: 100%; height: 100%; background: rgb(var(--ink) / 0.1); }
+
+/* things that only show on hover show all the time on a touch screen */
+.is-touch .card:hover .thumb-wrap { transform: none; }
+
+/* ---------- The player on a phone ---------- */
+/* held upright: a slim bar, back on the left, the game's name, its buttons on the right */
+.player-bar.phone {
+  height: calc(56px + env(safe-area-inset-top)); gap: 10px;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+}
+.player-bar.phone .player-right { gap: 0; margin-left: 0; }
+.p-back { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: var(--surface); color: var(--text); }
+.p-back:active { background: var(--surface-2); }
+.player-bar.glow .p-back { background: rgb(var(--ink) / 0.06); }
+.p-title {
+  flex: 1; min-width: 0; font-size: 16px; color: var(--text); position: relative; top: -0.085em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.player-bar.phone .ctl-pill { height: 40px; padding: 3px; }
+.player-bar.phone .ctl-pill button { width: 38px; height: 34px; }
+/* (the menus open under the buttons, never past the screen's edge) */
+.player-bar.phone:not(.rail) .menu-wrap { right: 0; max-width: calc(100vw - 16px); }
+
+/* on its side: the bar becomes a rail down the left, back at the top and the buttons at the bottom */
+.player-bar.phone.rail {
+  top: 0; bottom: 0; left: 0; right: auto; height: auto; width: calc(62px + env(safe-area-inset-left));
+  flex-direction: column; justify-content: space-between; align-items: center; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+.player-bar.rail .player-right { flex-direction: column; margin: 0; }
+.player-bar.rail .ctl-pill { flex-direction: column; height: auto; width: 42px; padding: 4px; }
+.player-bar.rail .ctl-pill button { width: 34px; height: 36px; }
+.player-bar.rail .menu-wrap { left: calc(100% + 10px); right: auto; top: auto; bottom: 0; transform-origin: bottom left; }
+.player-bar.rail .m-menu { max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: none; }
+.player-bar.phone.floating { background: none; }
+
+/* the bar and its menus stay above the on-screen controls */
+.is-touch .player-bar { z-index: 5; }
+
+/* ---------- On-screen controls ---------- */
+.tpad-wrap { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.tpad {
+  position: absolute; display: flex; flex-direction: column; pointer-events: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.tp-zone { pointer-events: auto; touch-action: none; position: relative; flex: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.tp-shoulders { display: flex; justify-content: space-between; }
+.tp-row { display: flex; gap: 6px; }
+.tp-main { display: flex; align-items: center; justify-content: space-between; }
+.tp-side { display: flex; align-items: center; justify-content: center; }
+.tp-stack { display: flex; flex-direction: column; align-items: center; }
+.tp-middle { display: flex; gap: 4px; justify-content: center; }
+
+/* the glass every control is made of; brighter and pressed in under a finger */
+.tp-glass {
+  background: rgb(255 255 255 / 0.085); color: rgb(255 255 255 / 0.82);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: background 0.08s, transform 0.08s, color 0.08s;
+}
+.tp-glass.on { background: rgb(255 255 255 / 0.26); color: #fff; transform: scale(0.93); }
+
+/* d-pad */
+.tp-pad svg { display: block; overflow: visible; }
+.tp-cross { fill: rgb(255 255 255 / 0.085); }
+.tp-cross-line { fill: none; stroke: rgb(255 255 255 / 0.11); stroke-width: 1; }
+.tp-arm { fill: transparent; transition: fill 0.08s; }
+.tp-arm.on { fill: rgb(255 255 255 / 0.22); }
+.tp-dimple { fill: rgb(0 0 0 / 0.16); }
+.tp-chev { position: absolute; display: grid; place-items: center; color: rgb(255 255 255 / 0.5); pointer-events: none; transition: color 0.08s; }
+.tp-chev.on { color: #fff; }
+.tp-chev svg { display: block; }
+.tp-pad-label { position: absolute; left: 0; right: 0; bottom: -4px; text-align: center; font-size: 11.5px; color: rgb(255 255 255 / 0.42); pointer-events: none; }
+
+/* round buttons */
+.tp-btn { position: absolute; border-radius: 50%; display: grid; place-items: center; line-height: 1; }
+.tp-btn .lbl { top: -0.06em; }
+.tp-btn.word { letter-spacing: 0.01em; }
+
+/* pills: Start, Select, shoulders */
+.tp-pill-hit { padding: 7px; display: inline-flex; }
+.tp-pill { display: flex; align-items: center; justify-content: center; height: 28px; min-width: 62px; padding: 0 13px; font-size: 12.5px; white-space: nowrap; }
+.tp-pill-hit.wide .tp-pill { height: 34px; min-width: 74px; font-size: 14px; }
+
+/* steering buttons */
+.tp-steer-hit { padding: 10px; }
+.tp-steer { display: grid; place-items: center; }
+
+/* upright phone: the controls have the bottom of the screen, like a handheld */
+.tpad.deck {
+  justify-content: center; gap: 10px;
+  padding: 10px max(12px, env(safe-area-inset-right)) calc(max(14px, env(safe-area-inset-bottom)) + 3vh) max(12px, env(safe-area-inset-left));
+}
+.tpad.deck .tp-main { flex-wrap: wrap; row-gap: 10px; }
+.tpad.deck .tp-middle { order: 3; flex-basis: 100%; }
+.tpad.deck .tp-side { flex: 1 1 45%; min-width: 0; }
+
+/* on its side, or a tablet: over the game's bottom corners, see-through */
+.tpad.overlay { justify-content: flex-end; padding: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 10px; }
+.tpad.overlay .tp-shoulders { position: absolute; top: 8px; left: 10px; right: 10px; }
+.tpad.overlay .tp-middle { position: absolute; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
+.tpad.overlay .tp-glass { background: rgb(14 15 19 / 0.34); color: rgb(255 255 255 / 0.85); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); }
+.tpad.overlay .tp-glass.on { background: rgb(255 255 255 / 0.32); }
+.tpad.overlay .tp-cross { fill: rgb(14 15 19 / 0.34); }
+.tpad.overlay .tp-cross-line { stroke: rgb(255 255 255 / 0.22); }
+.tpad.overlay .tp-chev { color: rgb(255 255 255 / 0.7); }
+.tpad.overlay { opacity: 0.9; }
+
+@media (prefers-reduced-motion: reduce) { .tp-glass.on { transform: none; } }

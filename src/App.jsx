@@ -21,6 +21,8 @@ import { DEVS } from './names.js';
 import { emulation, isEmulation, markAdded, refreshEmulations } from './emulations.js';
 import Arrival from './components/Arrival.jsx';
 import { useSettings } from './theme.js';
+import { useDevice } from './device.js';
+import TabBar from './components/TabBar.jsx';
 import './panel.css';
 
 
@@ -29,6 +31,9 @@ export default function App() {
   const route = useRoute();
   const { user, navPosition, calm } = useStore((s) => s);
   useSettings();
+  // phones: the menu is always along the top, with the tabs in a bar at the bottom
+  const { phone } = useDevice();
+  const navAt = phone ? 'top' : navPosition;
   const [player, setPlayer] = useState(null); // { slug, rect, closing }
   const [arrival, setArrival] = useState(null); // a game just added in Julio's Emulator, flying to its card
   // a game from the catalogue, or one of theirs in Julio's Emulator (see emulations.js)
@@ -128,9 +133,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
       <PlayerContext.Provider value={ctx}>
-        <div className={tab === 'dev' ? 'app' : `app nav-pos-${navPosition}`}>
+        <div className={tab === 'dev' ? 'app' : `app nav-pos-${navAt}`}>
           {/* the developer panel is a workspace of its own */}
-          {tab !== 'dev' && <Nav active={tab} position={navPosition} />}
+          {tab !== 'dev' && <Nav active={tab} position={navAt} />}
           <main className="pages">
             <div key={pageKey} className="page">
               {tab === 'foryou' && <ForYou data={data} />}
@@ -152,8 +157,10 @@ export default function App() {
             closing={!!player.closing}
             onClosed={() => setPlayer(null)}
             onNavigate={(path) => navigate(path)}
+            onClose={closePlayer}
           />
         )}
+        {phone && tab !== 'dev' && <TabBar active={tab} hidden={!!player} />}
         {arrival && <Arrival key={arrival.slug} arrival={arrival} onDone={() => setArrival(null)} />}
         <Toasts />
         {tab !== 'dev' && <Welcome playing={route.page === 'play'} />}

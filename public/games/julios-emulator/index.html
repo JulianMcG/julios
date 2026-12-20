@@ -285,6 +285,7 @@
   <section class="intro">
     <h1>Julio's Emulator</h1>
     <p class="lede">Drop a game you own anywhere on this page, or choose one.</p>
+    <script>/* (phones and tablets have nothing to drop from) */ if (matchMedia('(hover: none) and (pointer: coarse)').matches) document.currentScript.previousElementSibling.textContent = 'Pick a game you own from your files.';</script>
     <div class="cta">
       <span class="cta-col">
         <label class="btn strong big" data-r="pill" for="file"><span class="lbl">Choose a game file</span></label>
@@ -1933,6 +1934,13 @@
       });
     },
     controls: controlList,
+    // on-screen controls (phones and tablets): the console's buttons, and pressing one.
+    // Inputs 16 to 23 are the sticks, pushed all the way; the rest are plain buttons
+    pad: function () { return { core: entry.core, variant: entry.variant || null, list: BUTTONS[entry.core] || BUTTONS.snes }; },
+    press: function (id, down) {
+      if (!started() || typeof id !== 'number') return;
+      emu().gameManager.simulateInput(0, id, down ? (id >= 16 && id <= 23 ? 0x7fff : 1) : 0);
+    },
     setKey: function (id, code) {
       need();
       var e = emu(), p = e.controls[0];
