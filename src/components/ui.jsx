@@ -3,7 +3,7 @@ import { forwardRef, useRef } from 'react';
 import { useSmoothCorners } from '@lisse/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CheckmarkBadge01Icon } from '@hugeicons/core-free-icons';
-import { useGames } from '../data.js';
+import { christmasLogo, useGames } from '../data.js';
 import { useStore } from '../store.js';
 import { VERIFIED } from '../names.js';
 
@@ -41,7 +41,11 @@ export function Name({ name }) {
 
 // Decode the logo once at startup and keep that decoded copy alive, so a fresh
 // logo (like the one in the player bar) is never blank for its first frames.
-const LOGO_SRC = '/logo.png';
+// (through New Year's Eve 2026 it's the Christmas logo: a hat, snow and lights, on the
+// same 1600 × 428 canvas with the letters in the same place)
+const XMAS = christmasLogo();
+const LOGO_SRC = XMAS ? '/logo-xmas.png' : '/logo.png';
+const LOGO_DARK = XMAS ? '/logo-xmas-dark.png' : '/logo-dark.png';
 if (typeof window !== 'undefined') {
   const keep = new Image();
   keep.src = LOGO_SRC;
@@ -52,7 +56,16 @@ if (typeof window !== 'undefined') {
 // Just the trash-can character from the logo, for the sidebar: the same image
 // file, shown through a window around the character (x 671–859, y 28–402).
 const MARK = { x: 671, y: 28, w: 188, h: 374, iw: 1600, ih: 428 };
+// (the Christmas one has its own picture of just the character, hat and all)
+const XMAS_MARK = { src: '/logo-xmas-mark.png', w: 215, h: 396 };
 export function LogoMark({ height = 52 }) {
+  if (XMAS) {
+    return (
+      <span className="logo-mark" style={{ display: 'block', width: (XMAS_MARK.w * height) / XMAS_MARK.h, height }}>
+        <img src={XMAS_MARK.src} alt="Julio's" decoding="sync" draggable={false} style={{ display: 'block', width: '100%', height: '100%', maxWidth: 'none' }} />
+      </span>
+    );
+  }
   const s = height / MARK.h;
   return (
     <span className="logo-mark" style={{ display: 'block', position: 'relative', overflow: 'hidden', width: MARK.w * s, height }}>
@@ -67,7 +80,7 @@ export function Logo({ height = 40, light = false, ...rest }) {
   // A set width (not 'auto'): a fresh logo whose picture isn't ready yet would
   // measure 0 wide, and the bar's opening animation would start it too far right.
   const width = (height * MARK.iw) / MARK.ih;
-  return <img src={light ? '/logo-dark.png' : LOGO_SRC} alt="Julio's" decoding="sync" style={{ height, width, maxWidth: 'none', display: 'block' }} draggable={false} {...rest} />;
+  return <img src={light ? LOGO_DARK : LOGO_SRC} alt="Julio's" decoding="sync" style={{ height, width, maxWidth: 'none', display: 'block' }} draggable={false} {...rest} />;
 }
 
 // Your profile picture, with the same faint edge as the game thumbnails.

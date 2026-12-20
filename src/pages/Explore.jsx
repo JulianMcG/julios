@@ -5,7 +5,7 @@ import { useLight } from '../theme.js';
 import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
-import { dailyPicks, inCategory, label } from '../data.js';
+import { christmasRun, dailyPicks, holidayGames, inCategory, label } from '../data.js';
 import { navigate, useRoute } from '../router.js';
 import { useTrending } from '../trending.js';
 import { apart, planExplore, useExploreStats } from '../explore.js';
@@ -376,10 +376,15 @@ export default function Explore({ data, category }) {
   const planned = useRef(null);
   if (ready && (!planned.current || (!still && planned.current.stats !== stats)))
     planned.current = { stats, rows: planExplore(data, stats) };
-  const rows = planned.current?.rows;
+  const planRows = planned.current?.rows;
+  const rows = useMemo(() => planRows?.filter((r) => !(r.key === 'holiday' && christmasRun())), [planRows]);
   const fresh = useMemo(() => newest(data), [data]);
+  // through Christmas, the holiday games get a row of their own up top (and the
+  // Holiday genre row steps aside till then)
+  const xmas = useMemo(() => (christmasRun() ? holidayGames(data) : []), [data]);
   // (Trending moves every minute, so the rows under it are trimmed again when it does)
   const shown = useMemo(() => apart([
+    ...(xmas.length >= 4 ? [{ key: 'xmas', title: 'Holiday', games: xmas, seeAll: '/explore/holiday', fixed: true }] : []),
     { key: 'trending', title: 'Trending', games: trending, fixed: true },
     // New sits two rows under Trending (new games are often trending too, and this way
     // they can be in both), and only when there are plenty of them left once the row
@@ -388,7 +393,7 @@ export default function Explore({ data, category }) {
     ...(ready ? [{ key: 'new', title: 'New', games: fresh, seeAll: '/explore/new', least: NEW_ENOUGH }] : []),
     ...(rows || []).slice(2),
     ...(ready ? [{ key: 'all', title: 'All Games', games: data.games, seeAll: '/explore/all' }] : []),
-  ]), [trending, fresh, rows, ready, data]);
+  ]), [xmas, trending, fresh, rows, ready, data]);
   if (category) {
     const games = category === 'all' ? data.games : category === 'new' ? fresh : inCategory(data, category);
     const title = { all: 'All Games', new: 'New' }[category] || label(category);
