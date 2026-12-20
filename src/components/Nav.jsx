@@ -136,6 +136,40 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
     window.addEventListener('blur', leave);
     return () => { window.removeEventListener('pointermove', check); window.removeEventListener('blur', leave); };
   }, [wide]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each tab's icon is drawn twice: its outline, and its selected look (filled or
+  // bolder) on top. The selected look shows only where the icon sits under the
+  // sliding highlight, and the outline only outside it, like a mask, so as the
+  // highlight moves the icons change with it. Both are clipped to the highlight's
+  // live outline each frame while anything is moving.
+  const masking = useRef(0);
+  const trace = () => {
+    const el = nav.current; if (!el) return;
+    const hl = el.querySelector('.nav-active');
+    const h = hl?.getBoundingClientRect();
+    el.querySelectorAll('.side-tab-icon').forEach((box) => {
+      const [base, top] = box.children;
+      if (!h || !h.width) { top.style.clipPath = 'inset(50%)'; base.style.clipPath = ''; return; }
+      const b = box.getBoundingClientRect();
+      const x = h.left - b.left, y = h.top - b.top, w = h.width, ht = h.height;
+      const r = Math.min(21, w / 2, ht / 2);
+      const round = `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + ht - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + ht}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + ht - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+      top.style.clipPath = `path('${round}')`;
+      base.style.clipPath = `path(evenodd, 'M-100 -100H${b.width + 100}V${b.height + 100}H-100Z${round}')`;
+    });
+  };
+  const follow = (ms = 1000) => {
+    trace();
+    cancelAnimationFrame(masking.current);
+    const end = performance.now() + ms;
+    const step = (now) => { trace(); if (now < end) masking.current = requestAnimationFrame(step); };
+    masking.current = requestAnimationFrame(step);
+  };
+  useLayoutEffect(() => { follow(); }, [active, wide, collapse, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const again = () => follow(400);
+    window.addEventListener('resize', again);
+    return () => { window.removeEventListener('resize', again); cancelAnimationFrame(masking.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Squircle ref={nav} as="nav" radius={26} className={`nav-pill side-tabs${wide ? ' wide' : ''}${collapse ? ' snap' : ''}`} border={border} borderOpacity={borderOpacity} onPointerEnter={enter} onPointerLeave={leave} onPointerMove={(e) => { point.current = { x: e.clientX, y: e.clientY }; }}>
       {items.map((it) => (
@@ -155,7 +189,10 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
             </motion.span>
           )}
           <span className="nav-label side-tab-label">
-            <Icon icon={(active === it.id && it.sideOn?.icon) || it.sideIcon || it.icon} stroke={active === it.id ? it.sideOn?.stroke : undefined} size={21} />
+            <span className="side-tab-icon" style={{ display: 'grid' }}>
+              <Icon icon={it.sideIcon || it.icon} size={21} style={{ gridArea: '1 / 1' }} />
+              <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={it.sideOn?.stroke} size={21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+            </span>
             <span className="side-tab-name">{it.label}</span>
           </span>
         </button>
