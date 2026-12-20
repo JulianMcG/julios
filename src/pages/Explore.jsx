@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
-import { getState, useStore } from '../store.js';
+import { getState, setState, useStore } from '../store.js';
 import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -216,7 +216,7 @@ function FlowPanel({ game: g, onPlay, live }) {
     <Squircle ref={panel} radius={14} className={`flow-panel fc${g.banner ? ' wide' : ''}${dark ? ' dark' : ''}`} border="#ffffff" borderOpacity={0.1}
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
-      <ProgressiveBlur live={live} />
+      <div className="fc-fade" aria-hidden="true" />
       <div className="fc-copy">
         <div className="fc-kicker lbl">Featured today</div>
         {desc && <p className="fc-desc">{desc}</p>}
@@ -243,26 +243,6 @@ function shortDesc(text = '') {
   let out = parts[0].trim();
   if (out.length < 60 && parts[1]) out += ` ${parts[1].trim()}`;
   return out;
-}
-
-// Progressive blur: three blur layers, each stronger one covering less, a plain shade and
-// a soft-light layer. Only the selected card has them at all (the side cards draw nothing
-// extra); they fade in as it arrives and out as it leaves.
-function ProgressiveBlur({ live }) {
-  const [state, setState] = useState(live ? 'in' : 'off');
-  useEffect(() => {
-    if (live) { setState('in'); return undefined; }
-    if (state === 'off') return undefined;
-    setState('out');
-    const t = setTimeout(() => setState('off'), 400);
-    return () => clearTimeout(t);
-  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (state === 'off') return null;
-  return (
-    <div className={`pblur ${state}`} aria-hidden="true">
-      <i /><i /><i /><s /><b />
-    </div>
-  );
 }
 
 // How bright and how busy a picture is behind the words (its bottom-left two thirds),
@@ -359,18 +339,29 @@ function useFade(src, colors) {
   const base = hslHex(h, s, 0.5), c = tabColors(base);
   const deep = c['--fresh-deep'], pale = c['--fresh-light'], ink = accentInk(base), play = c['--fresh-light-word'];
   const mean = tone ? tone.mean : 0.5, busy = tone ? tone.busy : 0.15;
-  const fade = tone ? clampTo(0.35 + 1.1 * (mean - 0.2) + 0.9 * busy, 0.35, 1) : 0.7;
-  const shade = tone ? clampTo(1.6 * (mean - 0.3) + 0.7 * busy, 0.1, 0.7) : 0.2;
+  // (dark: a plain fade of the deep accent, stronger over a pale or busy picture)
+  const fade = tone ? clampTo(0.5 + 0.6 * (mean - 0.2) + 0.5 * busy, 0.5, 0.86) : 0.66;
   // (light mode: a darker or busier picture needs more of the pale wash for dark words)
   const wash = clampTo(0.58 + 0.7 * (0.5 - mean) + 0.6 * busy, 0.5, 0.9);
   return {
-    '--tint-0': withAlpha(deep, shade), '--tint-1': withAlpha(deep, shade * 0.75),
-    '--soft-0': withAlpha(deep, fade * 0.9), '--soft-1': withAlpha(deep, fade * 0.65),
+    '--tint-0': withAlpha(deep, fade), '--tint-1': withAlpha(deep, fade * 0.72),
     '--wash-0': withAlpha(pale, wash), '--wash-1': withAlpha(pale, wash * 0.8),
     '--fc-ink': ink, '--fc-ink-2': withAlpha(ink, 0.88), '--fc-play': play,
     // a really dark picture keeps the dark fade and white words in light mode too
     dark: !!tone && (tone.mean < 0.3 || tone.dim > 0.45),
   };
+}
+
+// Preview only (featured-plain-fade branch): a light / dark switch for checking the cards.
+function ThemeSwitch() {
+  const theme = useStore((st) => st.theme);
+  return (
+    <div className="cs-bar" role="toolbar" aria-label="Theme">
+      {['light', 'dark'].map((t) => (
+        <button key={t} type="button" className={`cs-btn${theme === t ? ' on' : ''}`} onClick={() => setState({ theme: t })}>{t === 'light' ? 'Light mode' : 'Dark mode'}</button>
+      ))}
+    </div>
+  );
 }
 
 export default function Explore({ data, category }) {
@@ -418,6 +409,7 @@ export default function Explore({ data, category }) {
         <h1 className="hero-title">Explore</h1>
       </header>
       <Featured data={data} />
+      <ThemeSwitch />
       {/* (signed out, Explore is the home page, so your own emulated games show here) */}
       {!signedIn && <MyEmulations data={data} />}
       {shown.map((r) => <Row key={r.key} title={r.title} games={r.games} seeAll={r.seeAll} />)}

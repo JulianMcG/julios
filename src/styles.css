@@ -268,39 +268,20 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .fc-play { flex: none; margin-left: 6px; align-self: flex-end; margin-bottom: 4px; }
 .fc-row.solo .fc-play { align-self: center; margin-bottom: 0; position: relative; top: 3px; }   /* no genres: Play sits level with the title */
 
-/* progressive blur behind the words, from the bottom-left along --ang, far enough
-   (--reach) to sit behind them: three light blur layers, each stronger one covering
-   less, then a plain shade and a soft-light layer (which deepens without greying), both
-   as strong as the card's own picture needs (--shade, --fade, measured from it). Only
-   the selected card draws it. */
-.pblur { position: absolute; inset: 0; pointer-events: none; }
-/* (the fade runs on each layer, not the wrapper: a see-through wrapper would cut the
-   blur off from the picture behind it while it fades) */
-.pblur > * { animation: pblur-in 0.45s cubic-bezier(.32,.72,0,1) 0.1s both; }
-.pblur.out > * { animation: pblur-out 0.35s ease-out both; }
-@keyframes pblur-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pblur-out { from { opacity: 1; } to { opacity: 0; } }
-.pblur > i { position: absolute; inset: 0;
-  -webkit-backdrop-filter: blur(var(--b)) saturate(1.1); backdrop-filter: blur(var(--b)) saturate(1.1);
-  --m: linear-gradient(var(--ang), #000 calc(var(--k) * var(--reach)), transparent calc(var(--k) * var(--reach) + 30%));
-  -webkit-mask-image: var(--m); mask-image: var(--m); }
-.pblur > i:nth-child(1) { --b: 1.25px; --k: 1; }
-.pblur > i:nth-child(2) { --b: 3px;    --k: 0.75; }
-.pblur > i:nth-child(3) { --b: 7px;    --k: 0.45; }
-/* the fade is the game's own accent, deepened (--tint, --soft, from the card): multiplied
-   over the picture it deepens and tints it without greying it, and in soft light it adds
-   contrast. Both as strong as the picture needs */
-.pblur > s { position: absolute; inset: 0; mix-blend-mode: multiply;
-  background: linear-gradient(var(--ang), var(--tint-0, rgb(0 0 0 / 0.2)) 0%, var(--tint-1, rgb(0 0 0 / 0.15)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 28%)); }
-.pblur > b { position: absolute; inset: 0; mix-blend-mode: soft-light;
-  background: linear-gradient(var(--ang), var(--soft-0, rgb(0 0 0 / 0.6)) 0%, var(--soft-1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
-@media (prefers-reduced-motion: reduce) { .pblur > *, .pblur.out > * { animation: none; } }
+/* the fade behind the words: one plain gradient of the game's own accent, deepened (--tint,
+   as strong as the picture needs). No blur and no blend modes, so it costs nothing to draw;
+   it shows only on the selected card */
+.fc-fade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s ease;
+  background: linear-gradient(var(--ang), var(--tint-0, rgb(0 0 0 / 0.6)) 0%, var(--tint-1, rgb(0 0 0 / 0.45)) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 30%)); }
+.flow-card.on .fc-fade { opacity: 1; }
+/* the icon gets a soft shadow, to lift it off the picture */
+.fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.3)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.2)); }
 /* light mode, like the labels: a pale wash of the picture's colour behind the words, and
    the words in a dark shade of it (the wash only shows on the selected card, so the side
    cards keep their own look) */
-[data-theme='light'] .fc:not(.dark) .pblur > s { mix-blend-mode: normal;
+[data-theme='light'] .fc:not(.dark) .fc-fade {
   background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach) * 0.8), transparent calc(var(--reach) + 26%)); }
-[data-theme='light'] .fc:not(.dark) .pblur > b { display: none; }
+[data-theme='light'] .fc:not(.dark) .fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.16)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.12)); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) .fc-title { color: var(--fc-ink); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--fc-ink-2); }
 [data-theme='light'] .flow-card.on .fc:not(.dark) .fc-play { background: var(--fc-play); color: #fff; }
@@ -836,3 +817,10 @@ img.icon-img { position: relative; }
 .ctl-pill .has-news { position: relative; }
 .ctl-pill .has-news::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 
+
+/* preview only: the light / dark switch */
+.cs-bar { position: fixed; z-index: 1000; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 2px; padding: 6px; border-radius: 16px;
+  background: rgba(20, 21, 25, 0.86); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.cs-btn { height: 32px; padding: 0 14px; border-radius: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; }
+.cs-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.cs-btn.on { color: #111; background: #fff; }
