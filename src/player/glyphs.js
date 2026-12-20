@@ -3,9 +3,9 @@
 //
 // Only an icon that shows a state is filled, like the sidebar's selected tab:
 // - Play and pause are always solid, the way every player draws them (and like
-//   the Resume button on the paused screen). So is mute's speaker, sound on or
-//   muted; its waves (or the cross, when muted) stay lines.
-// - The screen filter fills only while it's on. Off, it's the outline.
+//   the Resume button on the paused screen).
+// - Mute fills only while the game is muted, and the screen filter only while
+//   it's on. Off, they're outlines.
 // - Buttons that only do something, or open a menu (Info, Saves, Controls, full
 //   screen, the … menu), stay outlines.
 //
@@ -14,11 +14,11 @@
 // pause bars come out bigger and heavier than the outlines beside them.
 // Otherwise each is the outline's own shape, only tweaked where filling it
 // closed a gap or thickened a line.
-import { PlayIcon, Tv01Icon, VolumeHighIcon, VolumeMute02Icon } from '@hugeicons/core-free-icons';
+import { PlayIcon, Tv01Icon, VolumeMute02Icon } from '@hugeicons/core-free-icons';
 
 const solid = ([tag, a]) => [tag, { ...a, w: 0 }];
 const line = (w) => ([tag, a]) => [tag, { ...a, w }];
-const WAVE = 1.6;   // the speaker's waves and cross: a touch lighter than the outlines' 1.8, so the solid body doesn't make the icon read bold
+const WAVE = 1.6;   // the muted speaker's cross: a touch lighter than the outlines' 1.8, so the solid body doesn't make the icon read bold
 
 // pause: two slim bars with a clear gap
 export const PauseSolid = {
@@ -29,7 +29,6 @@ export const PauseSolid = {
 };
 export const PlaySolid = { solid: [solid(PlayIcon[0])] };
 
-export const VolumeSolid = { solid: [solid(VolumeHighIcon[0])], line: [VolumeHighIcon[1], VolumeHighIcon[2]].map(line(WAVE)) };
 export const MutedSolid = { solid: [solid(VolumeMute02Icon[0])], line: [line(WAVE)(VolumeMute02Icon[1])] };
 
 // Screen filter: the set solid, its aerial a line
