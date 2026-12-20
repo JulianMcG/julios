@@ -19,10 +19,10 @@ export function freshness(game, now = Date.now()) {
 
 // Explore's New row (and its See all page): the games added since the last Explore
 // period began (Explore changes every two days, so that's the two days before this
-// period plus this period so far), newest first. It only shows when more than two
+// period plus this period so far), newest first. It only shows when two or more
 // came in (NEW_ENOUGH). Games from
 // the site's launch have no `added`, so they never show here.
-export const NEW_ENOUGH = 3;
+export const NEW_ENOUGH = 2;
 const PERIOD_DAYS = 2;   // (the same as explore.js)
 export function newest(data, now = Date.now()) {
   const since = (Math.floor(now / DAY / PERIOD_DAYS) - 1) * PERIOD_DAYS * DAY;
