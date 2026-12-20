@@ -19,6 +19,8 @@ for (const [vw, vh, tag] of [[1440, 900, 'desktop'], [390, 844, 'phone']]) {
       await page.waitForTimeout(2500);
       const box = await page.locator('.flow').boundingBox();
       const clip = box ? { x: 0, y: Math.max(0, box.y - 10), width: vw, height: Math.min(box.height + 30, vh) } : undefined;
+      const vars = await page.evaluate(() => { const el = document.querySelector('.flow-card.on .cc'); if (!el) return null; const cs = getComputedStyle(el); return { fade: cs.getPropertyValue('--fade'), shade: cs.getPropertyValue('--shade'), layers: document.querySelectorAll('.flow-card.on .pblur > *').length, s: document.querySelector('.flow-card.on .pblur > s') && getComputedStyle(document.querySelector('.flow-card.on .pblur > s')).backgroundImage.slice(0, 120) }; });
+      console.log('vars', tag, concept, games, JSON.stringify(vars));
       await page.screenshot({ path: `shots/${tag}-${concept}-${games}.png`, clip });
       console.log('shot', tag, concept, games);
     }

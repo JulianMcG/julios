@@ -167,7 +167,7 @@ function useFade(src) {
   if (!tone) return { '--fade': 0.7, '--shade': 0.12 };
   return {
     '--fade': clampTo(0.35 + 1.1 * (tone.mean - 0.2) + 0.9 * tone.busy, 0.35, 1),
-    '--shade': clampTo(1.1 * (tone.mean - 0.4) + 0.5 * tone.busy, 0, 0.45),
+    '--shade': clampTo(1.4 * (tone.mean - 0.35) + 0.6 * tone.busy, 0, 0.55),
   };
 }
 
