@@ -1577,15 +1577,17 @@
   var need = function () { if (!started()) throw new Error('not started'); };
 
   // saves: "<game id>:<time>" → { state, at, thumb }; an older single save sits under the game id alone.
+  // The auto save is one more, always under "<game id>:auto": each new one takes the last one's place.
   // With your account, its saves of this game are in the list too: the ones from another computer
   // come down the first time you go back to them.
+  var AUTO_KEY = rom + ':auto';
   function localSaves() {
     return db().then(function (d) {
       return new Promise(function (ok, no) {
         var out = [], t = d.transaction('states', 'readonly'), st = t.objectStore('states');
         st.openCursor(IDBKeyRange.bound(rom + ':', rom + ':\uffff')).onsuccess = function (e) {
           var c = e.target.result;
-          if (c) { out.push({ key: c.key, at: c.value.at, thumb: c.value.thumb || null, v: c.value }); c.continue(); }
+          if (c) { out.push({ key: c.key, at: c.value.at, thumb: c.value.thumb || null, v: c.value, auto: c.key === AUTO_KEY }); c.continue(); }
         };
         st.get(rom).onsuccess = function (e) { var v = e.target.result; if (v && v.state) out.push({ key: rom, at: v.at, thumb: v.thumb || null, v: v }); };
         t.oncomplete = function () { ok(out); };
@@ -1598,6 +1600,19 @@
     return Promise.all([localSaves(), cloudSaves(true)]).then(function (r) {
       var here = r[0], there = r[1], up = upList(), byAt = {}, out = [];
       (there || []).forEach(function (s) { if (s.kind === 'state') byAt[s.at] = s; });
+      // the auto save: only the newest one, from this computer or your account
+      var cAuto = there && there.filter(function (s) { return s.key === 'auto'; })[0];
+      var lAuto = here.filter(function (s) { return s.auto; })[0];
+      here = here.filter(function (s) { return !s.auto; });
+      if (lAuto && there) {
+        if (cAuto ? cAuto.at > lAuto.at : autoUp() === lAuto.at) {
+          // a newer one from another computer took its place, or it was deleted there
+          idb('readwrite', function (st) { return st.delete(AUTO_KEY); }, 'states').catch(function () {});
+          lAuto = null;
+        } else if (!cAuto || cAuto.at < lAuto.at) upAuto(lAuto.v);
+      }
+      if (lAuto) out.push({ key: AUTO_KEY, at: lAuto.at, thumb: lAuto.thumb, here: true, synced: !!cAuto && cAuto.at === lAuto.at, big: !!tooBig[lAuto.at], auto: true });
+      else if (cAuto) out.push({ key: 'cloud:auto', ck: 'auto', at: cAuto.at, thumb: null, here: false, synced: true, auto: true });
       here.forEach(function (s) {
         var c = byAt[s.at];
         if (there && !c && up.indexOf(s.at) >= 0) {
@@ -1610,37 +1625,151 @@
         delete byAt[s.at];
         out.push({ key: s.key, at: s.at, thumb: s.thumb, here: true, synced: !!c, big: !!tooBig[s.at] });
       });
-      Object.keys(byAt).forEach(function (at) { var c = byAt[at]; out.push({ key: 'cloud:' + c.at, at: c.at, thumb: null, here: false, synced: true }); });
+      Object.keys(byAt).forEach(function (at) { var c = byAt[at]; out.push({ key: 'cloud:' + c.at, ck: 's' + c.at, at: c.at, thumb: null, here: false, synced: true }); });
       out.forEach(function (s) { known[s.key] = s.at; });
       out.sort(function (x, y) { return y.at - x.at; });
       // pictures for the newest saves from other computers
       return Promise.all(out.filter(function (s) { return !s.here; }).slice(0, 24).map(function (s) {
-        return getThumb('s' + s.at).then(function (t) { s.thumb = t; }, function () {});
+        return getThumb(s.ck, s.at).then(function (t) { s.thumb = t; }, function () {});
       })).then(function () { return out; });
     });
   }
-  // a small picture of the moment, for the list
-  function snapshot() {
-    var e = emu();
-    var raw = e.gameManager.screenshot();
-    var timeout = new Promise(function (ok) { setTimeout(function () { ok(null); }, 1500); });
-    return Promise.race([raw, timeout]).then(function (png) {
-      if (!png) return null;
-      var url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
-      return new Promise(function (ok) {
+
+  // ---- a picture of the game at the moment it's saved ----
+  // The emulator takes it from the game's own screen (without the screen filter), but only on its next
+  // frame: so while the game is paused (a menu of ours holds it still) it never came, and saves had no
+  // picture. Now the picture is taken just before the game holds still, and a save made while it's
+  // still holding uses that one, since nothing has moved since.
+  var shot = { png: null, frame: -1, p: null };
+  var frameNow = function () { try { return emu().gameManager.functions.getFrameNum(); } catch (e) { return -2; } };
+  var wait = function (ms, v) { return new Promise(function (ok) { setTimeout(function () { ok(v); }, ms); }); };
+  function grab(ms) {
+    if (shot.p) return shot.p;
+    if (!started() || emu().paused) return Promise.resolve(null);
+    var raw;
+    try { raw = emu().gameManager.screenshot(); } catch (e) { return Promise.resolve(null); }
+    shot.p = Promise.race([raw, wait(ms || 1500, null)]).then(function (png) {
+      shot.p = null;
+      if (png) { shot.png = png; shot.frame = frameNow(); }
+      return png || null;
+    }, function () { shot.p = null; return null; });
+    return shot.p;
+  }
+  // the picture made small for the saves menu: a whole-number enlargement, so the pixels stay sharp,
+  // encoded off to the side so the game doesn't stutter
+  function thumbOf(png) {
+    if (!png) return Promise.resolve(null);
+    var blob = new Blob([png], { type: 'image/png' });
+    var bitmap = window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('old browser'));
+    return bitmap.catch(function () {
+      var url = URL.createObjectURL(blob);
+      return new Promise(function (ok, no) {
         var img = new Image();
-        img.onload = function () {
-          // a whole-number enlargement, so the pixels stay sharp in the saves menu
-          var c = document.createElement('canvas'), k = Math.max(1, Math.floor(560 / img.naturalWidth));
-          c.width = img.naturalWidth * k; c.height = Math.max(1, img.naturalHeight * k);
-          var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, c.width, c.height);
-          URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .86));
-        };
-        img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+        img.onload = function () { URL.revokeObjectURL(url); ok(img); };
+        img.onerror = function () { URL.revokeObjectURL(url); no(new Error('bad picture')); };
         img.src = url;
+      });
+    }).then(function (img) {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      var c = document.createElement('canvas'), k = Math.max(1, Math.floor(560 / w));
+      c.width = w * k; c.height = Math.max(1, h * k);
+      var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, c.width, c.height);
+      if (img.close) img.close();
+      return new Promise(function (ok) {
+        c.toBlob(function (b) {
+          if (!b) { ok(null); return; }
+          var r = new FileReader();
+          r.onload = function () { ok(r.result); };
+          r.onerror = function () { ok(null); };
+          r.readAsDataURL(b);
+        }, 'image/jpeg', .86);
       });
     }).catch(function () { return null; });
   }
+  // the moment as it is now: a new picture while the game runs; while it's held still, the one taken
+  // just before (or, failing that, what's on the screen)
+  function snapshot() {
+    if (!started()) return Promise.resolve(null);
+    if (!emu().paused) return grab(1500).then(thumbOf);
+    if (shot.png && Math.abs(frameNow() - shot.frame) <= 6) return thumbOf(shot.png);
+    return Promise.resolve(screenThumb());
+  }
+  // what's on the screen, with its filter, for a game that was paused before a picture could be taken
+  function screenThumb() {
+    try {
+      var src = emu().canvas, w = src.width, h = src.height;
+      if (!w || !h) return null;
+      var k = Math.min(1, 560 / w), c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      var x = c.getContext('2d'); x.drawImage(src, 0, 0, c.width, c.height);
+      // (a screen that's already been cleared comes out empty: no picture then)
+      var px = x.getImageData(0, 0, c.width, c.height).data, lit = false;
+      for (var i = 0; i < px.length; i += 4 * 97) if (px[i] + px[i + 1] + px[i + 2] > 24) { lit = true; break; }
+      return lit ? c.toDataURL('image/jpeg', .86) : null;
+    } catch (e) { return null; }
+  }
+
+  // ---- auto save ----
+  // Every 2 minutes of play (only while the game is actually running and on screen), and when you
+  // close the game, the game saves itself to one auto save slot: each one takes the last one's place,
+  // here and on your account, so they never pile up.
+  var AUTO_EVERY = 120, AUTO_LEAVE = 15;     // seconds of play
+  var autoPlayed = 0, autoBusy = false;
+  var AUTO_UP_KEY = 'julios:emu-auto-up:' + rom;     // when the auto save last went to your account
+  function autoUp() { try { return +localStorage.getItem(AUTO_UP_KEY) || 0; } catch (e) { return 0; } }
+  function setAutoUp(at) { try { if (at) localStorage.setItem(AUTO_UP_KEY, String(at)); else localStorage.removeItem(AUTO_UP_KEY); } catch (e) { /* private mode */ } }
+  var autoUploading = false;
+  function upAuto(v, quick) {
+    if (cloud.on !== true || autoUploading || !v || !v.state) return Promise.resolve();
+    autoUploading = true;
+    return putCloud('auto', v.at, v.state, v.thumb, quick).then(function (d) {
+      if (d.ok || d.newer) setAutoUp(v.at);
+      else if (d.big || d.full) tooBig[v.at] = true;
+    }).catch(function () {}).then(function () { autoUploading = false; });
+  }
+  function putAuto(v) {
+    return idb('readwrite', function (st) { return st.put(v, AUTO_KEY); }, 'states');
+  }
+  // leaving: the state is kept straight away (the page may be about to close), and its picture added after
+  function autoSave(leaving) {
+    if (autoBusy || !started()) return Promise.resolve();
+    autoBusy = true;
+    var keep = function (state, at, thumb) {
+      var v = { state: state, at: at, thumb: thumb, auto: true };
+      return putAuto(v).then(function () { autoPlayed = 0; return v; });
+    };
+    var done;
+    if (leaving) {
+      var at = Date.now(), state;
+      try { state = emu().gameManager.getState(); } catch (e) { autoBusy = false; return Promise.resolve(); }
+      var pic = emu().paused ? snapshot() : grab(400).then(thumbOf);
+      done = keep(state, at, null).then(function (v) {
+        return pic.then(function (t) {
+          if (!t) return v;
+          v.thumb = t;
+          return idb('readonly', function (st) { return st.get(AUTO_KEY); }, 'states').then(function (now) {
+            if (now && now.at === at) return putAuto(v).then(function () { return v; });
+            return v;
+          });
+        });
+      }).then(function (v) { return upAuto(v, true); });
+    } else {
+      // the picture first, then the state at that same moment
+      done = grab(1500).then(function (png) {
+        if (!started() || emu().paused || held) return null;
+        var state = emu().gameManager.getState(), at = Date.now();
+        return thumbOf(png).then(function (t) { return keep(state, at, t); });
+      }).then(function (v) { return v && upAuto(v); });
+    }
+    // (if it couldn't be made, it tries again half a minute of play later)
+    return done.catch(function () { autoPlayed = Math.min(autoPlayed, AUTO_EVERY - 30); }).then(function () { autoBusy = false; });
+  }
+  function autoTick() {
+    if (!started() || emu().paused || held || document.hidden) return;
+    autoPlayed++;
+    if (autoPlayed >= AUTO_EVERY) autoSave(false);
+  }
+  function autoLeave() { if (autoPlayed >= AUTO_LEAVE) autoSave(true); }
 
   // ---- saves that follow your Julio's account ----
   // The game file itself never leaves this computer. Its saves go to your account, filed under a
@@ -1658,6 +1787,15 @@
   var gz = function (bytes) { return new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); };
   var ungz = function (buf) { return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); };
   function b64(buf) { var u = new Uint8Array(buf), out = ''; for (var i = 0; i < u.length; i += 0x8000) out += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(out); }
+  // the same, worked out by the browser off to the side, so a big save doesn't hold the game up
+  function b64Later(buf) {
+    return new Promise(function (ok) {
+      var r = new FileReader();
+      r.onload = function () { var t = String(r.result); ok(t.slice(t.indexOf(',') + 1)); };
+      r.onerror = function () { ok(b64(buf)); };
+      r.readAsDataURL(new Blob([buf]));
+    });
+  }
   function unb64(t) { var b = atob(t), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
   var BIG = 3800000;     // (what the account takes in one go; a save bigger than this stays on this computer)
   // on: true signed in, false not (or no cloud here), null not known yet
@@ -1688,17 +1826,19 @@
     });
   }
   var putCloud = function (k, at, bytes, thumb, quick) {
-    return Promise.all([fpP, gz(bytes)]).then(function (r) {
-      var data = b64(r[1]);
+    return Promise.all([fpP, gz(bytes)]).then(function (r) { return b64Later(r[1]).then(function (data) { r[1] = data; return r; }); }).then(function (r) {
+      var data = r[1];
       if (!r[0] || data.length > BIG) return { ok: false, big: true };
       if (thumb && (thumb.length > 400000 || data.length + thumb.length > BIG + 80000)) thumb = null;
       return ask('', { do: 'put', g: r[0], k: k, at: at, data: data, thumb: thumb || null }, quick).then(function (d) { cloud.when = 0; return d; });
     });
   };
   var thumbs = {};
-  var getThumb = function (k) {
-    if (k in thumbs) return Promise.resolve(thumbs[k]);
-    return fpP.then(function (g) { return ask('?g=' + g + '&k=' + k + '&only=thumb'); }).then(function (d) { if (d.ok) thumbs[k] = d.thumb || null; return d.thumb || null; });
+  // (kept by key and time: the auto save's key stays the same while its picture changes)
+  var getThumb = function (k, at) {
+    var id = k + '@' + at;
+    if (id in thumbs) return Promise.resolve(thumbs[id]);
+    return fpP.then(function (g) { return ask('?g=' + g + '&k=' + k + '&only=thumb'); }).then(function (d) { if (d.ok) thumbs[id] = d.thumb || null; return d.thumb || null; });
   };
   var getCloud = function (k) { return fpP.then(function (g) { return ask('?g=' + g + '&k=' + k); }).then(function (d) { if (!d.ok || !d.data) throw new Error('no save'); return ungz(unb64(d.data).buffer).then(function (b) { d.bytes = b; return d; }); }); };
   var delCloud = function (k) { return fpP.then(function (g) { return g ? ask('', { do: 'del', g: g, k: k }) : null; }).then(function () { cloud.when = 0; }); };
@@ -1966,10 +2106,19 @@
     try { emu().menuOptionChanged('save-save-interval', '15'); } catch (e) {}
     applyFilter();
     watchSpeed(0);
-    pullSram();
+    pullSram().then(syncAuto);
     setInterval(function () { flushSaves(); }, 10000);
+    setInterval(autoTick, 1000);
   }, 300);
-  addEventListener('pagehide', function () { flushSaves(true); });
+  // an auto save this computer made that hasn't reached your account yet (the page closed first) goes now
+  function syncAuto() {
+    if (cloud.on !== true) return;
+    Promise.all([idb('readonly', function (st) { return st.get(AUTO_KEY); }, 'states'), cloudSaves()]).then(function (r) {
+      var v = r[0], list = r[1], c = list && list.filter(function (s) { return s.key === 'auto'; })[0];
+      if (v && v.state && list && (!c || c.at < v.at) && autoUp() !== v.at) upAuto(v);
+    }).catch(function () {});
+  }
+  addEventListener('pagehide', function () { autoLeave(); flushSaves(true); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushSaves(true); });
 
   window.__juliosEmu = {
@@ -1980,7 +2129,8 @@
     filterName: function () { return filterFor().name; },
     filterKind: function () { return filterFor().kind; },
     // the game's own saves (a save point inside the game) go into this browser's storage now, not in a few minutes
-    flush: function () { flushSaves(true); },
+    // (the player calls it as it closes the game: that's also when the auto save is made)
+    flush: function () { autoLeave(); flushSaves(true); },
     // the game's cartridge, as the layers the add screen builds it from, for the player to show in 3D
     cartridge: function (maxW, maxH) {
       var g = entry, s = shapeFor(g.variant || g.core);
@@ -1998,8 +2148,9 @@
     cloud: function () { return cloud.on; },
     save: function () {
       need();
-      var state = emu().gameManager.getState(), at = Date.now();
+      // (the picture first: while the game runs it's taken on the next frame, the state right then)
       return snapshot().then(function (thumb) {
+        var state = emu().gameManager.getState(), at = Date.now();
         var key = rom + ':' + at, v = { state: state, at: at, thumb: thumb };
         return idb('readwrite', function (st) { return st.put(v, key); }, 'states').then(function () {
           upState(key, v);
@@ -2009,6 +2160,13 @@
     },
     load: function (key) {
       need();
+      if (key === 'cloud:auto') {
+        return getCloud('auto').then(function (d) {
+          emu().gameManager.loadState(d.bytes);
+          // kept here too, as this computer's auto save
+          putAuto({ state: d.bytes, at: d.at, thumb: d.thumb || null, auto: true }).then(function () { setAutoUp(d.at); }).catch(function () {});
+        });
+      }
       if (key.indexOf('cloud:') === 0) {
         var at = +key.slice(6);
         return getCloud('s' + at).then(function (d) {
@@ -2025,6 +2183,12 @@
     },
     // gone from this computer and from your account
     remove: function (key) {
+      if (key === AUTO_KEY || key === 'cloud:auto') {
+        return idb('readwrite', function (st) { return st.delete(AUTO_KEY); }, 'states').then(function () {
+          setAutoUp(0);
+          if (cloud.on === true) return delCloud('auto');
+        });
+      }
       var at = key.indexOf('cloud:') === 0 ? +key.slice(6) : known[key];
       if (key.indexOf('cloud:') !== 0 && key !== rom && key.indexOf(rom + ':') !== 0) return Promise.reject(new Error('not this game'));
       var gone = key.indexOf('cloud:') === 0 ? Promise.resolve() : idb('readwrite', function (st) { return st.delete(key); }, 'states');
@@ -2057,7 +2221,12 @@
       return controlList();
     },
     // the game holds still while a menu of ours is open
-    hold: function () { if (started() && !emu().paused) { emu().pause(); held = true; } },
+    // (a picture of the game is taken first, a frame or two before it stops, for a save made from the menu)
+    hold: function () {
+      if (!started() || emu().paused || held) return;
+      held = true;
+      grab(400).then(function () { if (held && started() && !emu().paused) emu().pause(); });
+    },
     release: function () { if (held) { held = false; var j = window.__julios; if (started() && !(j && j.paused)) emu().play(); } },
     focus: function () { var e = emu(); try { e && e.elements && e.elements.parent.focus(); } catch (x) {} },
   };
