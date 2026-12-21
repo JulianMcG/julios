@@ -10,16 +10,17 @@
 // perspective, so they bunch up toward the slot's ends, they turn with the wheel
 // under your finger at the speed you move it, and the light catches each rib's
 // upper side. What it does to the picture is in the emulator page (contrast).
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TRAVEL = (300 / 180) * Math.PI;   // end stop to end stop
-const RIBS = 44;                         // around the whole wheel
+const RIBS = 34;                         // around the whole wheel
 const SHOW = (58 / 180) * Math.PI;       // how much of the rim the slot shows, each way from the middle
 
 export default function ContrastWheel({ value, home = 0.5, vertical, disabled, onChange, onDone }) {
   const canvas = useRef(null);
   const now = useRef(value ?? home);
   const drag = useRef(null);
+  const [shown, setShown] = useState(value ?? home);   // (for screen readers)
   const size = vertical ? { w: 24, h: 52 } : { w: 52, h: 24 };
 
   const draw = useCallback(() => {
@@ -53,32 +54,30 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     const body = g.createLinearGradient(0, 0, L, 0);
     for (let i = 0; i <= 16; i++) {
       const u = i / 16, a = Math.asin(Math.max(-1, Math.min(1, (u * L - L / 2) / R)));
-      body.addColorStop(u, grey(62 + 128 * lit(a) + 26 * Math.pow(lit(a), 18)));
+      body.addColorStop(u, grey(58 + 118 * lit(a) + 18 * Math.pow(lit(a), 18)));
     }
     g.fillStyle = body;
     g.fillRect(0, 0, L, T);
 
-    // the ribs: raised bars across the rim. Each has a bright flank toward the light and a
-    // dark one away from it, and a groove between it and the next
-    const step = (2 * Math.PI) / RIBS, half = step * 0.22;
-    const first = Math.ceil((-SHOW - 0.2 - turn) / step);
+    // the ribs: raised bars across the rim with a groove between each two. Each rib's flank toward
+    // the light is bright and the other dark, and its crest catches a thin line of light
+    const step = (2 * Math.PI) / RIBS, groove = step * 0.16;
+    const first = Math.ceil((-SHOW - step - turn) / step);
     for (let i = first; ; i++) {
       const a = i * step + turn;
-      if (a > SHOW + 0.2) break;
-      const u0 = uOf(a - half), u1 = uOf(a + half), uc = uOf(a);
+      if (a > SHOW + step) break;
       const face = Math.cos(a);                 // how squarely the rib faces you
       if (face <= 0.05) continue;
-      // groove before the rib
-      g.fillStyle = `rgba(0, 0, 0, ${0.34 * face + 0.1})`;
-      g.fillRect(uOf(a - step / 2) - 0.35, 0, Math.max(0.7, (uOf(a - step / 2 + step * 0.08) - uOf(a - step / 2)) * 1.4), T);
-      // lit flank (toward -u, the light's side) and shaded flank
-      g.fillStyle = `rgba(255, 255, 255, ${0.08 + 0.32 * lit(a - half) * face})`;
-      g.fillRect(u0, 0, Math.max(0.5, uc - u0), T);
-      g.fillStyle = `rgba(0, 0, 0, ${0.1 + 0.22 * (1 - lit(a + half)) * face})`;
-      g.fillRect(uc, 0, Math.max(0.5, u1 - uc), T);
-      // the crest catches a thin line of light
-      g.fillStyle = `rgba(255, 255, 255, ${0.18 * face * face})`;
-      g.fillRect(uc - 0.3, 0, 0.6, T);
+      const g0 = uOf(a - step / 2 - groove), g1 = uOf(a - step / 2 + groove);
+      const crest = uOf(a), next = uOf(a + step / 2 - groove);
+      g.fillStyle = `rgba(255, 255, 255, ${(0.1 + 0.3 * lit(a - step / 4)) * face})`;
+      g.fillRect(g1, 0, crest - g1, T);
+      g.fillStyle = `rgba(0, 0, 0, ${(0.14 + 0.26 * (1 - lit(a + step / 4))) * face})`;
+      g.fillRect(crest, 0, next - crest, T);
+      g.fillStyle = `rgba(0, 0, 0, ${0.3 + 0.35 * face})`;
+      g.fillRect(g0, 0, Math.max(0.8, g1 - g0), T);
+      g.fillStyle = `rgba(255, 255, 255, ${0.28 * face * face})`;
+      g.fillRect(crest - 0.4, 0, 0.8, T);
     }
 
     // the slot's lips: the top lip shades the rim, the bottom one catches a little light
@@ -100,7 +99,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     g.fillRect(0, 0, L, T);
   }, [size.w, size.h, vertical]);
 
-  useEffect(() => { if (value != null && !drag.current) { now.current = value; draw(); } }, [value, draw]);
+  useEffect(() => { if (value != null && !drag.current) { now.current = value; setShown(value); draw(); } }, [value, draw]);
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => {
     // (sharper on a screen moved to another display)
@@ -116,6 +115,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     if (next === now.current) return;
     now.current = next;
     draw();
+    setShown(next);
     onChange?.(next);
   };
   const down = (e) => {
@@ -158,7 +158,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     e.stopPropagation();
   };
 
-  const pct = Math.round((value ?? home) * 100);
+  const pct = Math.round(shown * 100);
   return (
     <span className={`contrast${vertical ? ' upright' : ''}${disabled ? ' off' : ''}`} title="Contrast">
       {/* the half-dark circle printed beside the wheel on the console */}
