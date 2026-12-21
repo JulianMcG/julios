@@ -39,7 +39,7 @@ export function IconImg({ game, lazy }) {
   const [a, b] = game.color || [];
   return (
     <>
-      {look && <span className={`icon-wait ${look}`} aria-hidden="true" style={a ? { background: `linear-gradient(135deg, ${b || a}, ${a})` } : null} />}
+      {look && <span className={`icon-wait ${look}`} aria-hidden="true" style={a ? { '--wait': `linear-gradient(135deg, ${b || a}, ${a})` } : null} />}
       {game.clear && <img src={game.icon} alt="" aria-hidden="true" className="icon-backing" loading={lazy ? 'lazy' : undefined} draggable={false} />}
       <img src={game.icon} alt="" ref={img} className={`icon-img ${look}`} onLoad={here} onError={() => setLook('')} loading={lazy ? 'lazy' : undefined} draggable={false} />
     </>
