@@ -64,6 +64,7 @@
 .tab-name { position: relative; z-index: 1; font-size: 11.5px; line-height: 1; letter-spacing: 0.005em; }
 .tab-lit { position: absolute; inset: 0; }
 .tab-lit-fill { width: 100%; height: 100%; background: rgb(var(--ink) / 0.1); }
+.tabbar { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 /* things that only show on hover show all the time on a touch screen */
 .is-touch .card:hover .thumb-wrap { transform: none; }
