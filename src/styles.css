@@ -547,7 +547,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .player-side .ctl-row { flex-direction: column; }
 .wheel-pill { padding: 5px 9px 5px 15px; }
 .player-side .wheel-pill { padding: 15px 5px 9px; }
-.contrast { flex: none; display: flex; align-items: center; gap: 8px; color: var(--bar-ink); }
+.contrast { --wheel-shade: 0 0 0; flex: none; display: flex; align-items: center; gap: 8px; color: var(--bar-ink); }
 .contrast.upright { flex-direction: column; }
 .contrast-mark { display: block; opacity: 0.8; }
 /* the circle doubles as reset: with the wheel turned, hovering it turns it into an arrow going back */
@@ -558,7 +558,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .contrast-reset.away:not(:disabled):hover .contrast-mark, .contrast-reset.away:not(:disabled):focus-visible .contrast-mark { opacity: 0; transform: scale(0.7); }
 .contrast-reset.away:not(:disabled):hover .contrast-back, .contrast-reset.away:not(:disabled):focus-visible .contrast-back { opacity: 1; transform: none; }
 .contrast-slot {
-  position: relative; display: block; border-radius: 13px; overflow: hidden; background: rgb(0 0 0 / 0.55);
+  position: relative; display: block; border-radius: 13px; overflow: hidden; background: rgb(var(--wheel-shade) / 0.55);
   cursor: ew-resize; touch-action: none; outline: none;
   /* a cut into the pill: its lower edge catches the light, its upper edge is in shadow */
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.13), 0 -1px 0 rgb(0 0 0 / 0.25);
@@ -566,8 +566,8 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .contrast.upright .contrast-slot { cursor: ns-resize; box-shadow: 1px 0 0 rgb(255 255 255 / 0.12), -1px 0 0 rgb(0 0 0 / 0.25); }
 .contrast-slot canvas { display: block; }
 /* the slot's cut edge, over the wheel */
-.contrast-slot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.45), inset 0 2px 2px rgb(0 0 0 / 0.4), inset 0 -1px 0 rgb(255 255 255 / 0.16); }
-.contrast.upright .contrast-slot::after { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.45), inset 2px 0 2px rgb(0 0 0 / 0.4), inset -1px 0 0 rgb(255 255 255 / 0.16); }
+.contrast-slot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(var(--wheel-shade) / 0.45), inset 0 2px 2px rgb(var(--wheel-shade) / 0.4), inset 0 -1px 0 rgb(255 255 255 / 0.42), inset 0 -2px 2px rgb(255 255 255 / 0.1); }
+.contrast.upright .contrast-slot::after { box-shadow: inset 0 0 0 1px rgb(var(--wheel-shade) / 0.45), inset 2px 0 2px rgb(var(--wheel-shade) / 0.4), inset -1px 0 0 rgb(255 255 255 / 0.42), inset -2px 0 2px rgb(255 255 255 / 0.1); }
 .contrast-slot:focus-visible { box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6); }
 .contrast.off .contrast-slot { cursor: default; }
 .contrast.off canvas { opacity: 0.55; }

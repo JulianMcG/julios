@@ -20,12 +20,36 @@ const TRAVEL = (300 / 180) * Math.PI;   // end stop to end stop
 const RIBS = 34;                         // around the whole wheel
 const SHOW = (58 / 180) * Math.PI;       // how much of the rim the slot shows, each way from the middle
 
-export default function ContrastWheel({ value, home = 0.5, vertical, disabled, onChange, onDone }) {
+// The game's own light on the wheel: the average colour of its picture, weighted toward the edge
+// nearest the bar, read from the tiny copy bridge.js keeps for the ambient light. A dark picture
+// gives off little light, so the colour isn't brightened: a dim game barely tints the wheel.
+const probe = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+if (probe) { probe.width = 8; probe.height = 6; }
+function lightOf(sample, vertical) {
+  try {
+    const p = probe.getContext('2d', { willReadFrequently: true });
+    p.clearRect(0, 0, 8, 6);
+    p.drawImage(sample, 0, 0, 8, 6);
+    const d = p.getImageData(0, 0, 8, 6).data;
+    let r = 0, g = 0, b = 0, w = 0;
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 8; x++) {
+        const near = vertical ? 1 - x / 7 : 1 - y / 5, k = 0.35 + near * near * 1.65, i = (y * 8 + x) * 4;
+        r += d[i] * k; g += d[i + 1] * k; b += d[i + 2] * k; w += k;
+      }
+    }
+    return [r / w, g / w, b / w];
+  } catch { return null; }
+}
+
+export default function ContrastWheel({ value, home = 0.5, vertical, disabled, onChange, onDone, lightSource }) {
   const canvas = useRef(null);
   const now = useRef(value ?? home);
   const drag = useRef(null);
   const [shown, setShown] = useState(value ?? home);   // (for screen readers)
   const size = vertical ? { w: 26, h: 60 } : { w: 60, h: 26 };
+  const root = useRef(null);
+  const light = useRef([0, 0, 0]);       // the game's light falling on the wheel now (eased)
 
   const draw = useCallback(() => {
     const c = canvas.current;
@@ -95,6 +119,28 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     g.fillStyle = shine;
     g.fillRect(0, T * 0.18, L, T * 0.64);
 
+    // the game's light: it comes up from the game (below the top bar, right of the sidebar: the
+    // v = T side) and reflects off the grey plastic, strongest on the rim turned toward it, and
+    // tints the rest a little
+    const [lr, lg, lb] = light.current, glow = (lr + lg + lb) / 765;
+    if (glow > 0.01) {
+      const col = (a) => `rgba(${lr | 0}, ${lg | 0}, ${lb | 0}, ${a})`;
+      g.globalCompositeOperation = 'overlay';
+      const wash = g.createLinearGradient(0, T, 0, 0);
+      wash.addColorStop(0, col(Math.min(0.9, glow * 2.2)));
+      wash.addColorStop(0.55, col(Math.min(0.5, glow * 1.1)));
+      wash.addColorStop(1, col(Math.min(0.25, glow * 0.5)));
+      g.fillStyle = wash;
+      g.fillRect(0, 0, L, T);
+      g.globalCompositeOperation = 'screen';
+      const gleam = g.createLinearGradient(0, T, 0, T * 0.55);
+      gleam.addColorStop(0, col(Math.min(0.55, glow * 1.3)));
+      gleam.addColorStop(1, col(0));
+      g.fillStyle = gleam;
+      g.fillRect(0, 0, L, T);
+      g.globalCompositeOperation = 'source-over';
+    }
+
     // the slot's lips: the top lip shades the rim, the bottom one catches a little light
     const lip = g.createLinearGradient(0, 0, 0, T);
     lip.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
@@ -130,6 +176,29 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     m.addEventListener?.('change', draw);
     return () => m.removeEventListener?.('change', draw);
   }, [draw]);
+
+  // the game's light, eased so it follows the picture without flicker; its shadows take a little of
+  // its colour too (--wheel-shade, in styles.css)
+  useEffect(() => {
+    let target = [0, 0, 0], timer = 0;
+    const tick = () => {
+      const src = lightSource?.();
+      const seen = src ? lightOf(src, vertical) : null;
+      target = seen || [0, 0, 0];
+      const cur = light.current, next = cur.map((c, i) => c + (target[i] - c) * 0.3);
+      const moved = next.some((c, i) => Math.abs(c - cur[i]) > 0.6);
+      if (moved || next.some((c, i) => c !== cur[i])) {
+        light.current = moved ? next : target.slice();
+        draw();
+        const k = 0.16;
+        root.current?.style.setProperty('--wheel-shade', light.current.map((c) => Math.round(c * k)).join(' '));
+      }
+      if (!lightSource && !moved) return;   // faded out with the game's light off: rest
+      timer = setTimeout(tick, 140);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [lightSource, vertical, draw]);
 
   // turning it: the rim moves with your finger, so the change follows the rim's own size
   const R = ((vertical ? size.h : size.w) / 2) / Math.sin(SHOW);
@@ -206,7 +275,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
   const pct = Math.round(shown * 100);
   const away = Math.abs(shown - home) > 0.004;
   return (
-    <span className={`contrast${vertical ? ' upright' : ''}${disabled ? ' off' : ''}`} title="Contrast">
+    <span ref={root} className={`contrast${vertical ? ' upright' : ''}${disabled ? ' off' : ''}`} title="Contrast">
       {/* the half-dark circle printed beside the wheel on the console; once the wheel is turned,
           hovering it shows a way back to the usual contrast */}
       <button

@@ -553,6 +553,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     } catch { /* not ours */ }
   }, [emuReady, dmg]); // eslint-disable-line react-hooks/exhaustive-deps
   const turnContrast = (v) => { try { emu()?.setContrast?.(v); } catch { /* not started yet */ } };
+  // the game's picture, as the tiny copy bridge.js keeps for the ambient light (for the wheel to catch its light)
+  const gameLight = useCallback(() => {
+    try { const b = iframe.current?.contentWindow?.__julios; return b?.ambientTime ? b.ambient : null; } catch { return null; }
+  }, []);
   // the first time one of your games starts: a quick walk through the buttons along the top
   const TOUR_SEEN = 'julios:emulator-tour-seen-3';   // (bumped: the new walkthrough plays once more for anyone who saw the first one)
   const [tour, setTour] = useState(false);
@@ -642,6 +646,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                 disabled={!emuReady && !wheelPeek}
                 onChange={turnContrast}
                 onDone={() => setTimeout(focusGame, 0)}
+                lightSource={glow ? gameLight : null}
               />
             </Squircle>
           )}
