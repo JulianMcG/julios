@@ -119,6 +119,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .nav-item .nav-label, .player-links .lbl { word-spacing: -2px; }
 .nav-active { position: absolute; inset: 0; }
 .nav-active-fill { width: 100%; height: 100%; background: var(--surface-2); }
+/* tap-and-glide (PillGlide.jsx): the fill leans and lifts inside the highlight; a
+   slide along the pill moves the highlight instead of scrolling or selecting text */
+.pill-lean { display: block; width: 100%; height: 100%; }
+.nav-pill { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .nav-item .nav-label { transition: color 0.15s; }
 .nav-item:not(.on) .nav-label { color: var(--text-2); }
 .nav-item:not(.on):hover .nav-label { color: var(--strong); }
