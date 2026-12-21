@@ -489,9 +489,13 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const bar = barRef.current;
     const measure = () => {
       if (!side) {
-        // the top bar: what it holds, against its width
-        const back = compactRef.current && pausable ? 2 * (bar.querySelector('.ctl-pill button')?.offsetWidth || 0) : 0;
-        setCrowded(bar.scrollWidth + back > bar.clientWidth + 0.5);
+        // the top bar: what it holds side by side (with its gaps), against its width
+        const css = getComputedStyle(bar);
+        const kids = [...bar.children].filter((el) => !/absolute|fixed/.test(getComputedStyle(el).position) && el.offsetWidth > 0);
+        let need = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) + (parseFloat(css.columnGap) || 0) * (kids.length - 1)
+          + kids.reduce((sum, el) => sum + el.offsetWidth, 0);
+        if (compactRef.current && pausable) need += 2 * (bar.querySelector('.ctl-pill button')?.offsetWidth || 0);
+        setCrowded(need > bar.clientWidth + 0.5);
         return;
       }
       // (the tabs only open up for a moment on hover: wait for them to close)
