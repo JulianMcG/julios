@@ -1516,7 +1516,7 @@
     gameFile(file);
     keepPace();
     var CDN = 'https://cdn.emulatorjs.org/stable/data/';
-    var LCD_SHADER = "/*\n    Julio's LCD: a handheld's screen. Every pixel sits in its own cell with a thin gap\n    around it, the way you see the dot grid on a Game Boy or a Game Boy Advance up close.\n    GAP is how much the gaps differ from the pixel; LIGHT > 0 lightens them instead of\n    darkening (the original Game Boy's gaps show its pale backing).\n    RANGE < 1 keeps the pixels below RANGE and leaves the top of the range to the gaps,\n    so the page can colour the two apart (the Game Boy's contrast wheel darkens the\n    dots, never the backing between them).\n*/\n#pragma parameter GAP \"Gap strength\" 0.28 0.0 1.0 0.01\n#pragma parameter LIGHT \"Light gaps\" 0.0 0.0 1.0 1.0\n#pragma parameter SHADOW \"Pixel shadow\" 0.0 0.0 1.0 0.01\n#pragma parameter RANGE \"Pixel range\" 1.0 0.5 1.0 0.01\n\n#if defined(VERTEX)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING out\n#define COMPAT_ATTRIBUTE in\n#define COMPAT_TEXTURE texture\n#else\n#define COMPAT_VARYING varying\n#define COMPAT_ATTRIBUTE attribute\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nCOMPAT_ATTRIBUTE vec4 VertexCoord;\nCOMPAT_ATTRIBUTE vec4 COLOR;\nCOMPAT_ATTRIBUTE vec4 TexCoord;\nCOMPAT_VARYING vec4 COL0;\nCOMPAT_VARYING vec4 TEX0;\n\nuniform mat4 MVPMatrix;\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\n\nvoid main()\n{\n    gl_Position = MVPMatrix * VertexCoord;\n    COL0 = COLOR;\n    TEX0.xy = TexCoord.xy;\n}\n\n#elif defined(FRAGMENT)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING in\n#define COMPAT_TEXTURE texture\nout vec4 FragColor;\n#else\n#define COMPAT_VARYING varying\n#define FragColor gl_FragColor\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\nuniform sampler2D Texture;\nCOMPAT_VARYING vec4 TEX0;\n\n#ifdef PARAMETER_UNIFORM\nuniform COMPAT_PRECISION float GAP;\nuniform COMPAT_PRECISION float LIGHT;\nuniform COMPAT_PRECISION float SHADOW;\nuniform COMPAT_PRECISION float RANGE;\n#else\n#define GAP 0.28\n#define LIGHT 0.0\n#define SHADOW 0.0\n#define RANGE 1.0\n#endif\n\nvoid main()\n{\n    // where we are in the game's own pixels\n    vec2 pix = TEX0.xy * TextureSize;\n    vec2 cell = fract(pix);\n    vec3 col = COMPAT_TEXTURE(Texture, (floor(pix) + 0.5) / TextureSize).rgb;\n\n    // how big one game pixel is on screen; the gap is about one screen pixel wide,\n    // and fades away when the game is drawn too small for a grid to read\n    vec2 scale = max(OutputSize / InputSize, vec2(1.0));\n    vec2 w = clamp(vec2(1.0) / scale, vec2(0.04), vec2(0.35));\n    vec2 inside = smoothstep(vec2(0.0), w, cell) * smoothstep(vec2(0.0), w, vec2(1.0) - cell);\n    float edge = 1.0 - inside.x * inside.y;\n    float show = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);\n    float k = GAP * edge * show;\n\n    // the dots cast a faint shadow down and to the right on the screen behind them\n    vec3 behind = COMPAT_TEXTURE(Texture, (floor(pix - vec2(0.5)) + 0.5) / TextureSize).rgb;\n    vec3 shaded = mix(col, col * behind, SHADOW * 0.5) * RANGE;\n\n    vec3 gap = LIGHT > 0.5 ? mix(shaded, vec3(1.0), 0.35) : shaded * 0.35;\n    FragColor = vec4(mix(shaded, gap, k), 1.0);\n}\n#endif\n";
+    var LCD_SHADER = "/*\n    Julio's LCD: a handheld's screen. Every pixel sits in its own cell with a thin gap\n    around it, the way you see the dot grid on a Game Boy or a Game Boy Advance up close.\n    GAP is how much the gaps differ from the pixel; LIGHT > 0 lightens them instead of\n    darkening (the original Game Boy's gaps show its pale backing).\n    SCREEN 1 or 2 turns the core's four Game Boy greys into what the original Game Boy's\n    screen showed with its contrast wheel at JULIOS_W (0 to 1, set by the page straight on\n    the graphics card, so turning the wheel costs nothing per frame): 1 in grey, 2 in the\n    Game Boy's greens. The wheel drives the dots, never the backing between them.\n*/\n#pragma parameter GAP \"Gap strength\" 0.28 0.0 1.0 0.01\n#pragma parameter LIGHT \"Light gaps\" 0.0 0.0 1.0 1.0\n#pragma parameter SHADOW \"Pixel shadow\" 0.0 0.0 1.0 0.01\n#pragma parameter SCREEN \"Game Boy screen\" 0.0 0.0 2.0 1.0\n\n#if defined(VERTEX)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING out\n#define COMPAT_ATTRIBUTE in\n#define COMPAT_TEXTURE texture\n#else\n#define COMPAT_VARYING varying\n#define COMPAT_ATTRIBUTE attribute\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nCOMPAT_ATTRIBUTE vec4 VertexCoord;\nCOMPAT_ATTRIBUTE vec4 COLOR;\nCOMPAT_ATTRIBUTE vec4 TexCoord;\nCOMPAT_VARYING vec4 COL0;\nCOMPAT_VARYING vec4 TEX0;\n\nuniform mat4 MVPMatrix;\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\n\nvoid main()\n{\n    gl_Position = MVPMatrix * VertexCoord;\n    COL0 = COLOR;\n    TEX0.xy = TexCoord.xy;\n}\n\n#elif defined(FRAGMENT)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING in\n#define COMPAT_TEXTURE texture\nout vec4 FragColor;\n#else\n#define COMPAT_VARYING varying\n#define FragColor gl_FragColor\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\nuniform sampler2D Texture;\nCOMPAT_VARYING vec4 TEX0;\n\n#ifdef PARAMETER_UNIFORM\nuniform COMPAT_PRECISION float GAP;\nuniform COMPAT_PRECISION float LIGHT;\nuniform COMPAT_PRECISION float SHADOW;\nuniform COMPAT_PRECISION float SCREEN;\n#else\n#define GAP 0.28\n#define LIGHT 0.0\n#define SHADOW 0.0\n#define SCREEN 0.0\n#endif\n// the contrast wheel's position: not a RetroArch parameter (those are rewritten every frame), the page sets it\nuniform COMPAT_PRECISION float JULIOS_W;\n\n// The original Game Boy's screen (the page's notes beside its contrast wheel explain the model):\n// a shade s (0 off ... 1 fully on) is an RMS mix of the on and off voltages, on being about 9% more\n// than off; the crystal darkens between 1.0 and 1.16 of the off voltage; the wheel sets the voltage\nfloat darkness(float s, float w)\n{\n    float volts = (0.935 + w * 0.19) * sqrt(1.0 - s + s * 1.181569);\n    float t = clamp((volts - 1.0) / 0.16, 0.0, 1.0);\n    return t * t * (3.0 - 2.0 * t);\n}\n// from a blank screen (0) to a fully dark one (1). With the wheel at its usual spot the four shades\n// land on 0.153, 0.411, 0.689 and 0.907: the Game Boy greens (or plain greys)\nvec3 ink(float d)\n{\n    vec3 a, b; float t;\n    if (SCREEN > 1.5) {\n        if (d < 0.15275) { a = vec3(0.435, 0.604, 0.071); b = vec3(0.341, 0.510, 0.0); t = d / 0.15275; }\n        else if (d < 0.41131) { a = vec3(0.341, 0.510, 0.0); b = vec3(0.192, 0.455, 0.0); t = (d - 0.15275) / 0.25856; }\n        else if (d < 0.68901) { a = vec3(0.192, 0.455, 0.0); b = vec3(0.0, 0.318, 0.129); t = (d - 0.41131) / 0.2777; }\n        else if (d < 0.90735) { a = vec3(0.0, 0.318, 0.129); b = vec3(0.0, 0.259, 0.047); t = (d - 0.68901) / 0.21834; }\n        else { a = vec3(0.0, 0.259, 0.047); b = vec3(0.024, 0.157, 0.039); t = (d - 0.90735) / 0.09265; }\n        return mix(a, b, clamp(t, 0.0, 1.0));\n    }\n    float g = d < 0.15275 ? 1.0 : d < 0.41131 ? mix(1.0, 0.667, (d - 0.15275) / 0.25856)\n        : d < 0.68901 ? mix(0.667, 0.333, (d - 0.41131) / 0.2777) : d < 0.90735 ? mix(0.333, 0.0, (d - 0.68901) / 0.21834) : 0.0;\n    return vec3(g);\n}\nvec3 screen(vec3 grey) { return ink(darkness(1.0 - dot(grey, vec3(0.299, 0.587, 0.114)), JULIOS_W)); }\n\nvoid main()\n{\n    // where we are in the game's own pixels\n    vec2 pix = TEX0.xy * TextureSize;\n    vec2 cell = fract(pix);\n    vec3 col = COMPAT_TEXTURE(Texture, (floor(pix) + 0.5) / TextureSize).rgb;\n\n    // how big one game pixel is on screen; the gap is about one screen pixel wide,\n    // and fades away when the game is drawn too small for a grid to read\n    vec2 scale = max(OutputSize / InputSize, vec2(1.0));\n    vec2 w = clamp(vec2(1.0) / scale, vec2(0.04), vec2(0.35));\n    vec2 inside = smoothstep(vec2(0.0), w, cell) * smoothstep(vec2(0.0), w, vec2(1.0) - cell);\n    float edge = 1.0 - inside.x * inside.y;\n    float show = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);\n    float k = GAP * edge * show;\n\n    // the dots cast a faint shadow down and to the right on the screen behind them\n    vec3 behind = COMPAT_TEXTURE(Texture, (floor(pix - vec2(0.5)) + 0.5) / TextureSize).rgb;\n    if (SCREEN > 0.5) {\n        // the Game Boy's screen: shades through the wheel; the shadow is the dot behind, against the bare screen\n        vec3 paper = max(ink(darkness(0.0, JULIOS_W)), vec3(0.02));\n        col = screen(col);\n        behind = screen(behind) / paper;\n    }\n    vec3 shaded = mix(col, col * behind, SHADOW * 0.5);\n\n    vec3 gap = LIGHT > 0.5 ? mix(shaded, vec3(1.0), 0.35) : shaded * 0.35;\n    FragColor = vec4(mix(shaded, gap, k), 1.0);\n}\n#endif\n";
     window.EJS_player = '#game';
     window.EJS_core = entry.core;
     window.EJS_gameUrl = file;
@@ -1537,7 +1537,10 @@
     'julios-lcd': { shader: { type: 'text', value: 'shaders = 1\nshader0 = julios-lcd.glsl\nfilter_linear0 = false\nscale_type0 = viewport\nparameters = "GAP;LIGHT;SHADOW"\nGAP = 0.3\nLIGHT = 0.0\nSHADOW = 0.0\n' },
       resources: [{ name: 'julios-lcd.glsl', type: 'text', value: LCD_SHADER }] },
     // the original Game Boy: pale gaps between dark dots, and the dots' faint shadow on the screen behind
-    'julios-dmg': { shader: { type: 'text', value: 'shaders = 1\nshader0 = julios-lcd.glsl\nfilter_linear0 = false\nscale_type0 = viewport\nparameters = "GAP;LIGHT;SHADOW;RANGE"\nGAP = 0.45\nLIGHT = 1.0\nSHADOW = 0.35\nRANGE = 0.8\n' },
+    'julios-dmg': { shader: { type: 'text', value: 'shaders = 1\nshader0 = julios-lcd.glsl\nfilter_linear0 = false\nscale_type0 = viewport\nparameters = "GAP;LIGHT;SHADOW;SCREEN"\nGAP = 0.45\nLIGHT = 1.0\nSHADOW = 0.35\nSCREEN = 2.0\n' },
+      resources: [{ name: 'julios-lcd.glsl', type: 'text', value: LCD_SHADER }] },
+    // the same screen with the filter off: plain greys, no grid, only the contrast wheel's effect
+    'julios-dmg-flat': { shader: { type: 'text', value: 'shaders = 1\nshader0 = julios-lcd.glsl\nfilter_linear0 = false\nscale_type0 = viewport\nparameters = "GAP;LIGHT;SHADOW;SCREEN"\nGAP = 0.0\nLIGHT = 0.0\nSHADOW = 0.0\nSCREEN = 1.0\n' },
       resources: [{ name: 'julios-lcd.glsl', type: 'text', value: LCD_SHADER }] },
     };
     window.EJS_color = '#8b7dff';
@@ -1957,9 +1960,12 @@
     if (!started()) return;
     var f = filterFor(), on = filterOn(), e = emu(), vars = (on ? f.on : f.off) || {};
     Object.keys(vars).forEach(function (k) { try { e.menuOptionChanged(k, vars[k]); } catch (x) {} });
-    try { e.menuOptionChanged('shader', on ? f.shader : 'disabled'); } catch (x) {}
-    applyContrast();
+    var shader = on ? f.shader : 'disabled';
+    // (the original Game Boy with the filter off: plain greys, unless its contrast wheel is turned)
+    if (!on && isDmg() && Math.abs(contrastNow - CONTRAST_HOME) > 0.004) shader = 'julios-dmg-flat';
+    if (shader !== shaderNow) { shaderNow = shader; try { e.menuOptionChanged('shader', shader); } catch (x) {} }
   }
+  var shaderNow = null;
   // ---- the original Game Boy's contrast wheel ----
   // The real wheel is a knob on the screen's drive voltage. Each dot on that LCD only ever gets two
   // voltages, on and off, and the four shades are made by switching it on for 0, 1, 2 or 3 of every
@@ -1970,90 +1976,62 @@
   // up and even the "off" dots go past it, until the whole screen is dark. Everything in between is
   // the usable middle. The wheel turns between two end stops and stays where you leave it.
   var CONTRAST_KEY = 'julios:gb-contrast', CONTRAST_HOME = 0.55;
-  var ON_OFF = 1.087, CRYSTAL_FROM = 1.0, CRYSTAL_TO = 1.16, VOLT_LOW = 0.935, VOLT_HIGH = 1.125;
+  // (the model's numbers, ON 1.087, crystal 1.0 to 1.16, volts 0.935 to 1.125, live in the shader's darkness())
   function contrastAt() {
     var v = NaN;
     try { v = parseFloat(localStorage.getItem(CONTRAST_KEY)); } catch (e) {}
     return isFinite(v) ? Math.min(1, Math.max(0, v)) : CONTRAST_HOME;
   }
   var contrastNow = contrastAt();
-  // how dark a dot with this shade (0 off ... 1 fully on) looks with the wheel at w (0 ... 1)
-  function darkness(shade, w) {
-    var volts = (VOLT_LOW + w * (VOLT_HIGH - VOLT_LOW)) * Math.sqrt(1 - shade + shade * ON_OFF * ON_OFF);
-    var t = Math.min(1, Math.max(0, (volts - CRYSTAL_FROM) / (CRYSTAL_TO - CRYSTAL_FROM)));
-    return t * t * (3 - 2 * t);
-  }
-  var rgbOf = function (h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; };
-  // colours along the way from a blank screen to a fully dark one. The four shades land on the
-  // Game Boy greens the screen filter always had when the wheel is at its usual spot; the light and
-  // dark ends go past them, the way the real screen did
-  function inks(kind) {
-    var at = [0, 1 / 3, 2 / 3, 1].map(function (s) { return darkness(s, CONTRAST_HOME); });
-    if (kind === 'dmg') return [[0, rgbOf('#6f9a12')], [at[0], rgbOf('#578200')], [at[1], rgbOf('#317400')], [at[2], rgbOf('#005121')], [at[3], rgbOf('#00420c')], [1, rgbOf('#06280a')]];
-    // the screen filter off: the core's plain greys, fading to white or to black at the ends
-    return [[0, [1, 1, 1]], [at[0], [1, 1, 1]], [at[1], rgbOf('#aaaaaa')], [at[2], rgbOf('#555555')], [at[3], [0, 0, 0]], [1, [0, 0, 0]]];
-  }
-  function inkFor(stops, d) {
-    for (var i = 1; i < stops.length; i++) {
-      if (d <= stops[i][0] || i === stops.length - 1) {
-        var a = stops[i - 1], b = stops[i], t = b[0] > a[0] ? Math.min(1, Math.max(0, (d - a[0]) / (b[0] - a[0]))) : 1;
-        return [0, 1, 2].map(function (c) { return a[1][c] + (b[1][c] - a[1][c]) * t; });
-      }
-    }
-    return stops[stops.length - 1][1];
-  }
-  // The core draws grey. A colour table (an SVG filter on the game's canvas, run by the browser on the
-  // graphics card) turns each grey into what the screen shows at this wheel position. With the
-  // Game Boy screen filter on, the dots use the bottom 80% of the greys and the gaps between them
-  // the top: the gaps are the screen's backing, and no voltage reaches them
-  var GAP_INK = [1, 1, 1];
-  function contrastTable(kind, w) {
-    var stops = inks(kind), range = kind === 'dmg' ? 0.8 : 1, n = 255, out = [[], [], []];
-    var paper = inkFor(stops, darkness(0, w));
-    for (var i = 0; i <= n; i++) {
-      var x = i / n, ink;
-      if (x <= range) ink = inkFor(stops, darkness(1 - x / range, w));
-      else { var g = (x - range) / (1 - range); ink = paper.map(function (c, k) { return c + (GAP_INK[k] - c) * g; }); }
-      for (var c = 0; c < 3; c++) out[c].push(+ink[c].toFixed(4));
-    }
-    return out;
-  }
-  var NS = 'http://www.w3.org/2000/svg', contrastSvg = null;
-  function contrastFilter() {
-    if (contrastSvg) return contrastSvg;
-    contrastSvg = document.createElementNS(NS, 'svg');
-    contrastSvg.setAttribute('aria-hidden', 'true');
-    contrastSvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-    contrastSvg.innerHTML = '<filter id="julios-gb-contrast" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">' +
-      '<feComponentTransfer><feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/><feFuncA type="identity"/></feComponentTransfer></filter>';
-    document.body.appendChild(contrastSvg);
-    return contrastSvg;
-  }
+  // The screen itself is drawn by the LCD shader (julios-lcd.glsl above, SCREEN), on the graphics
+  // card, from the core's greys. The wheel's position reaches it as a uniform of its own, JULIOS_W,
+  // set straight on the shader program: turning the wheel costs nothing per frame and nothing has to
+  // be reloaded. (RetroArch rewrites its own shader parameters every frame, so it can't be one of those.)
+  // We find the program as the emulator builds it: whichever one is linked from a source that uses JULIOS_W.
   function isDmg() { return entry.core === 'gb' && (entry.variant || 'gb') === 'gb'; }
-  var lastTable = '';
-  function applyContrast() {
-    var e = emu(), cv = e && e.canvas;
-    if (!cv) return;
-    if (!isDmg()) { cv.style.filter = ''; return; }
-    var kind = filterOn() ? 'dmg' : 'grey';
-    // (with the filter off and the wheel at its usual spot, the greys come out as they are: no table at all)
-    if (kind === 'grey' && Math.abs(contrastNow - CONTRAST_HOME) < 0.004) { cv.style.filter = ''; return; }
-    var key = kind + contrastNow.toFixed(4);
-    if (key !== lastTable) {
-      lastTable = key;
-      var t = contrastTable(kind, contrastNow), fs = contrastFilter().querySelectorAll('feFuncR,feFuncG,feFuncB');
-      for (var c = 0; c < 3; c++) fs[c].setAttribute('tableValues', t[c].join(' '));
-    }
-    if (cv.style.filter !== 'url("#julios-gb-contrast")') cv.style.filter = 'url(#julios-gb-contrast)';
+  var wheelProgs = [];
+  function pushContrast() {
+    wheelProgs = wheelProgs.filter(function (p) { try { return p.gl.isProgram(p.prog); } catch (e) { return false; } });
+    wheelProgs.forEach(function (p) {
+      var gl = p.gl;
+      try {
+        var was = gl.getParameter(gl.CURRENT_PROGRAM);
+        gl.useProgram(p.prog);
+        gl.uniform1f(p.loc, contrastNow);
+        gl.useProgram(was);
+      } catch (e) { /* context lost: the next program built gets it */ }
+    });
   }
+  // (installed before the emulator makes its WebGL context: a few of the context's own methods, wrapped
+  // to notice the wheel's program; they pass everything else straight through)
+  [window.WebGL2RenderingContext, window.WebGLRenderingContext].forEach(function (C) {
+    if (!C || !C.prototype || C.prototype.__juliosWheel) return;
+    var P = C.prototype, source = P.shaderSource, attach = P.attachShader, link = P.linkProgram;
+    P.__juliosWheel = true;
+    P.shaderSource = function (sh, src) { if (sh && typeof src === 'string' && src.indexOf('JULIOS_W') >= 0) sh.__juliosWheel = true; return source.apply(this, arguments); };
+    P.attachShader = function (prog, sh) { if (prog && sh && sh.__juliosWheel) prog.__juliosWheel = true; return attach.apply(this, arguments); };
+    P.linkProgram = function (prog) {
+      var out = link.apply(this, arguments);
+      if (prog && prog.__juliosWheel) {
+        try {
+          var loc = this.getUniformLocation(prog, 'JULIOS_W');
+          if (loc) { wheelProgs.push({ gl: this, prog: prog, loc: loc }); pushContrast(); }
+        } catch (e) { /* not linked */ }
+      }
+      return out;
+    };
+  });
   function setContrast(w) {
+    var was = contrastNow;
     contrastNow = Math.min(1, Math.max(0, +w || 0));
-    applyContrast();
+    // with the filter off, the plain screen needs the shader only once the wheel leaves its usual spot
+    if (!filterOn() && (Math.abs(was - CONTRAST_HOME) > 0.004) !== (Math.abs(contrastNow - CONTRAST_HOME) > 0.004)) applyFilter();
+    pushContrast();
     clearTimeout(setContrast.t);
     setContrast.t = setTimeout(function () { try { localStorage.setItem(CONTRAST_KEY, contrastNow.toFixed(4)); } catch (e) {} }, 250);
   }
   // another tab (another Game Boy game) turned it: same Game Boy, same wheel
-  addEventListener('storage', function (ev) { if (ev.key === CONTRAST_KEY) { contrastNow = contrastAt(); applyContrast(); } });
+  addEventListener('storage', function (ev) { if (ev.key === CONTRAST_KEY) setContrast(contrastAt()); });
   // the game's own saves: written into this browser's storage every 15 seconds and whenever you leave,
   // not EmulatorJS's default of every five minutes
   function flushSaves(quick) { try { if (started()) { emu().gameManager.saveSaveFiles(); pushSram(quick); } } catch (e) {} }

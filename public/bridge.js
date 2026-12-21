@@ -183,9 +183,6 @@
     lastSample = now;
     var src = biggestSurface();
     if (!src) return;
-    // (a colour filter on the game's own canvas, like the Game Boy's contrast wheel, belongs in its light too)
-    var f = (src.style && src.style.filter) || 'none';
-    if (sctx.filter !== undefined && sctx.filter !== f) sctx.filter = f;
     try { sctx.drawImage(src, 0, 0, 48, 27); if (hasPicture()) sampled = now; } catch (e) {}
   }
 

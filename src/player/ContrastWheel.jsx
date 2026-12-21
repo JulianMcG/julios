@@ -85,7 +85,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
       // (where the rim turns away from the light it's in shadow, and the shadow is see-through dark,
       // so the colour around it, like the game's light behind the bar, shows in it as it would)
       const l = lit(a);
-      body.addColorStop(u, grey(52 + 112 * l + 80 * Math.pow(l, 12), Math.min(1, 0.5 + l * 0.9)));
+      body.addColorStop(u, grey(48 + 92 * l + 26 * Math.pow(l, 12), Math.min(1, 0.5 + l * 0.9)));
     }
     g.fillStyle = body;
     g.fillRect(0, 0, L, T);
@@ -101,20 +101,20 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
       if (face <= 0.05) continue;
       const g0 = uOf(a - step / 2 - groove), g1 = uOf(a - step / 2 + groove);
       const crest = uOf(a), next = uOf(a + step / 2 - groove);
-      g.fillStyle = `rgba(255, 255, 255, ${(0.1 + 0.3 * lit(a - step / 4)) * face})`;
+      g.fillStyle = `rgba(255, 255, 255, ${(0.05 + 0.15 * lit(a - step / 4)) * face})`;
       g.fillRect(g1, 0, crest - g1, T);
-      g.fillStyle = `rgba(0, 0, 0, ${(0.14 + 0.26 * (1 - lit(a + step / 4))) * face})`;
+      g.fillStyle = `rgba(0, 0, 0, ${(0.1 + 0.2 * (1 - lit(a + step / 4))) * face})`;
       g.fillRect(crest, 0, next - crest, T);
-      g.fillStyle = `rgba(0, 0, 0, ${0.3 + 0.35 * face})`;
+      g.fillStyle = `rgba(0, 0, 0, ${0.22 + 0.25 * face})`;
       g.fillRect(g0, 0, Math.max(0.8, g1 - g0), T);
-      g.fillStyle = `rgba(255, 255, 255, ${0.28 * face * face})`;
+      g.fillStyle = `rgba(255, 255, 255, ${0.12 * face * face})`;
       g.fillRect(crest - 0.4, 0, 0.8, T);
     }
 
     // the shine: where the rim faces the light it gleams, a soft band over the ribs
     const peak = Math.atan2(-0.42, 0.9), shine = g.createLinearGradient(uOf(peak - 0.55), 0, uOf(peak + 0.55), 0);
     shine.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    shine.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)');
+    shine.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
     shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
     g.fillStyle = shine;
     g.fillRect(0, T * 0.18, L, T * 0.64);
@@ -153,8 +153,8 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     // and the rim's edge just above the bottom lip catches a line of light
     const edge = g.createLinearGradient(0, 0, L, 0);
     edge.addColorStop(0.1, 'rgba(255, 255, 255, 0)');
-    edge.addColorStop(0.32, 'rgba(255, 255, 255, 0.45)');
-    edge.addColorStop(0.7, 'rgba(255, 255, 255, 0.12)');
+    edge.addColorStop(0.32, 'rgba(255, 255, 255, 0.22)');
+    edge.addColorStop(0.7, 'rgba(255, 255, 255, 0.06)');
     edge.addColorStop(0.9, 'rgba(255, 255, 255, 0)');
     g.fillStyle = edge;
     g.fillRect(0, T - 3, L, 1);
@@ -182,7 +182,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
   useEffect(() => {
     let target = [0, 0, 0], timer = 0;
     const tick = () => {
-      const src = lightSource?.();
+      const src = document.hidden ? null : lightSource?.();
       const seen = src ? lightOf(src, vertical) : null;
       target = seen || [0, 0, 0];
       const cur = light.current, next = cur.map((c, i) => c + (target[i] - c) * 0.3);
@@ -194,7 +194,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
         root.current?.style.setProperty('--wheel-shade', light.current.map((c) => Math.round(c * k)).join(' '));
       }
       if (!lightSource && !moved) return;   // faded out with the game's light off: rest
-      timer = setTimeout(tick, 140);
+      timer = setTimeout(tick, document.hidden ? 1000 : 250);
     };
     tick();
     return () => clearTimeout(timer);
