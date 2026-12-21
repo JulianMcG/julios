@@ -11,6 +11,10 @@
 // under your finger at the speed you move it, and the light catches each rib's
 // upper side. What it does to the picture is in the emulator page (contrast).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { RotateLeft01Icon } from '@hugeicons/core-free-icons';
+import { Icon } from '../components/ui.jsx';
+import { useStore } from '../store.js';
 
 const TRAVEL = (300 / 180) * Math.PI;   // end stop to end stop
 const RIBS = 34;                         // around the whole wheel
@@ -57,7 +61,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
       // (where the rim turns away from the light it's in shadow, and the shadow is see-through dark,
       // so the colour around it, like the game's light behind the bar, shows in it as it would)
       const l = lit(a);
-      body.addColorStop(u, grey(58 + 118 * l + 18 * Math.pow(l, 18), Math.min(1, 0.5 + l * 0.9)));
+      body.addColorStop(u, grey(52 + 112 * l + 80 * Math.pow(l, 12), Math.min(1, 0.5 + l * 0.9)));
     }
     g.fillStyle = body;
     g.fillRect(0, 0, L, T);
@@ -83,6 +87,14 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
       g.fillRect(crest - 0.4, 0, 0.8, T);
     }
 
+    // the shine: where the rim faces the light it gleams, a soft band over the ribs
+    const peak = Math.atan2(-0.42, 0.9), shine = g.createLinearGradient(uOf(peak - 0.55), 0, uOf(peak + 0.55), 0);
+    shine.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    shine.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)');
+    shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = shine;
+    g.fillRect(0, T * 0.18, L, T * 0.64);
+
     // the slot's lips: the top lip shades the rim, the bottom one catches a little light
     const lip = g.createLinearGradient(0, 0, 0, T);
     lip.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
@@ -92,6 +104,14 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     lip.addColorStop(1, 'rgba(0, 0, 0, 0.4)');
     g.fillStyle = lip;
     g.fillRect(0, 0, L, T);
+    // and the rim's edge just above the bottom lip catches a line of light
+    const edge = g.createLinearGradient(0, 0, L, 0);
+    edge.addColorStop(0.1, 'rgba(255, 255, 255, 0)');
+    edge.addColorStop(0.32, 'rgba(255, 255, 255, 0.45)');
+    edge.addColorStop(0.7, 'rgba(255, 255, 255, 0.12)');
+    edge.addColorStop(0.9, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = edge;
+    g.fillRect(0, T - 3, L, 1);
     // and the rim falls away into the dark at both ends of the slot
     const ends = g.createLinearGradient(0, 0, L, 0);
     ends.addColorStop(0, 'rgba(0, 0, 0, 0.75)');
@@ -125,6 +145,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     if (disabled || e.button !== 0) return;
     e.preventDefault();            // (no focus ring, and the game keeps the keys)
     e.currentTarget.setPointerCapture(e.pointerId);
+    cancelAnimationFrame(homing.current);
     drag.current = { at: vertical ? e.clientY : e.clientX, from: now.current };
   };
   const move = (e) => {
@@ -134,6 +155,27 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     turnTo(d.from + moved / R / TRAVEL);
   };
   const up = () => { if (drag.current) { drag.current = null; onDone?.(); } };
+  // the half-dark circle: hovered with the wheel turned, it offers to roll it back to the usual spot,
+  // and the wheel turns back smoothly (the screen with it)
+  const reduced = useReducedMotion();
+  const calm = useStore((st) => st.calm);
+  const homing = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(homing.current), []);
+  const goHome = () => {
+    if (disabled) return;
+    cancelAnimationFrame(homing.current);
+    drag.current = null;
+    const from = now.current, to = home;
+    if (reduced || calm) { turnTo(to); onDone?.(); return; }
+    const ms = 280 + 520 * Math.min(1, Math.abs(to - from) / 0.5), t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      turnTo(from + (to - from) * e);
+      if (k < 1) homing.current = requestAnimationFrame(step);
+      else onDone?.();
+    };
+    homing.current = requestAnimationFrame(step);
+  };
   // a mouse wheel or trackpad rolls it too (on the wheel itself only)
   const slot = useRef(null);
   const roll = useRef(null);
@@ -162,13 +204,26 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
   };
 
   const pct = Math.round(shown * 100);
+  const away = Math.abs(shown - home) > 0.004;
   return (
     <span className={`contrast${vertical ? ' upright' : ''}${disabled ? ' off' : ''}`} title="Contrast">
-      {/* the half-dark circle printed beside the wheel on the console */}
-      <svg className="contrast-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-        <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
-        <path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor" />
-      </svg>
+      {/* the half-dark circle printed beside the wheel on the console; once the wheel is turned,
+          hovering it shows a way back to the usual contrast */}
+      <button
+        type="button"
+        className={`contrast-reset${away ? ' away' : ''}`}
+        disabled={!away || disabled}
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={(e) => { e.stopPropagation(); goHome(); }}
+        title={away ? 'Reset contrast' : 'Contrast'}
+        aria-label="Reset contrast"
+      >
+        <svg className="contrast-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor" />
+        </svg>
+        <Icon icon={RotateLeft01Icon} size={15} className="contrast-back" aria-hidden="true" />
+      </button>
       <span
         ref={slot}
         className="contrast-slot"
