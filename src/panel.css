@@ -434,9 +434,11 @@
 .f-bar-add > * { flex: none; }
 .f-bar-add > span { position: relative; top: -0.0885em; }
 .f-bar.open .f-bar-add { width: 18px; opacity: 0; }
-/* quieter while you're playing: a faint bell, and a dot that grows into the number when
-   you point at it. (the icon fades as one flat shape, so its lines don't show through
-   each other where they cross) */
+/* quieter while you're playing: the bell is see-through white like the links in the
+   top bar (white at 60%), in the top bar and the sidebar alike, so the game's ambient
+   light tints it too; and the dot grows into the number when you point at it. (the
+   icon fades as one flat shape, so its lines don't show through each other where they
+   cross) */
 @property --bite { syntax: '<length>'; inherits: true; initial-value: 9.5px; }
 .bell-icon.some { -webkit-mask: radial-gradient(circle at 19px 4px, transparent calc(var(--bite) - 0.5px), #000 var(--bite)); mask: radial-gradient(circle at 19px 4px, transparent calc(var(--bite) - 0.5px), #000 var(--bite)); }
 .bell-btn { --soft: cubic-bezier(0.4, 0, 0.2, 1); transition: color 0.2s, --bite 0.4s var(--soft); }
@@ -447,23 +449,24 @@
 .bell-btn:is(:hover, :focus-visible, .on), .bell-btn:is(:hover, :focus-visible, .on) :is(.bell-icon, .bell-count) { transition-duration: 0.22s; }
 .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) {
   --bite: 5.5px;
-  .bell-icon { opacity: 0.42; }
+  color: #fff;
+  .bell-icon { opacity: 0.6; }
   .bell-count { scale: 0.45; opacity: 0.75; }
   .bell-count > span { opacity: 0; }
 }
-/* with the nav up top, the bell is as see-through as the links beside it
-   (white at 60%), so the game's ambient light tints it too */
-.player:not(.player-closing) .player-bar:not(.player-side) .bell-btn:not(:hover, :focus-visible, .on) {
-  color: #fff;
-  .bell-icon { opacity: 0.6; }
-}
-/* opening a game: it starts out bright, like the one it took over from */
+/* opening a game: it starts out as bright as the page's grey bell, drawn as white
+   at the matching strength (75%), so only the strength fades. (going from the grey
+   colour to white while fading made it flash white on the way) */
 @starting-style {
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) { --bite: 9.5px; }
-  .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-icon { opacity: 1; }
-  .player:not(.player-closing) .player-bar:not(.player-side) .bell-btn:not(:hover, :focus-visible, .on) { color: var(--text-2); }
-  .player:not(.player-closing) .player-bar:not(.player-side) .bell-btn:not(:hover, :focus-visible, .on) .bell-icon { opacity: 1; }
+  .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-icon { opacity: 0.75; }
   .player:not(.player-closing) .player-bar .bell-btn:not(:hover, :focus-visible, .on) .bell-count { scale: 1; opacity: 1; }
+}
+/* closing a game: back up to that same strength, still in white, for the page's
+   bell to take over from */
+.player-closing .player-bar .bell-btn:not(.on) {
+  color: #fff;
+  .bell-icon { opacity: 0.75; }
 }
 .f-go { margin-top: 0; }
 

@@ -507,7 +507,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 }
 .player-bar.floating { background: linear-gradient(rgba(10, 11, 14, 0.85), rgba(10, 11, 14, 0)); }
 /* in a game the links are see-through white, not grey, so the game's ambient light
-   tints them; the bell beside your picture uses the same strength (panel.css) */
+   tints them; the bell uses the same strength, in the top bar and the sidebar (panel.css) */
 .player-bar { --bar-ink: rgb(255 255 255 / 0.6); }
 .player-links { display: flex; align-items: center; gap: 22px; font-size: 16px; color: var(--bar-ink); transition: color 0.15s; }
 .player-links button:hover { color: var(--strong); }
