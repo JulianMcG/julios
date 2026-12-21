@@ -2,6 +2,7 @@
 // cartridge's label, flies from where it was on the emulator's page to its own
 // place in My Emulations. The card waits, hidden, until the icon lands on it.
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { visible } from '../visible.js';
 
 const EASE = 'cubic-bezier(0.3, 0.85, 0.25, 1)';
 
@@ -45,7 +46,7 @@ export default function Arrival({ arrival, onDone }) {
       fly.finished.then(() => {
         if (stop) return;
         // the card takes over where the icon landed, with a little bounce
-        const card = document.querySelector(sel);
+        const card = visible(sel);
         const wrap = card?.querySelector('.thumb-wrap');
         onDone();
         stop = true;
@@ -55,7 +56,7 @@ export default function Arrival({ arrival, onDone }) {
 
     const look = () => {
       if (stop) return;
-      const thumb = document.querySelector(`${sel} [data-thumb]`);
+      const thumb = visible(`${sel} [data-thumb]`);
       const closed = !document.documentElement.classList.contains('player-open');
       if (thumb && closed && thumb.getBoundingClientRect().width > 0) { land(thumb); return; }
       if (performance.now() - started > 4000) {

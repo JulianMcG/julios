@@ -179,6 +179,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .app { min-height: 100vh; }
 .pages { position: relative; overflow-x: clip; }
 .page { width: 100%; }
+.page[hidden] { display: none !important; }
 .page-inner { --lead: var(--gutter); padding: 108px 0 56px var(--lead); }
 .nav-pos-left .page-inner { --lead: calc(var(--side) + 12px); padding: 30px 0 60px var(--lead); }
 .page-title { font-size: 30px; margin: 8px 0 4px; }

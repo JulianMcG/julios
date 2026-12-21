@@ -2,6 +2,7 @@
 // along a curve, the logo's trash can glides across, and the page eases over.
 import { actions, getState } from './store.js';
 import { christmasLogo } from './data.js';
+import { visible } from './visible.js';
 const XMAS = christmasLogo();
 
 export const MS = 580;
@@ -20,7 +21,7 @@ function look() {
   if (!pill || !logo || !pfp) return null;
   const ctl = player && nav.querySelector('.ctl-wrap');
   const side = nav.classList.contains('nav-left') || nav.classList.contains('player-side');
-  const page = player ? null : document.querySelector('.page-inner');
+  const page = player ? null : visible('.page-inner');
   const rect = box(pill);
   let pillBox = rect;
   // the links in the player's bar have no pill: use the one they'd have

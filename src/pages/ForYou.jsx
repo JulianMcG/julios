@@ -7,6 +7,7 @@ import { useRoute } from '../router.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
 import { EMULATOR, useEmulations, useEmuPlayed } from '../emulations.js';
+import { usePageShown } from '../pageShown.js';
 
 // The page is worked out from a snapshot of what they've played, retaken a
 // moment after a game closes: otherwise it would reshuffle behind the game, and
@@ -23,6 +24,14 @@ function useSnapshot() {
     const t = setTimeout(retake, 800);
     return () => clearTimeout(t);
   }, [playing, retake]);
+  // the page stays built while you're on another tab: coming back takes a fresh
+  // look, as opening it anew did
+  const shown = usePageShown();
+  const hid = useRef(!shown);
+  useEffect(() => {
+    if (!shown) { hid.current = true; return; }
+    if (hid.current) { hid.current = false; retake(); }
+  }, [shown, retake]);
   return [snap, retake];
 }
 

@@ -5,6 +5,7 @@ import { Grid, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { inCategory, label, search } from '../data.js';
 import { navigate } from '../router.js';
+import { usePageShown } from '../pageShown.js';
 
 export default function Search({ data, q: initial }) {
   const [q, setQ] = useState(initial);
@@ -13,12 +14,19 @@ export default function Search({ data, q: initial }) {
   const shown = useDeferredValue(q);
   const results = useMemo(() => search(data, shown), [data, shown]);
 
-  useEffect(() => { input.current?.focus(); }, []);
+  // (the page stays built while you're elsewhere: it keeps your words, and only
+  // takes the focus and the address bar while it's the page on screen)
+  const on = usePageShown();
+  useEffect(() => { if (on) input.current?.focus(); }, [on]);
+  // a search from somewhere else (a link, back and forward) replaces what was typed
+  const was = useRef(initial);
+  useEffect(() => { if (initial !== was.current) { was.current = initial; setQ(initial); } }, [initial]);
   // keep the query in the address bar so it can be shared / survives back
   useEffect(() => {
+    if (!on) return undefined;
     const t = setTimeout(() => navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search', { replace: true, quiet: true }), 250);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, on]);
 
   const light = useLight();
   const chips = ['io', 'driving', 'sports', 'puzzle', 'horror', 'fighting'].filter((c) => data.categories.includes(c));

@@ -63,6 +63,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
   // press a tab and the highlight glides to it at once; slide to follow your finger
   const glide = usePillGlide({
     axis: 'y',
+    active,
     onPress: () => { if (!wide) clearTimeout(timer.current); },
     onPick: (id) => { const it = items.find((t) => t.id === id); if (it) onSelect(it); },
   });
@@ -226,7 +227,7 @@ export default function Nav({ active, position }) {
   useLayoutEffect(() => navMoved(), [position]);
   // jump to the top first, so the sliding highlight measures from a still page
   const go = (it) => { window.scrollTo(0, 0); navigate(it.path); };
-  const glide = usePillGlide({ axis: 'x', onPick: (id) => { const it = items.find((t) => t.id === id); if (it) go(it); } });
+  const glide = usePillGlide({ axis: 'x', active, onPick: (id) => { const it = items.find((t) => t.id === id); if (it) go(it); } });
   const shown = glide.held ?? active;
 
   return (
