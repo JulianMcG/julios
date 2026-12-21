@@ -705,6 +705,12 @@ img.icon-img { position: relative; }
 .side-tab-label { flex-direction: column; justify-content: center; }
 /* the icons slide and are re-clipped every frame while the highlight moves: keep them on their own layer so they don't jitter */
 .side-tab-icon, .side-tab-icon > svg { will-change: transform, clip-path; }
+/* The icon and its name sit pinned where the folded tab centres the icon (--s is
+   the icon's size) and slide up with a transform as the name opens, instead of being
+   re-centred by layout every frame: layout snaps the icon to whole pixels, so it
+   used to step while the highlight behind it moved smoothly. */
+.side-tab .side-tab-label { position: absolute; top: calc((49px - var(--s, 21px)) / 2); left: 0; right: 0; height: auto; justify-content: flex-start; will-change: transform; transition: translate 0.3s cubic-bezier(0.32, 0.72, 0, 1), color 0.15s; }
+.side-tabs.wide .side-tab .side-tab-label { translate: 0 -4.5px; }
 .side-tab-name {
   font-size: 11px; line-height: 14px; white-space: nowrap; word-spacing: -1px;
   max-height: 0; opacity: 0; overflow: hidden;
@@ -713,7 +719,7 @@ img.icon-img { position: relative; }
 .side-tabs.wide { width: 76px; }
 .side-tabs.wide .side-tab { width: 66px; height: 58px; }
 /* the player is closing: fold shut at once so the icons glide from their real spots */
-.side-tabs.snap .side-tab, .side-tabs.snap .side-tab-name { transition: none !important; }
+.side-tabs.snap .side-tab, .side-tabs.snap .side-tab-name, .side-tabs.snap .side-tab-label { transition: none !important; }
 .side-tabs.snap { transition: background 0.44s cubic-bezier(0.32, 0.72, 0, 1), backdrop-filter 0.44s cubic-bezier(0.32, 0.72, 0, 1) !important; }
 .side-tabs.wide .side-tab-name { max-height: 14px; opacity: 1; margin-top: 4px; transition-delay: 0s, 0.08s, 0s; }
 

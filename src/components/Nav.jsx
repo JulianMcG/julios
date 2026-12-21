@@ -223,6 +223,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           type="button"
           className={`nav-item icon-only side-tab${shown === it.id ? ' on' : ''}`}
           data-nav-id={it.id}
+          style={{ '--s': `${it.sideSize || 21}px` }}
           // a click before the names opened cancels the opening; once open they stay
           // put (the highlight just moves) and fold away when you leave
           onClick={() => { if (!wide) clearTimeout(timer.current); onSelect(it); }}
