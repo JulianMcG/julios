@@ -631,6 +631,20 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         </nav>
         )}
         <div className="player-right">
+          <span className="ctl-row">
+          {/* the original Game Boy's contrast wheel, rolled like the real one: in a pill of its own beside the controls */}
+          {wheel && (
+            <Squircle radius={22} className="ctl-pill wheel-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
+              <ContrastWheel
+                value={contrast ?? contrastHome}
+                home={contrastHome}
+                vertical={side}
+                disabled={!emuReady && !wheelPeek}
+                onChange={turnContrast}
+                onDone={() => setTimeout(focusGame, 0)}
+              />
+            </Squircle>
+          )}
           <div className="ctl-wrap" ref={moreRef}>
             <Squircle radius={22} className="ctl-pill" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}>
               {game.slug === EMULATOR && (
@@ -646,17 +660,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Icon icon={GamepadDirectionalIcon} size={DPAD} stroke={1.8 * 20 / DPAD} />
                 </Squircle>
               </>}
-              {/* the original Game Boy's contrast wheel, rolled like the real one */}
-              {wheel && (
-                <ContrastWheel
-                  value={contrast ?? contrastHome}
-                  home={contrastHome}
-                  vertical={side}
-                  disabled={!emuReady && !wheelPeek}
-                  onChange={turnContrast}
-                  onDone={() => setTimeout(focusGame, 0)}
-                />
-              )}
               {/* pause and mute: on the bar for games that can be paused and muted from here
                   (not games from other websites). Play and pause are always solid, like any
                   player's; the speaker fills only while it's muted */}
@@ -705,6 +708,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               )}
             </AnimatePresence>
           </div>
+          </span>
           <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>
         </div>
       </motion.header>

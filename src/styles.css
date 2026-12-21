@@ -539,21 +539,28 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* pause and mute travel as a pair (the walkthrough points at both at once) */
 .ctl-pair { display: flex; flex-direction: inherit; }
 .ctl-pill button[aria-disabled]:hover { background: none; }
-/* the original Game Boy's contrast wheel (ContrastWheel.jsx): a grey thumbwheel in a slot cut
-   into the pill, with the half-dark circle the console has printed beside it */
-.contrast { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 7px; color: var(--bar-ink); }
-.contrast.upright { flex-direction: column; padding: 8px 0 7px; }
+/* the original Game Boy's contrast wheel (ContrastWheel.jsx): a grey thumbwheel in a capsule slot
+   cut into a pill of its own, beside the controls, with the half-dark circle the console has printed
+   beside it. The slot and every shadow are see-through black, so with the game's light on behind
+   the bar they darken its colour instead of covering it, like the pill's own 5% glass */
+.ctl-row { display: flex; align-items: center; gap: 8px; }
+.player-side .ctl-row { flex-direction: column; }
+.wheel-pill { padding: 5px 9px 5px 15px; }
+.player-side .wheel-pill { padding: 15px 5px 9px; }
+.contrast { flex: none; display: flex; align-items: center; gap: 8px; color: var(--bar-ink); }
+.contrast.upright { flex-direction: column; }
 .contrast-mark { display: block; opacity: 0.8; }
 .contrast-slot {
-  position: relative; display: block; border-radius: 6px; overflow: hidden; background: #050506;
+  position: relative; display: block; border-radius: 13px; overflow: hidden; background: rgb(0 0 0 / 0.55);
   cursor: ew-resize; touch-action: none; outline: none;
-  /* the bar's edge just below the slot catches the light */
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07), 0 -1px 0 rgb(0 0 0 / 0.35);
+  /* a cut into the pill: its lower edge catches the light, its upper edge is in shadow */
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07), 0 -1px 0 rgb(0 0 0 / 0.22);
 }
-.contrast.upright .contrast-slot { cursor: ns-resize; box-shadow: 1px 0 0 rgb(255 255 255 / 0.06), -1px 0 0 rgb(0 0 0 / 0.35); }
+.contrast.upright .contrast-slot { cursor: ns-resize; box-shadow: 1px 0 0 rgb(255 255 255 / 0.06), -1px 0 0 rgb(0 0 0 / 0.22); }
 .contrast-slot canvas { display: block; }
 /* the slot's cut edge, over the wheel */
-.contrast-slot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 1.5px 1px rgb(0 0 0 / 0.45); }
+.contrast-slot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.45), inset 0 2px 2px rgb(0 0 0 / 0.35); }
+.contrast.upright .contrast-slot::after { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.45), inset 2px 0 2px rgb(0 0 0 / 0.35); }
 .contrast-slot:focus-visible { box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6); }
 .contrast.off .contrast-slot { cursor: default; }
 .contrast.off canvas { opacity: 0.55; }

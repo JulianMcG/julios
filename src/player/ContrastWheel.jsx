@@ -21,7 +21,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
   const now = useRef(value ?? home);
   const drag = useRef(null);
   const [shown, setShown] = useState(value ?? home);   // (for screen readers)
-  const size = vertical ? { w: 24, h: 52 } : { w: 52, h: 24 };
+  const size = vertical ? { w: 26, h: 60 } : { w: 60, h: 26 };
 
   const draw = useCallback(() => {
     const c = canvas.current;
@@ -54,7 +54,10 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
     const body = g.createLinearGradient(0, 0, L, 0);
     for (let i = 0; i <= 16; i++) {
       const u = i / 16, a = Math.asin(Math.max(-1, Math.min(1, (u * L - L / 2) / R)));
-      body.addColorStop(u, grey(58 + 118 * lit(a) + 18 * Math.pow(lit(a), 18)));
+      // (where the rim turns away from the light it's in shadow, and the shadow is see-through dark,
+      // so the colour around it, like the game's light behind the bar, shows in it as it would)
+      const l = lit(a);
+      body.addColorStop(u, grey(58 + 118 * l + 18 * Math.pow(l, 18), Math.min(1, 0.5 + l * 0.9)));
     }
     g.fillStyle = body;
     g.fillRect(0, 0, L, T);
