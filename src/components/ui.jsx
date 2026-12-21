@@ -1,6 +1,6 @@
 // Shared building blocks: squircle shapes, icons, avatar.
-import { forwardRef, useRef } from 'react';
-import { useSmoothCorners } from '@lisse/react';
+import { forwardRef, useCallback, useLayoutEffect, useRef } from 'react';
+import { acquirePosition, createSvgEffects, generateClipPath, observeAnchor, observeResize, releasePosition } from '@lisse/core';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CheckmarkBadge01Icon } from '@hugeicons/core-free-icons';
 import { christmasLogo, useGames } from '../data.js';
@@ -14,17 +14,66 @@ import { VERIFIED } from '../names.js';
 export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border, borderOpacity = 1, as: Tag = 'div', ...rest }, outer) {
   const ref = useRef(null);
   const corners = typeof radius === 'number' ? { radius, smoothing } : Object.fromEntries(Object.entries(radius).map(([k, n]) => [k, { radius: n, smoothing }]));
-  useSmoothCorners(ref, corners, {
-    autoEffects: false,
-    effects: border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined,
-  });
-  const setRef = (el) => {
+  useCorners(ref, corners, border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined);
+  const outerRef = useRef(outer);
+  outerRef.current = outer;
+  const setRef = useCallback((el) => {
     ref.current = el;
-    if (typeof outer === 'function') outer(el);
-    else if (outer) outer.current = el;
-  };
+    const o = outerRef.current;
+    if (typeof o === 'function') o(el);
+    else if (o) o.current = el;
+  }, []);
   return <Tag ref={setRef} {...rest} />;
 });
+
+// Lisse's own hook (useSmoothCorners) measures the element again on every render,
+// reading its computed style in between writes, so a page of a few hundred icons
+// recalculated its styles once per icon each time it drew. This does the same
+// drawing with Lisse's own parts, but only measures when the size really changes
+// (Lisse's shared resize watcher, which reads everything first and then writes)
+// and redraws from that measurement when the corners or the stroke change.
+function useCorners(ref, corners, effects) {
+  const key = JSON.stringify(corners) + '|' + JSON.stringify(effects ?? null);
+  const opts = useRef({ corners, effects });
+  opts.current = { corners, effects };
+  const st = useRef(null);
+  const draw = (s, force) => {
+    const m = s.size;
+    if (!m || m.width <= 0 || m.height <= 0) return;
+    const x = s.fx ? m.offsetLeft ?? 0 : 0, y = s.fx ? m.offsetTop ?? 0 : 0;
+    if (!force && s.w === m.width && s.h === m.height && s.x === x && s.y === y) return;
+    s.w = m.width; s.h = m.height; s.x = x; s.y = y;
+    const { corners: c, effects: e } = opts.current;
+    s.el.style.clipPath = generateClipPath(m.width, m.height, c);
+    s.fx?.update(c, e, m.width, m.height, { x, y });
+  };
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const saved = el.style.clipPath;
+    const s = { el, size: null, fx: null, anchor: null, held: false, offAnchor: null };
+    st.current = s;
+    if (opts.current.effects) {
+      s.anchor = el.parentElement;
+      if (s.anchor) {
+        s.held = acquirePosition(s.anchor);
+        s.offAnchor = observeAnchor(s.anchor, el);
+        s.fx = createSvgEffects(s.anchor, el);
+      }
+    }
+    const off = observeResize(el, (m) => { if (m) { s.size = m; draw(s, false); } });
+    return () => {
+      off();
+      s.offAnchor?.();
+      s.fx?.destroy();
+      if (s.held && s.anchor) releasePosition(s.anchor);
+      el.style.clipPath = saved;
+      st.current = null;
+    };
+  }, [ref, !!effects]); // eslint-disable-line react-hooks/exhaustive-deps
+  // new corners or a new stroke colour: redraw at the size already measured
+  useLayoutEffect(() => { if (st.current) draw(st.current, true); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 export function Icon({ icon, size = 20, stroke = 1.8, ...rest }) {
   return <HugeiconsIcon icon={icon} size={size} strokeWidth={stroke} color="currentColor" {...rest} />;

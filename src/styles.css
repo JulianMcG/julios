@@ -119,6 +119,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .nav-item .nav-label, .player-links .lbl { word-spacing: -2px; }
 .nav-active { position: absolute; inset: 0; }
 .nav-active-fill { width: 100%; height: 100%; background: var(--surface-2); }
+/* tap-and-glide (PillGlide.jsx): the fill leans and lifts inside the highlight; a
+   slide along the pill moves the highlight instead of scrolling or selecting text */
+.pill-lean { display: block; width: 100%; height: 100%; }
+.nav-pill { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .nav-item .nav-label { transition: color 0.15s; }
 .nav-item:not(.on) .nav-label { color: var(--text-2); }
 .nav-item:not(.on):hover .nav-label { color: var(--strong); }
@@ -175,6 +179,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .app { min-height: 100vh; }
 .pages { position: relative; overflow-x: clip; }
 .page { width: 100%; }
+.page[hidden] { display: none !important; }
 .page-inner { --lead: var(--gutter); padding: 108px 0 56px var(--lead); }
 .nav-pos-left .page-inner { --lead: calc(var(--side) + 12px); padding: 30px 0 60px var(--lead); }
 .page-title { font-size: 30px; margin: 8px 0 4px; }
@@ -629,11 +634,15 @@ img.icon-backing.icon-backing {
 }
 img.icon-img { position: relative; }
 /* until an icon arrives, its place is filled with its colours; then it fades up out of them */
-.icon-wait { position: absolute; inset: 0; transition: opacity 0.35s ease 0.1s; }
-.icon-img.arriving { opacity: 0; transform: scale(1.08); }
-.icon-img.arrived { animation: icon-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.icon-wait { position: absolute; inset: 0; transition: opacity 0.2s ease; }
+/* the colours only show once an icon has kept you waiting a moment, so an icon that
+   arrives quickly just appears, with no flash of colour before it */
+.icon-wait::before { content: ''; position: absolute; inset: 0; background: var(--wait, none); animation: icon-wait-in 0.2s ease 0.15s both; }
+@keyframes icon-wait-in { from { opacity: 0; } to { opacity: 1; } }
+.icon-img.arriving { opacity: 0; }
+.icon-img.arrived { animation: icon-in 0.2s ease-out both; }
 .icon-wait.arrived { opacity: 0; }
-@keyframes icon-in { from { opacity: 0; transform: scale(1.08); } }
+@keyframes icon-in { from { opacity: 0; } }
 .calm .icon-img { animation: none !important; transform: none !important; }
 @media (prefers-reduced-motion: reduce) { .icon-img.arrived { animation: none; } .icon-img.arriving { transform: none; } }
 

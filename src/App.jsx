@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import Nav from './components/Nav.jsx';
 import { PlayerContext } from './components/GameCard.jsx';
@@ -21,6 +21,7 @@ import { DEVS } from './names.js';
 import { emulation, isEmulation, markAdded, refreshEmulations } from './emulations.js';
 import Arrival from './components/Arrival.jsx';
 import { useSettings } from './theme.js';
+import { PageShown } from './pageShown.js';
 import './panel.css';
 
 
@@ -46,6 +47,37 @@ export default function App() {
 
   const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '');
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [pageKey]);
+
+  // Pages you've been to stay built, just hidden, so going back to one is instant
+  // instead of building it again (hundreds of icons). Anything that moves on a page
+  // already stops when it's off screen, hidden included. The main tabs are also
+  // built ahead of time, a little at a time, once the page you opened has settled.
+  // The last few are kept.
+  const KEEP = 5;
+  const kept = useRef(new Map());          // pageKey -> the page as it was last shown
+  const keeps = tab === 'foryou' || tab === 'explore' || tab === 'search';
+  if (keeps) {
+    const was = kept.current.get(pageKey);
+    const same = was && was.page.category === page.category && (was.page.q || '') === (page.q || '');
+    kept.current.delete(pageKey);
+    kept.current.set(pageKey, same ? was : { tab, page });
+    while (kept.current.size > KEEP) kept.current.delete(kept.current.keys().next().value);
+  }
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (!data || warm) return undefined;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+    const stop = window.cancelIdleCallback || clearTimeout;
+    const id = idle(() => startTransition(() => setWarm(true)), { timeout: 2500 });
+    return () => stop(id);
+  }, [data, warm]);
+  if (warm) {
+    const ahead = [...(user ? ['foryou'] : []), 'explore', 'search'];
+    for (const t of ahead) if (!kept.current.has(t) && kept.current.size < KEEP) kept.current.set(t, { tab: t, page: { page: t === 'foryou' ? 'home' : t } });
+  }
+  // (a tab you can't see any more, like For You after signing out, goes)
+  if (!user) kept.current.delete('foryou');
+  const pages = [...kept.current.entries()].sort(([a], [b]) => (a < b ? -1 : 1));   // (a steady order, so nothing remounts)
 
   // Opening by URL (deep link / forward button) and closing by back button.
   useEffect(() => {
@@ -132,14 +164,8 @@ export default function App() {
           {/* the developer panel is a workspace of its own */}
           {tab !== 'dev' && <Nav active={tab} position={navPosition} />}
           <main className="pages">
-            <div key={pageKey} className="page">
-              {tab === 'foryou' && <ForYou data={data} />}
-              {tab === 'explore' && <Explore data={data} category={page.category} />}
-              {tab === 'missing' && <NotFound data={data} />}
-              {tab === 'legal' && <Legal doc={page.doc} />}
-              {tab === 'dev' && <Dev who={user.username.toLowerCase()} />}
-              {tab === 'search' && <Search data={data} q={page.q || ''} />}
-            </div>
+            {pages.map(([key, p]) => <Page key={key} tab={p.tab} page={p.page} data={data} user={user} hidden={key !== pageKey} />)}
+            {!keeps && <Page key={pageKey} tab={tab} page={page} data={data} user={user} hidden={false} />}
           </main>
         </div>
         {player && game && (
@@ -162,3 +188,19 @@ export default function App() {
     </MotionConfig>
   );
 }
+
+// One page. Kept pages that are hidden don't draw again when something else changes.
+const Page = memo(function Page({ tab: t, page: p, data, user, hidden }) {
+  return (
+    <PageShown.Provider value={!hidden}>
+    <div className="page" hidden={hidden}>
+      {t === 'foryou' && <ForYou data={data} />}
+      {t === 'explore' && <Explore data={data} category={p.category} />}
+      {t === 'missing' && <NotFound data={data} />}
+      {t === 'legal' && <Legal doc={p.doc} />}
+      {t === 'dev' && <Dev who={user.username.toLowerCase()} />}
+      {t === 'search' && <Search data={data} q={p.q || ''} />}
+    </div>
+    </PageShown.Provider>
+  );
+});

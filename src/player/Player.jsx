@@ -22,6 +22,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
+import { visible } from '../visible.js';
 import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
@@ -91,7 +92,7 @@ function offsetTo(el, r) {
 
 // Find where the card for this game is on screen now (for the closing animation).
 function cardRect(slug) {
-  const el = document.querySelector(`[data-card="${CSS.escape(slug)}"] [data-thumb]`);
+  const el = visible(`[data-card="${CSS.escape(slug)}"] [data-thumb]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (r.bottom < 0 || r.top > window.innerHeight || r.width === 0) return null;

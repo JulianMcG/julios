@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.js';
 import { useLight } from '../theme.js';
 import { inCategory } from '../data.js';
+import { usePageShown } from '../pageShown.js';
 
 // The header behind the top of the home and Explore pages: several tilted walls
 // of real game icons stacked in depth. Each wall is a grid with icons in random
@@ -169,6 +170,22 @@ export default function Hero({ data }) {
   const [walls, setWalls] = useState(null);
   const calm = useStore((s) => s.calm);
   const light = useLight();
+
+  // Pages you've been to stay built (see App.jsx), so For You and Explore keep their
+  // headers running behind the scenes. Coming back to one fades its walls in again,
+  // as opening the page fresh did, so each page reads as its own screen. (Only an
+  // opacity change on the one picture: nothing is painted again.)
+  const shown = usePageShown();
+  const away = useRef(!shown);
+  useEffect(() => {
+    if (!shown) { away.current = true; return; }
+    if (!away.current) return;
+    away.current = false;
+    const canvas = canvasRef.current;
+    if (!canvas || !walls) return;   // (not painted yet: its own fade-in plays when it is)
+    if (calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease' });
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let live = true;

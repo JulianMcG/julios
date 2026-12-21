@@ -1,4 +1,5 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { generatePath } from '@lisse/core';
 import { Icon, Squircle } from './ui.jsx';
@@ -14,16 +15,32 @@ export const PlayerContext = createContext({ openGame: () => {} });
 // themselves instead of a flat background. One that hasn't loaded yet shows its
 // colours first (a still picture: there can be hundreds waiting off screen).
 const seen = new Set();     // icons that have already loaded this visit
+// The entrance only plays for an icon you actually waited on: one that came from the
+// browser's cache, or quickly, just appears. How long it took is the browser's own
+// record of fetching that picture (there are hundreds, so keep room for all of them).
+const QUICK = 150;
+try { performance.setResourceTimingBufferSize?.(3000); } catch { /* fine without it */ }
+function waited(el, since) {
+  const src = el?.currentSrc || el?.src;
+  if (!src || src.startsWith('data:') || src.startsWith('blob:')) return 0;
+  const e = performance.getEntriesByName?.(src)?.at?.(-1);
+  return e ? e.duration : performance.now() - since;
+}
 export function IconImg({ game, lazy }) {
   const img = useRef(null);
+  const born = useRef(performance.now());
   const [look, setLook] = useState(() => (seen.has(game.icon) ? '' : 'arriving'));
-  const here = () => { seen.add(game.icon); setLook((l) => (l === 'arriving' ? 'arrived' : l)); };
+  const here = () => {
+    seen.add(game.icon);
+    const slow = waited(img.current, born.current) >= QUICK;
+    setLook((l) => (l === 'arriving' ? (slow ? 'arrived' : '') : l));
+  };
   // one the browser already had doesn't need an entrance
   useLayoutEffect(() => { if (img.current.complete && img.current.naturalWidth) { seen.add(game.icon); setLook(''); } }, [game.icon]);
   const [a, b] = game.color || [];
   return (
     <>
-      {look && <span className={`icon-wait ${look}`} aria-hidden="true" style={a ? { background: `linear-gradient(135deg, ${b || a}, ${a})` } : null} />}
+      {look && <span className={`icon-wait ${look}`} aria-hidden="true" style={a ? { '--wait': `linear-gradient(135deg, ${b || a}, ${a})` } : null} />}
       {game.clear && <img src={game.icon} alt="" aria-hidden="true" className="icon-backing" loading={lazy ? 'lazy' : undefined} draggable={false} />}
       <img src={game.icon} alt="" ref={img} className={`icon-img ${look}`} onLoad={here} onError={() => setLook('')} loading={lazy ? 'lazy' : undefined} draggable={false} />
     </>
@@ -72,10 +89,17 @@ const WORD = { new: 'New', updated: 'Updated', beta: 'Beta' };
 function FreshTab({ game, kind }) {
   const ref = useRef(null);
   const [w, setW] = useState(0);
+  // The tab's shape is drawn to the width of its word. A page that's kept hidden
+  // (see App.jsx) measures 0, so keep the last real width then, and when the page
+  // shows again draw the new width before that frame is painted, not a frame later
+  // (the word without its tab behind it was the flicker).
   useLayoutEffect(() => {
     const el = ref.current;
-    setW(el.offsetWidth);
-    const ro = new ResizeObserver(([e]) => setW(e.borderBoxSize?.[0]?.inlineSize ?? el.offsetWidth));
+    if (el.offsetWidth) setW(el.offsetWidth);
+    const ro = new ResizeObserver(([e]) => {
+      const n = e.borderBoxSize?.[0]?.inlineSize ?? el.offsetWidth;
+      if (n > 0) flushSync(() => setW(n));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
