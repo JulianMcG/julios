@@ -159,10 +159,12 @@ function Sheet({ onClose, start = null }) {
   const guest = !st.user?.username || !!claim;      // no account, or an old one that needs a password
   const off = side === 'left' ? '-104%' : '104%';
 
+  // it leaves about 30% quicker than it arrives: the spring in looks done at about 0.24s
+  // (95% of the way), so out takes 0.17s, and the dim goes with it
   return (
     <div className="panel-layer">
-      <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} />
-      <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.24, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
+      <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
+      <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.17, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
         <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
           {guest ? <Welcome claim={claim} naming={!!st.user && !st.user.username} onClose={onClose} /> : <>
           {/* (yours stays where it was, underneath a friend's) */}
