@@ -703,6 +703,8 @@ img.icon-img { position: relative; }
 .side-tabs { flex-direction: column; height: auto; width: 52px; transition: width 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 .side-tab { width: 42px; height: 49px; padding: 0; display: flex; justify-content: center; transition: width 0.3s cubic-bezier(0.32, 0.72, 0, 1), height 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 .side-tab-label { flex-direction: column; justify-content: center; }
+/* the icons slide and are re-clipped every frame while the highlight moves: keep them on their own layer so they don't jitter */
+.side-tab-icon, .side-tab-icon > svg { will-change: transform, clip-path; }
 .side-tab-name {
   font-size: 11px; line-height: 14px; white-space: nowrap; word-spacing: -1px;
   max-height: 0; opacity: 0; overflow: hidden;
