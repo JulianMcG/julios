@@ -287,9 +287,10 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
         title={away ? 'Reset contrast' : 'Contrast'}
         aria-label="Reset contrast"
       >
+        {/* one shape: the whole disc with the left half's inside cut out, so the ring and the dark
+            half never overlap and no seam shows where they'd meet */}
         <svg className="contrast-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-          <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
-          <path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor" />
+          <path fill="currentColor" fillRule="evenodd" d="M6 .8a5.2 5.2 0 1 0 0 10.4A5.2 5.2 0 1 0 6 .8zM6 2a4 4 0 0 0 0 8z" />
         </svg>
         <Icon icon={Undo02Icon} size={15} className="contrast-back" aria-hidden="true" />
       </button>
