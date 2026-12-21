@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, frame, cancelFrame } from 'motion/react';
 import { Search01Icon, CompassIcon } from '@hugeicons/core-free-icons';
 import GradualBlur from './GradualBlur.jsx';
 // Favorites bubble (src/components/Favorites.jsx) is switched off for now.
@@ -176,22 +176,26 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
   };
   // Keeps tracing for at least `ms`, and then on until the highlight has sat still
   // for a few frames, so a slow machine (or a fold that runs long) can't leave the
-  // filled icon behind where the highlight was.
+  // filled icon behind where the highlight was. Each trace runs in motion's own frame,
+  // just after it has moved the highlight: a plain requestAnimationFrame could run
+  // first and clip the icons to where the highlight was a frame ago, so the filled
+  // part trailed it and the icons jittered as it glided over them.
   const follow = (ms = 1000) => {
     trace();
-    cancelAnimationFrame(masking.current);
+    if (masking.current) cancelFrame(masking.current);
     const end = performance.now() + ms;
     let last = '', still = 0;
-    const step = (now) => {
+    const step = () => {
+      const now = performance.now();
       trace();
       const h = nav.current?.querySelector('.nav-active-fill')?.getBoundingClientRect();
       const at = h ? `${h.left.toFixed(1)},${h.top.toFixed(1)},${h.width.toFixed(1)},${h.height.toFixed(1)}` : '';
       still = at === last ? still + 1 : 0;
       last = at;
-      if (now < end || still < 6) masking.current = requestAnimationFrame(step);
+      if (now < end || still < 6) masking.current = frame.postRender(step);
       else { masking.current = 0; settleHighlight(); }
     };
-    masking.current = requestAnimationFrame(step);
+    masking.current = frame.postRender(step);
   };
   // Once everything has stopped (no glide running, no fold under way), the highlight
   // must sit exactly on its tab. The tabs change size with a CSS transition that the
@@ -211,7 +215,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
   useEffect(() => {
     const again = () => follow(400);
     window.addEventListener('resize', again);
-    return () => { window.removeEventListener('resize', again); cancelAnimationFrame(masking.current); };
+    return () => { window.removeEventListener('resize', again); if (masking.current) cancelFrame(masking.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Squircle ref={nav} as="nav" radius={26} className={`nav-pill side-tabs${wide ? ' wide' : ''}${collapse ? ' snap' : ''}`} border={border} borderOpacity={borderOpacity} onPointerEnter={enter} onPointerLeave={leave} {...glide.handlers}
