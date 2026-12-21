@@ -1514,6 +1514,7 @@
     document.title = entry.name;
     var file = blob instanceof File ? blob : new File([blob], entry.file);
     gameFile(file);
+    keepPace();
     var CDN = 'https://cdn.emulatorjs.org/stable/data/';
     var LCD_SHADER = "/*\n    Julio's LCD: a handheld's screen. Every pixel sits in its own cell with a thin gap\n    around it, the way you see the dot grid on a Game Boy or a Game Boy Advance up close.\n    GAP is how much the gaps differ from the pixel; LIGHT > 0 lightens them instead of\n    darkening (the original Game Boy's gaps show its pale backing).\n*/\n#pragma parameter GAP \"Gap strength\" 0.28 0.0 1.0 0.01\n#pragma parameter LIGHT \"Light gaps\" 0.0 0.0 1.0 1.0\n#pragma parameter SHADOW \"Pixel shadow\" 0.0 0.0 1.0 0.01\n\n#if defined(VERTEX)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING out\n#define COMPAT_ATTRIBUTE in\n#define COMPAT_TEXTURE texture\n#else\n#define COMPAT_VARYING varying\n#define COMPAT_ATTRIBUTE attribute\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nCOMPAT_ATTRIBUTE vec4 VertexCoord;\nCOMPAT_ATTRIBUTE vec4 COLOR;\nCOMPAT_ATTRIBUTE vec4 TexCoord;\nCOMPAT_VARYING vec4 COL0;\nCOMPAT_VARYING vec4 TEX0;\n\nuniform mat4 MVPMatrix;\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\n\nvoid main()\n{\n    gl_Position = MVPMatrix * VertexCoord;\n    COL0 = COLOR;\n    TEX0.xy = TexCoord.xy;\n}\n\n#elif defined(FRAGMENT)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING in\n#define COMPAT_TEXTURE texture\nout vec4 FragColor;\n#else\n#define COMPAT_VARYING varying\n#define FragColor gl_FragColor\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\nuniform sampler2D Texture;\nCOMPAT_VARYING vec4 TEX0;\n\n#ifdef PARAMETER_UNIFORM\nuniform COMPAT_PRECISION float GAP;\nuniform COMPAT_PRECISION float LIGHT;\nuniform COMPAT_PRECISION float SHADOW;\n#else\n#define GAP 0.28\n#define LIGHT 0.0\n#define SHADOW 0.0\n#endif\n\nvoid main()\n{\n    // where we are in the game's own pixels\n    vec2 pix = TEX0.xy * TextureSize;\n    vec2 cell = fract(pix);\n    vec3 col = COMPAT_TEXTURE(Texture, (floor(pix) + 0.5) / TextureSize).rgb;\n\n    // how big one game pixel is on screen; the gap is about one screen pixel wide,\n    // and fades away when the game is drawn too small for a grid to read\n    vec2 scale = max(OutputSize / InputSize, vec2(1.0));\n    vec2 w = clamp(vec2(1.0) / scale, vec2(0.04), vec2(0.35));\n    vec2 inside = smoothstep(vec2(0.0), w, cell) * smoothstep(vec2(0.0), w, vec2(1.0) - cell);\n    float edge = 1.0 - inside.x * inside.y;\n    float show = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);\n    float k = GAP * edge * show;\n\n    // the dots cast a faint shadow down and to the right on the screen behind them\n    vec3 behind = COMPAT_TEXTURE(Texture, (floor(pix - vec2(0.5)) + 0.5) / TextureSize).rgb;\n    vec3 shaded = mix(col, col * behind, SHADOW * 0.5);\n\n    vec3 gap = LIGHT > 0.5 ? mix(shaded, vec3(1.0), 0.35) : shaded * 0.35;\n    FragColor = vec4(mix(shaded, gap, k), 1.0);\n}\n#endif\n";
     window.EJS_player = '#game';
@@ -1818,6 +1819,65 @@
   }
   var held = false;
 
+  // ---- keeping the game at full speed on slower computers ----
+  // The emulator runs one frame of the game each time the screen draws. That's right on a 60 Hz screen
+  // that keeps up, but on a slow computer the screen draws less often (30 or 40 times a second), so the
+  // game itself ran slower and its sound ran dry between frames: slow motion and crackling. On a 120 Hz
+  // screen it would run twice too fast. So the game now keeps its own clock: 60 frames a second, run two
+  // or three at a time when the screen falls behind (only the last one is seen), and none on the odd
+  // draw of a fast screen. A screen that keeps up at about 60 Hz gets exactly one per draw, as before.
+  var STEP = 1000 / 60, MOST = 3;
+  var pace = { runner: null, waiting: false, inside: false, again: false, last: 0, owed: 0, extra: 0, skipped: 0 };
+  // a computer with few cores or little memory gets a bigger sound buffer, so a slow moment doesn't cut the sound
+  var weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  function keepPace() {
+    var raf = window.requestAnimationFrame;     // bridge.js's, which holds frames while the game is paused
+    function frames(t) {
+      if (!pace.last || t - pace.last > 250 || t <= pace.last) { pace.last = t; pace.owed = 0; return 1; }   // first, or after a pause
+      var dt = t - pace.last;
+      pace.last = t;
+      if (Math.abs(dt - STEP) < 3) { pace.owed = 0; return 1; }   // a 60 Hz screen keeping up: one, as always
+      pace.owed += dt / STEP;
+      var n = Math.min(Math.floor(pace.owed + .2), MOST);
+      pace.owed = Math.min(pace.owed - n, 1);   // never more than a frame behind, so a slow patch can't snowball
+      return n;
+    }
+    function tick(t) {
+      pace.waiting = false;
+      var n = frames(t), run = pace.runner;
+      if (!run) return;
+      if (n === 0) { pace.skipped++; pace.waiting = true; raf.call(window, tick); return; }
+      if (n > 1) pace.extra += n - 1;
+      pace.inside = true;
+      try {
+        for (var i = 0; i < n; i++) {
+          pace.again = false;
+          run(t);
+          if (!pace.again) break;              // the game paused or stopped
+          run = pace.runner;
+        }
+      } finally { pace.inside = false; }
+      if (pace.again && !pace.waiting) { pace.waiting = true; raf.call(window, tick); }
+    }
+    window.requestAnimationFrame = function (cb) {
+      // only the emulator's own frame loop; everything else on the page draws as usual
+      if (typeof cb !== 'function' || (cb.name !== 'MainLoop_runner' && cb.name !== 'Browser_mainLoop_runner')) return raf.apply(window, arguments);
+      pace.runner = cb;
+      if (pace.inside) { pace.again = true; return 0; }
+      if (!pace.waiting) { pace.waiting = true; raf.call(window, tick); }
+      return 0;
+    };
+    // the sound buffer: RetroArch's 64 ms, or 128 ms on a weaker computer
+    if (!weak) return;
+    var cfg = setInterval(function () {
+      var G = window.EJS_GameManager;
+      if (!G || !G.prototype) return;
+      clearInterval(cfg);
+      var make = G.prototype.getRetroArchCfg;
+      G.prototype.getRetroArchCfg = function () { return make.apply(this, arguments).replace(/audio_latency = \d+/, 'audio_latency = 128'); };
+    }, 50);
+  }
+
   // ---- screen filters: what each console's screen actually looked like ----
   // TV consoles get the CRT shader; handhelds get an LCD grid, plus the console's own colour handling
   // from its emulator core (the original Game Boy's green, the Game Boy Color and Advance screens' colours,
@@ -1845,10 +1905,51 @@
   // a Game Boy Color game runs on the Game Boy core, so its own kind comes first
   function filterFor() { return FILTERS[entry.variant] || FILTERS[entry.core] || FILTERS.tv; }
   var FILTER_KEY = 'julios:emu-filter:' + rom;
-  function filterOn() { try { return localStorage.getItem(FILTER_KEY) !== '0'; } catch (e) { return true; } }
+  // '1' or '0' once you've switched it yourself; nothing means on, unless this computer is too slow for it
+  var LIGHT_KEY = 'julios:emu-light';
+  var lightNow = false;
+  function filterChoice() { try { return localStorage.getItem(FILTER_KEY); } catch (e) { return null; } }
+  function lightDevice() { if (lightNow) return true; try { return localStorage.getItem(LIGHT_KEY) === '1'; } catch (e) { return false; } }
+  function filterOn() { var c = filterChoice(); return c === '1' || (c !== '0' && !lightDevice()); }
   function setFilter(on) {
     try { localStorage.setItem(FILTER_KEY, on ? '1' : '0'); } catch (e) { /* private mode: just for now */ }
     applyFilter();
+  }
+  // The screen filter is drawn on every frame and the LCD ones also blend frames in the core: on a slow
+  // computer that's often what keeps the game under full speed. A few seconds in, if the game isn't
+  // keeping 60 frames a second with the filter on, it's switched off; if that makes it clearly faster,
+  // it stays off on this computer (for every game you haven't switched it on for yourself), otherwise
+  // it comes back, since the filter wasn't the reason.
+  function speed(ms) {
+    return new Promise(function (ok) {
+      var g = emu() && emu().gameManager, f0, t0 = performance.now();
+      try { f0 = g.functions.getFrameNum(); } catch (e) { ok(null); return; }
+      setTimeout(function () {
+        var e = emu(), f1;
+        if (!started() || e.paused || document.hidden || held) { ok(null); return; }
+        try { f1 = g.functions.getFrameNum(); } catch (x) { ok(null); return; }
+        var took = performance.now() - t0;
+        ok(took > ms * 1.5 ? null : (f1 - f0) * 1000 / took);   // held up by a pause: that says nothing
+      }, ms);
+    });
+  }
+  function watchSpeed(tries) {
+    if (tries > 12 || filterChoice() !== null || !filterOn()) return;
+    setTimeout(function () {
+      if (filterChoice() !== null || !filterOn()) return;
+      speed(3000).then(function (withIt) {
+        if (withIt === null || withIt >= 55 || filterChoice() !== null) return watchSpeed(tries + 1);
+        lightNow = true; applyFilter();
+        setTimeout(function () {
+          speed(3000).then(function (without) {
+            if (filterChoice() !== null) return;
+            if (without !== null && without > withIt * 1.1) { try { localStorage.setItem(LIGHT_KEY, '1'); } catch (e) {} return; }
+            lightNow = false; applyFilter();
+            if (without === null) watchSpeed(tries + 1);
+          });
+        }, 1000);
+      });
+    }, tries ? 15000 : 5000);
   }
   function applyFilter() {
     if (!started()) return;
@@ -1864,6 +1965,7 @@
     clearInterval(setUp);
     try { emu().menuOptionChanged('save-save-interval', '15'); } catch (e) {}
     applyFilter();
+    watchSpeed(0);
     pullSram();
     setInterval(function () { flushSaves(); }, 10000);
   }, 300);
@@ -1976,7 +2078,9 @@ const canvas = document.getElementById('desk');
 const deskDebug = /[?&]deskdebug\b/.test(location.search) && !/(^|\.)julios\.games$/.test(location.hostname);
 const note = (t) => { if (!deskDebug) return; let n = document.getElementById('desknote'); if (!n) { n = document.createElement('pre'); n.id = 'desknote'; n.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;color:#fff;font:12px monospace;background:#000a;padding:6px;margin:0'; document.body.appendChild(n); } n.textContent += t + '\n'; };
 note('desk: start, pointer fine = ' + matchMedia('(pointer: fine)').matches);
-if (canvas && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () => {
+// not while a game is playing: the page opens on the game, and a second 3D scene would only slow it down
+const playingGame = new URLSearchParams(location.search).has('rom');
+if (canvas && !playingGame && (deskDebug || matchMedia('(pointer: fine)').matches)) (async () => {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
