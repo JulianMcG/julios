@@ -1,4 +1,5 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { generatePath } from '@lisse/core';
 import { Icon, Squircle } from './ui.jsx';
@@ -88,10 +89,17 @@ const WORD = { new: 'New', updated: 'Updated', beta: 'Beta' };
 function FreshTab({ game, kind }) {
   const ref = useRef(null);
   const [w, setW] = useState(0);
+  // The tab's shape is drawn to the width of its word. A page that's kept hidden
+  // (see App.jsx) measures 0, so keep the last real width then, and when the page
+  // shows again draw the new width before that frame is painted, not a frame later
+  // (the word without its tab behind it was the flicker).
   useLayoutEffect(() => {
     const el = ref.current;
-    setW(el.offsetWidth);
-    const ro = new ResizeObserver(([e]) => setW(e.borderBoxSize?.[0]?.inlineSize ?? el.offsetWidth));
+    if (el.offsetWidth) setW(el.offsetWidth);
+    const ro = new ResizeObserver(([e]) => {
+      const n = e.borderBoxSize?.[0]?.inlineSize ?? el.offsetWidth;
+      if (n > 0) flushSync(() => setW(n));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

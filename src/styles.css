@@ -634,15 +634,15 @@ img.icon-backing.icon-backing {
 }
 img.icon-img { position: relative; }
 /* until an icon arrives, its place is filled with its colours; then it fades up out of them */
-.icon-wait { position: absolute; inset: 0; transition: opacity 0.35s ease 0.1s; }
+.icon-wait { position: absolute; inset: 0; transition: opacity 0.2s ease; }
 /* the colours only show once an icon has kept you waiting a moment, so an icon that
    arrives quickly just appears, with no flash of colour before it */
 .icon-wait::before { content: ''; position: absolute; inset: 0; background: var(--wait, none); animation: icon-wait-in 0.2s ease 0.15s both; }
 @keyframes icon-wait-in { from { opacity: 0; } to { opacity: 1; } }
-.icon-img.arriving { opacity: 0; transform: scale(1.08); }
-.icon-img.arrived { animation: icon-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.icon-img.arriving { opacity: 0; }
+.icon-img.arrived { animation: icon-in 0.2s ease-out both; }
 .icon-wait.arrived { opacity: 0; }
-@keyframes icon-in { from { opacity: 0; transform: scale(1.08); } }
+@keyframes icon-in { from { opacity: 0; } }
 .calm .icon-img { animation: none !important; transform: none !important; }
 @media (prefers-reduced-motion: reduce) { .icon-img.arrived { animation: none; } .icon-img.arriving { transform: none; } }
 
