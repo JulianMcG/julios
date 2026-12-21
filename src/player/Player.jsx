@@ -10,6 +10,7 @@ import MoreMenu from './MoreMenu.jsx';
 import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
+import ContrastWheel from './ContrastWheel.jsx';
 import { EMULATOR, markPlayed } from '../emulations.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
 // while animating, and reverses back into the thumbnail when closed.
@@ -456,20 +457,43 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     return () => window.removeEventListener('pointermove', move);
   }, [immersive, side]);
 
-  // ---- a crowded sidebar ---------------------------------------------------
+  // ---- the original Game Boy's contrast wheel ----------------------------------
+  // Only the original Game Boy had one (not the Color). It sits in the bar for those
+  // games from the start, and turns once the game is running.
+  const CONTRAST_KEY = 'julios:gb-contrast';
+  const dmg = !!game.emulation && game.core === 'gb' && (game.variant || 'gb') === 'gb';
+  const [contrast, setContrast] = useState(() => {
+    let v = NaN;
+    try { v = parseFloat(localStorage.getItem(CONTRAST_KEY)); } catch { /* blocked */ }
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+  });
+  const [contrastHome, setContrastHome] = useState(0.55);
+  const [noWheel, setNoWheel] = useState(false);       // the emulator says this game isn't on an original Game Boy after all
+  const wheel = dmg && !noWheel;
+  // (preview copies: ?wheel lets the wheel turn before the game runs, to look at)
+  const wheelPeek = /[?&]wheel\b/.test(window.location.search) && !/(^|\.)julios\.games$/.test(window.location.hostname);
+
+  // ---- a crowded bar --------------------------------------------------------
   // In the sidebar, on a short window, pause and mute could push the bottom of the
-  // bar off the screen. Then they move into the ... menu instead.
-  const [crowded, setCrowded] = useState(false);     // the sidebar is taller than the window
-  const compact = side && crowded;
+  // bar off the screen. Then they move into the ... menu instead. The same goes for
+  // the top bar on a narrow window when the Game Boy's contrast wheel needs the room.
+  const [crowded, setCrowded] = useState(false);     // the bar is longer than the window
+  const compact = crowded;
   const compactRef = useRef(compact);
   compactRef.current = compact;
   // (Julio's Emulator's own library has nothing playing to pause)
   const pausable = canControl && game.slug !== EMULATOR;
   const onBar = pausable && !compact;
   useLayoutEffect(() => {
-    if (!side) { setCrowded(false); return undefined; }
+    if (!side && !wheel) { setCrowded(false); return undefined; }
     const bar = barRef.current;
     const measure = () => {
+      if (!side) {
+        // the top bar: what it holds, against its width
+        const back = compactRef.current && pausable ? 2 * (bar.querySelector('.ctl-pill button')?.offsetWidth || 0) : 0;
+        setCrowded(bar.scrollWidth + back > bar.clientWidth + 0.5);
+        return;
+      }
       // (the tabs only open up for a moment on hover: wait for them to close)
       if (bar.querySelector('.side-tabs.wide')) return;
       const css = getComputedStyle(bar);
@@ -485,7 +509,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     ro.observe(bar);
     [...bar.children].forEach((el) => ro.observe(el));
     return () => ro.disconnect();
-  }, [side, pausable]);
+  }, [side, pausable, wheel]);
 
   // ---- Julio's Emulator: its buttons live in the bar, not over the game ------------
   // (the emulator page offers window.__juliosEmu once a game of yours is playing)
@@ -515,6 +539,16 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     try { setCrt(!!emu().crt()); setFilterName(emu().filterName?.() || 'CRT'); } catch { setCrt(false); }
   }, [emuReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleCrt = () => { try { setCrt(emu().setCrt(!crt)); } catch { /* not started yet */ } };
+  useEffect(() => {
+    if (!emuReady || !dmg) return;
+    try {
+      const v = emu().contrast?.();
+      if (v == null) { setNoWheel(true); return; }
+      setContrast(v);
+      if (typeof emu().contrastHome === 'number') setContrastHome(emu().contrastHome);
+    } catch { /* not ours */ }
+  }, [emuReady, dmg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const turnContrast = (v) => { try { emu()?.setContrast?.(v); } catch { /* not started yet */ } };
   // the first time one of your games starts: a quick walk through the buttons along the top
   const TOUR_SEEN = 'julios:emulator-tour-seen-3';   // (bumped: the new walkthrough plays once more for anyone who saw the first one)
   const [tour, setTour] = useState(false);
@@ -608,6 +642,17 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Icon icon={GamepadDirectionalIcon} size={DPAD} stroke={1.8 * 20 / DPAD} />
                 </Squircle>
               </>}
+              {/* the original Game Boy's contrast wheel, rolled like the real one */}
+              {wheel && (
+                <ContrastWheel
+                  value={contrast ?? contrastHome}
+                  home={contrastHome}
+                  vertical={side}
+                  disabled={!emuReady && !wheelPeek}
+                  onChange={turnContrast}
+                  onDone={() => setTimeout(focusGame, 0)}
+                />
+              )}
               {/* pause and mute: on the bar for games that can be paused and muted from here
                   (not games from other websites). Play and pause are always solid, like any
                   player's; the speaker fills only while it's muted */}

@@ -1,0 +1,193 @@
+// The original Game Boy's contrast wheel, for Game Boy games on Julio's Emulator.
+//
+// On the real console it's a grey knurled thumbwheel that sticks out of a slot in
+// the side of the case: you roll it with your thumb, it turns smoothly between two
+// end stops, and it stays wherever you leave it. Here it sits in a slot in the
+// game bar. In the sidebar it rolls up and down, as it did on the console's side;
+// in the top bar it rolls left and right. Up (or right) is darker.
+//
+// The rim is drawn as a real cylinder: its ribs are spaced around it and seen in
+// perspective, so they bunch up toward the slot's ends, they turn with the wheel
+// under your finger at the speed you move it, and the light catches each rib's
+// upper side. What it does to the picture is in the emulator page (contrast).
+import { useCallback, useEffect, useRef } from 'react';
+
+const TRAVEL = (300 / 180) * Math.PI;   // end stop to end stop
+const RIBS = 44;                         // around the whole wheel
+const SHOW = (58 / 180) * Math.PI;       // how much of the rim the slot shows, each way from the middle
+
+export default function ContrastWheel({ value, home = 0.5, vertical, disabled, onChange, onDone }) {
+  const canvas = useRef(null);
+  const now = useRef(value ?? home);
+  const drag = useRef(null);
+  const size = vertical ? { w: 24, h: 52 } : { w: 52, h: 24 };
+
+  const draw = useCallback(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const W = size.w, H = size.h;
+    if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    // work along the roll (u, the slot's length) and across it (v, the wheel's thickness)
+    // (upright, u runs down the slot and v across it, so the light, which comes from -u and v = 0,
+    // still comes from the top left; the ribs then move up as the wheel turns darker)
+    if (vertical) g.setTransform(0, dpr, dpr, 0, 0, 0);
+    const L = vertical ? H : W, T = vertical ? W : H;
+    const R = (L / 2) / Math.sin(SHOW);
+    const turn = (vertical ? -1 : 1) * now.current * TRAVEL;
+    const uOf = (a) => L / 2 + R * Math.sin(a);
+    // the light comes from the top left: on the rim, that's toward -u and the v = 0 edge
+    const lit = (a) => {
+      const n = [Math.sin(a), Math.cos(a)];
+      return Math.max(0, n[0] * -0.42 + n[1] * 0.9);
+    };
+    const grey = (k, alpha = 1) => {
+      const v = Math.round(Math.min(255, Math.max(0, k)));
+      return `rgba(${v}, ${Math.round(v * 0.985)}, ${Math.round(Math.min(255, v * 1.02))}, ${alpha})`;
+    };
+
+    // the rim: grey plastic, brightest where it faces the light, dark where it curves away
+    const body = g.createLinearGradient(0, 0, L, 0);
+    for (let i = 0; i <= 16; i++) {
+      const u = i / 16, a = Math.asin(Math.max(-1, Math.min(1, (u * L - L / 2) / R)));
+      body.addColorStop(u, grey(62 + 128 * lit(a) + 26 * Math.pow(lit(a), 18)));
+    }
+    g.fillStyle = body;
+    g.fillRect(0, 0, L, T);
+
+    // the ribs: raised bars across the rim. Each has a bright flank toward the light and a
+    // dark one away from it, and a groove between it and the next
+    const step = (2 * Math.PI) / RIBS, half = step * 0.22;
+    const first = Math.ceil((-SHOW - 0.2 - turn) / step);
+    for (let i = first; ; i++) {
+      const a = i * step + turn;
+      if (a > SHOW + 0.2) break;
+      const u0 = uOf(a - half), u1 = uOf(a + half), uc = uOf(a);
+      const face = Math.cos(a);                 // how squarely the rib faces you
+      if (face <= 0.05) continue;
+      // groove before the rib
+      g.fillStyle = `rgba(0, 0, 0, ${0.34 * face + 0.1})`;
+      g.fillRect(uOf(a - step / 2) - 0.35, 0, Math.max(0.7, (uOf(a - step / 2 + step * 0.08) - uOf(a - step / 2)) * 1.4), T);
+      // lit flank (toward -u, the light's side) and shaded flank
+      g.fillStyle = `rgba(255, 255, 255, ${0.08 + 0.32 * lit(a - half) * face})`;
+      g.fillRect(u0, 0, Math.max(0.5, uc - u0), T);
+      g.fillStyle = `rgba(0, 0, 0, ${0.1 + 0.22 * (1 - lit(a + half)) * face})`;
+      g.fillRect(uc, 0, Math.max(0.5, u1 - uc), T);
+      // the crest catches a thin line of light
+      g.fillStyle = `rgba(255, 255, 255, ${0.18 * face * face})`;
+      g.fillRect(uc - 0.3, 0, 0.6, T);
+    }
+
+    // the slot's lips: the top lip shades the rim, the bottom one catches a little light
+    const lip = g.createLinearGradient(0, 0, 0, T);
+    lip.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+    lip.addColorStop(0.2, 'rgba(0, 0, 0, 0.12)');
+    lip.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+    lip.addColorStop(0.82, 'rgba(0, 0, 0, 0.08)');
+    lip.addColorStop(1, 'rgba(0, 0, 0, 0.4)');
+    g.fillStyle = lip;
+    g.fillRect(0, 0, L, T);
+    // and the rim falls away into the dark at both ends of the slot
+    const ends = g.createLinearGradient(0, 0, L, 0);
+    ends.addColorStop(0, 'rgba(0, 0, 0, 0.75)');
+    ends.addColorStop(0.16, 'rgba(0, 0, 0, 0)');
+    ends.addColorStop(0.84, 'rgba(0, 0, 0, 0)');
+    ends.addColorStop(1, 'rgba(0, 0, 0, 0.8)');
+    g.fillStyle = ends;
+    g.fillRect(0, 0, L, T);
+  }, [size.w, size.h, vertical]);
+
+  useEffect(() => { if (value != null && !drag.current) { now.current = value; draw(); } }, [value, draw]);
+  useEffect(() => { draw(); }, [draw]);
+  useEffect(() => {
+    // (sharper on a screen moved to another display)
+    const m = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    m.addEventListener?.('change', draw);
+    return () => m.removeEventListener?.('change', draw);
+  }, [draw]);
+
+  // turning it: the rim moves with your finger, so the change follows the rim's own size
+  const R = ((vertical ? size.h : size.w) / 2) / Math.sin(SHOW);
+  const turnTo = (v) => {
+    const next = Math.min(1, Math.max(0, v));
+    if (next === now.current) return;
+    now.current = next;
+    draw();
+    onChange?.(next);
+  };
+  const down = (e) => {
+    if (disabled || e.button !== 0) return;
+    e.preventDefault();            // (no focus ring, and the game keeps the keys)
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { at: vertical ? e.clientY : e.clientX, from: now.current };
+  };
+  const move = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const moved = vertical ? d.at - e.clientY : e.clientX - d.at;   // up / right turns it darker
+    turnTo(d.from + moved / R / TRAVEL);
+  };
+  const up = () => { if (drag.current) { drag.current = null; onDone?.(); } };
+  // a mouse wheel or trackpad rolls it too (on the wheel itself only)
+  const slot = useRef(null);
+  const roll = useRef(null);
+  roll.current = { disabled, turnTo };
+  useEffect(() => {
+    const el = slot.current;
+    if (!el) return undefined;
+    const wheel = (e) => {
+      e.preventDefault();
+      if (roll.current.disabled) return;
+      const px = (vertical ? -e.deltaY : e.deltaX - e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
+      roll.current.turnTo(now.current + px / 3 / R / TRAVEL);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [vertical, R]);
+  const key = (e) => {
+    if (disabled) return;
+    const by = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key];
+    if (by != null) turnTo(now.current + by);
+    else if (e.key === 'Home') turnTo(0);
+    else if (e.key === 'End') turnTo(1);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const pct = Math.round((value ?? home) * 100);
+  return (
+    <span className={`contrast${vertical ? ' upright' : ''}${disabled ? ' off' : ''}`} title="Contrast">
+      {/* the half-dark circle printed beside the wheel on the console */}
+      <svg className="contrast-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+        <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        <path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor" />
+      </svg>
+      <span
+        ref={slot}
+        className="contrast-slot"
+        role="slider"
+        tabIndex={disabled ? -1 : 0}
+        aria-label="Contrast"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={pct < 25 ? 'Light' : pct > 75 ? 'Dark' : `${pct}%`}
+        aria-disabled={disabled || undefined}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onLostPointerCapture={up}
+        onKeyDown={key}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <canvas ref={canvas} style={{ width: size.w, height: size.h }} />
+      </span>
+    </span>
+  );
+}

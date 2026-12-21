@@ -51,6 +51,7 @@ function toGame(e) {
     counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator
     emulation: true,
     core: e.core,
+    variant: e.variant || e.core,   // (a Game Boy Color game runs on the Game Boy's core)
     file: e.file,
   };
 }
