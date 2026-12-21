@@ -551,9 +551,9 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .contrast.upright { flex-direction: column; }
 .contrast-mark { display: block; opacity: 0.8; }
 /* the circle doubles as reset: with the wheel turned, hovering it turns it into an arrow going back */
-.contrast-reset { position: relative; display: grid; place-items: center; width: 18px; height: 18px; margin: -3px; border-radius: 50%; color: inherit; cursor: default; }
+.ctl-pill .contrast-reset, .ctl-pill .contrast-reset:hover { position: relative; display: grid; place-items: center; width: 18px; height: 18px; margin: -3px; border-radius: 50%; background: none; color: inherit; cursor: default; }
 .contrast-reset > * { grid-area: 1 / 1; transition: opacity 0.18s ease, transform 0.25s cubic-bezier(0.32, 0.72, 0, 1); }
-.contrast-back { opacity: 0; transform: rotate(60deg) scale(0.7); color: var(--strong); }
+.contrast-back { opacity: 0; transform: rotate(50deg) scale(0.7); color: var(--strong); }
 .contrast-reset.away:not(:disabled) { cursor: pointer; }
 .contrast-reset.away:not(:disabled):hover .contrast-mark, .contrast-reset.away:not(:disabled):focus-visible .contrast-mark { opacity: 0; transform: scale(0.7); }
 .contrast-reset.away:not(:disabled):hover .contrast-back, .contrast-reset.away:not(:disabled):focus-visible .contrast-back { opacity: 1; transform: none; }

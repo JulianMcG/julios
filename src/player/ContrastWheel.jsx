@@ -12,7 +12,7 @@
 // upper side. What it does to the picture is in the emulator page (contrast).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { RotateLeft01Icon } from '@hugeicons/core-free-icons';
+import { Undo02Icon } from '@hugeicons/core-free-icons';
 import { Icon } from '../components/ui.jsx';
 import { useStore } from '../store.js';
 
@@ -222,7 +222,7 @@ export default function ContrastWheel({ value, home = 0.5, vertical, disabled, o
           <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
           <path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor" />
         </svg>
-        <Icon icon={RotateLeft01Icon} size={15} className="contrast-back" aria-hidden="true" />
+        <Icon icon={Undo02Icon} size={15} className="contrast-back" aria-hidden="true" />
       </button>
       <span
         ref={slot}
