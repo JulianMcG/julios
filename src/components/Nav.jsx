@@ -65,7 +65,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
     axis: 'y',
     active,
     onPress: () => { if (!wide) clearTimeout(timer.current); },
-    onPick: (id) => { const it = items.find((t) => t.id === id); if (it) onSelect(it); },
+    onPick: (id, how) => { const it = items.find((t) => t.id === id); if (it) onSelect(it, how); },
   });
   const nav = glide.ref;
   const shown = glide.held ?? active;
@@ -174,12 +174,37 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
       base.style.clipPath = `path(evenodd, 'M-100 -100H${b.width + 100}V${b.height + 100}H-100Z${round}')`;
     });
   };
+  // Keeps tracing for at least `ms`, and then on until the highlight has sat still
+  // for a few frames, so a slow machine (or a fold that runs long) can't leave the
+  // filled icon behind where the highlight was.
   const follow = (ms = 1000) => {
     trace();
     cancelAnimationFrame(masking.current);
     const end = performance.now() + ms;
-    const step = (now) => { trace(); if (now < end) masking.current = requestAnimationFrame(step); };
+    let last = '', still = 0;
+    const step = (now) => {
+      trace();
+      const h = nav.current?.querySelector('.nav-active-fill')?.getBoundingClientRect();
+      const at = h ? `${h.left.toFixed(1)},${h.top.toFixed(1)},${h.width.toFixed(1)},${h.height.toFixed(1)}` : '';
+      still = at === last ? still + 1 : 0;
+      last = at;
+      if (now < end || still < 6) masking.current = requestAnimationFrame(step);
+      else { masking.current = 0; settleHighlight(); }
+    };
     masking.current = requestAnimationFrame(step);
+  };
+  // Once everything has stopped (no glide running, no fold under way), the highlight
+  // must sit exactly on its tab. The tabs change size with a CSS transition that the
+  // glide can't see, so if the two ever disagree, drop the glide's leftover offset.
+  const gliding = useRef(false);
+  const settleHighlight = () => {
+    const el = nav.current;
+    const hl = el?.querySelector('.nav-active');
+    const tab = hl?.closest('.side-tab');
+    if (!hl || !tab || gliding.current) return;
+    const a = hl.getBoundingClientRect(), b = tab.getBoundingClientRect();
+    const off = Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
+    if (off > 1) { hl.style.transform = 'none'; trace(); }
   };
   useLayoutEffect(() => { follow(); }, [shown, wide, collapse, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => glide.lean.on('change', () => follow(400)), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,7 +214,9 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
     return () => { window.removeEventListener('resize', again); cancelAnimationFrame(masking.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Squircle ref={nav} as="nav" radius={26} className={`nav-pill side-tabs${wide ? ' wide' : ''}${collapse ? ' snap' : ''}`} border={border} borderOpacity={borderOpacity} onPointerEnter={enter} onPointerLeave={leave} {...glide.handlers} onPointerMove={(e) => { point.current = { x: e.clientX, y: e.clientY }; glide.handlers.onPointerMove(e); }}>
+    <Squircle ref={nav} as="nav" radius={26} className={`nav-pill side-tabs${wide ? ' wide' : ''}${collapse ? ' snap' : ''}`} border={border} borderOpacity={borderOpacity} onPointerEnter={enter} onPointerLeave={leave} {...glide.handlers}
+      // (a tab finished growing or shrinking: line the highlight and icons up with it)
+      onTransitionEnd={(e) => { if (e.propertyName === 'width' || e.propertyName === 'height') follow(150); }} onPointerMove={(e) => { point.current = { x: e.clientX, y: e.clientY }; glide.handlers.onPointerMove(e); }}>
       {items.map((it) => (
         <button
           key={it.id}
@@ -202,7 +229,9 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           aria-label={it.label}
         >
           {shown === it.id && (
-            <motion.span layoutId={highlightId} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}>
+            <motion.span layoutId={highlightId} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+              onLayoutAnimationStart={() => { gliding.current = true; }}
+              onLayoutAnimationComplete={() => { gliding.current = false; follow(200); }}>
               <PillFill glide={glide} axis="y" />
             </motion.span>
           )}
@@ -226,8 +255,8 @@ export default function Nav({ active, position }) {
   const light = useLight();
   useLayoutEffect(() => navMoved(), [position]);
   // jump to the top first, so the sliding highlight measures from a still page
-  const go = (it) => { window.scrollTo(0, 0); navigate(it.path); };
-  const glide = usePillGlide({ axis: 'x', active, onPick: (id) => { const it = items.find((t) => t.id === id); if (it) go(it); } });
+  const go = (it, how) => { window.scrollTo(0, 0); navigate(it.path, how); };
+  const glide = usePillGlide({ axis: 'x', active, onPick: (id, how) => { const it = items.find((t) => t.id === id); if (it) go(it, how); } });
   const shown = glide.held ?? active;
 
   return (

@@ -3,12 +3,12 @@ import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/reac
 import { Squircle } from './ui.jsx';
 import { useStore } from '../store.js';
 
-// Tap-and-glide for the tab pills (the top nav, the sidebar, the phone tab bar).
-// Press a tab and the highlight glides to it straight away, a little lifted, before
-// the page has even changed. Keep your finger (or the mouse button) down and slide:
-// the highlight follows you from tab to tab, leaning toward your finger as it goes.
-// Let go and you're on that tab's page. Slide well off the bar and it glides back to
-// where you were, and letting go there changes nothing.
+// Tap-and-glide for the tab pills (the top nav and the sidebar). Press a tab and
+// you're on its page at once (on the press, not when you let go), with the highlight
+// gliding to it a little lifted. Keep your finger (or the mouse button) down and
+// slide: the highlight follows you from tab to tab, leaning toward your finger, and
+// letting go opens the tab you're on. Slide well off the bar first and letting go
+// there changes nothing more.
 const AWAY = 48;      // how far off the bar you can slide before it counts as "never mind"
 const LEAN = 0.3;     // how much of the way toward your finger the highlight leans
 const LIFT = 1.06;    // how much it grows while you hold it
@@ -19,7 +19,6 @@ export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
   const [down, setDown] = useState(false);  // your finger is down
   const heldRef = useRef(null);
   const pointer = useRef(null);
-  const picked = useRef(0);                 // when a press last picked a tab (to skip its click)
   const calm = useStore((s) => s.calm);
   const still = useReducedMotion() || calm;
   const raw = useMotionValue(0);
@@ -40,11 +39,12 @@ export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
       ? Math.max(bar.left - e.clientX, e.clientX - bar.right, 0)
       : Math.max(bar.top - e.clientY, e.clientY - bar.bottom, 0);
     if (off > AWAY || along > AWAY) return { away: true };
+    // the tab you're actually on; in a gap between two, the nearer one
     let best = null;
     for (const el of tabs) {
       const r = el.getBoundingClientRect();
       const a = axis === 'x' ? r.left : r.top, b = axis === 'x' ? r.right : r.bottom;
-      const d = Math.abs((a + b) / 2 - p);
+      const d = p < a ? a - p : p > b ? p - b : 0;
       if (!best || d < best.d) best = { el, d, a, b };
     }
     // lean toward the finger, but never past the bar's edge
@@ -62,6 +62,8 @@ export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
   };
 
   const landing = useRef(0);
+  const first = useRef(null);   // the tab the press opened
+  const pressed = useRef(false);  // a press opened a tab: its click is already done
   const end = (pick) => {
     const id = heldRef.current;
     const p = pointer.current;
@@ -71,11 +73,14 @@ export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
     raw.set(0);
     // let go on a tab: the highlight stays on it while its page opens, so it never
     // swings back to the old tab for a moment first
-    if (pick && id && id !== active) {
+    const moved = pick && id && id !== first.current;   // slid on to another tab
+    if (moved && id !== active) {
       clearTimeout(landing.current);
       landing.current = setTimeout(() => { if (pointer.current == null) hold(null); }, 1500);
     } else hold(null);
-    if (pick && id) { picked.current = performance.now(); onPick(id); }
+    // (the press already opened its tab; a slide to another one swaps it in place,
+    // so Back still goes where you were before)
+    if (moved) onPick(id, { replace: true });
   };
   // the page it was let go on is open: hand the highlight back to it
   useEffect(() => {
@@ -86,24 +91,31 @@ export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
 
   const handlers = {
     onPointerDown: (e) => {
-      if (e.button !== 0 || pointer.current != null) return;
+      pressed.current = false;
+      if (e.button !== 0) return;
+      if (pointer.current != null) end(false);   // (a press whose release went missing)
       const s = spot(e);
       if (!s || s.away) return;
+      pressed.current = true;
       pointer.current = e.pointerId;
       clearTimeout(landing.current);
       setDown(true);
       try { ref.current.setPointerCapture(e.pointerId); } catch { /* (some browsers refuse; it still works for a tap) */ }
       onPress?.(s.id);
       show(s);
+      // open it now, on the press: nothing waits for the button to come back up
+      first.current = s.id;
+      onPick(s.id);
     },
     onPointerMove: (e) => { if (e.pointerId === pointer.current) show(spot(e)); },
     onPointerUp: (e) => { if (e.pointerId === pointer.current) end(true); },
     onPointerCancel: (e) => { if (e.pointerId === pointer.current) end(false); },
     onLostPointerCapture: (e) => { if (e.pointerId === pointer.current) end(false); },
-    // a press already picked the tab, so skip the click that follows it (keyboard
+    // the press already opened the tab, so skip the click that follows it (keyboard
     // clicks, which have no pointer, still go through to the tab's own onClick)
     onClickCapture: (e) => {
-      if (e.detail !== 0 && performance.now() - picked.current < 600) { e.stopPropagation(); e.preventDefault(); }
+      if (e.detail !== 0 && pressed.current) { e.stopPropagation(); e.preventDefault(); }
+      pressed.current = false;
     },
   };
 

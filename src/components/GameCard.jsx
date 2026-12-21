@@ -14,10 +14,26 @@ export const PlayerContext = createContext({ openGame: () => {} });
 // themselves instead of a flat background. One that hasn't loaded yet shows its
 // colours first (a still picture: there can be hundreds waiting off screen).
 const seen = new Set();     // icons that have already loaded this visit
+// The entrance only plays for an icon you actually waited on: one that came from the
+// browser's cache, or quickly, just appears. How long it took is the browser's own
+// record of fetching that picture (there are hundreds, so keep room for all of them).
+const QUICK = 150;
+try { performance.setResourceTimingBufferSize?.(3000); } catch { /* fine without it */ }
+function waited(el, since) {
+  const src = el?.currentSrc || el?.src;
+  if (!src || src.startsWith('data:') || src.startsWith('blob:')) return 0;
+  const e = performance.getEntriesByName?.(src)?.at?.(-1);
+  return e ? e.duration : performance.now() - since;
+}
 export function IconImg({ game, lazy }) {
   const img = useRef(null);
+  const born = useRef(performance.now());
   const [look, setLook] = useState(() => (seen.has(game.icon) ? '' : 'arriving'));
-  const here = () => { seen.add(game.icon); setLook((l) => (l === 'arriving' ? 'arrived' : l)); };
+  const here = () => {
+    seen.add(game.icon);
+    const slow = waited(img.current, born.current) >= QUICK;
+    setLook((l) => (l === 'arriving' ? (slow ? 'arrived' : '') : l));
+  };
   // one the browser already had doesn't need an entrance
   useLayoutEffect(() => { if (img.current.complete && img.current.naturalWidth) { seen.add(game.icon); setLook(''); } }, [game.icon]);
   const [a, b] = game.color || [];
