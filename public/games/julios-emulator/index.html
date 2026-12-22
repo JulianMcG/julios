@@ -1935,7 +1935,7 @@
       var url = URL.createObjectURL(new Blob([bundle], { type: 'application/zip' }));
       props = window.Dos($('game'), {
         url: url, kiosk: true, autoStart: true, countDownStart: 0, theme: 'dark', backend: 'dosbox', workerThread: true,
-        imageRendering: 'pixelated', renderAspect: '4/3', mouseCapture: false, autoSave: false, opfsRoot: DOS_CACHE,
+        imageRendering: 'pixelated', renderAspect: '4/3', mouseCapture: true, autoSave: false, opfsRoot: DOS_CACHE,
         fsChanges: { urlToKey: function () { return Promise.resolve('julios:' + rom); }, pull: pull, push: function (k, b) { return keep(b); } },
         onEvent: function (ev, arg) {
           if (ev === 'ci-ready') { ci = arg; var j = window.__julios; if (j && j.paused) try { props.setPaused(true); } catch (e) {} }
