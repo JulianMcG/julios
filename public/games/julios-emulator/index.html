@@ -84,15 +84,6 @@
   .ask-card .row { display: flex; justify-content: flex-end; margin-top: 16px; }
   .systems { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .systems .btn { height: 34px; padding: 0 14px; font-size: 13.5px; }
-  .cta-col .alt { margin-top: 12px; }
-  .macs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
-  .mac-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; color: var(--text); background: rgb(255 255 255 / .05); border-radius: 16px; transition: background .15s, transform .15s; }
-  .mac-pick:hover { background: rgb(255 255 255 / .09); }
-  .mac-pick:active { transform: scale(.98); }
-  .mac-pick:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); }
-  .mp-name { font-size: 16px; letter-spacing: -0.01em; }
-  .mp-year { font-size: 13px; color: var(--muted); line-height: 1.35; }
-  @media (max-width: 460px) { .macs { grid-template-columns: 1fr; } }
   .error { color: #ff8a8a; margin: 14px auto 0; text-align: center; min-height: 0; }
   .error:empty { display: none; }
 
@@ -141,6 +132,18 @@
   /* a classic Mac: Infinite Mac's frame, its screen at the Mac's size, scaled to fit */
   body.mac-on #game { background: #000; overflow: hidden; }
   .mac-screen { position: absolute; left: 50%; top: 50%; border: 0; display: block; transform-origin: center; background: #000; }
+  .mac-game { position: fixed; left: 50%; bottom: 18px; z-index: 4; display: none; align-items: center; gap: 10px; padding: 7px 8px 7px 7px; transform: translateX(-50%);
+    background: rgb(23 24 28 / .92); border: 1px solid #303037; border-radius: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); cursor: grab; user-select: none; -webkit-user-select: none; animation: pop-in .3s cubic-bezier(.2,.9,.3,1.15); }
+  .mac-game.on { display: flex; }
+  .mac-game.done { display: none; }
+  .mac-game:active { cursor: grabbing; }
+  .mac-game img { width: 44px; height: 44px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); flex: none; }
+  .mac-game span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .mac-game b { font-weight: 400; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  .mac-game i { font-style: normal; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .mac-game button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 999px; color: var(--muted); }
+  .mac-game button:hover { background: rgb(255 255 255 / .08); color: var(--text); }
+  body.mac-dragging .mac-game { opacity: .5; }
   .mac-off-sheet { display: none; position: fixed; inset: 0; z-index: 5; place-items: center; align-content: center; gap: 14px; background: rgb(10 10 14 / .82); text-align: center; }
   .mac-off-sheet p { margin: 0; font-size: 17px; }
   body.mac-off .mac-off-sheet { display: grid; }
@@ -307,7 +310,6 @@
     <div class="cta">
       <span class="cta-col">
         <label class="btn strong big" data-r="pill" for="file"><span class="lbl">Choose a game file</span></label>
-        <button type="button" class="btn alt" data-r="pill" id="macbtn"><span class="lbl">Start a classic Mac</span></button>
       </span>
     </div>
     <input type="file" id="file">
@@ -318,14 +320,6 @@
       <span class="file" id="askname"></span>
       <div class="systems" id="systems"></div>
       <div class="row"><button type="button" class="btn" data-r="pill" id="askno"><span class="lbl">Cancel</span></button></div>
-    </div>
-  </div>
-  <div class="ask" id="macask" role="dialog" aria-modal="true" aria-labelledby="machead">
-    <div class="ask-card" data-r="24" data-b="#2a2b31">
-      <h3 id="machead">Which Mac?</h3>
-      <span class="file" id="macnote"></span>
-      <div class="macs" id="macs"></div>
-      <div class="row"><button type="button" class="btn" data-r="pill" id="macno"><span class="lbl">Cancel</span></button></div>
     </div>
   </div>
   <p class="error small" id="error"></p>
@@ -373,6 +367,7 @@
 </div>
 
 <div id="game"></div>
+<div class="mac-game" id="macgame" draggable="true" title="Drag onto the Mac"><img alt="" draggable="false"><span><b></b><i>Drag it onto the Mac to open it</i></span><button type="button" id="macgamex" aria-label="Hide" title="Hide"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="mac-off-sheet"><p>The Mac has shut down.</p><button type="button" class="btn strong" data-r="pill" id="macagain"><span class="lbl">Start it again</span></button></div>
 <div class="gone"><p>That game isn't on this computer anymore.<br><span class="muted small">Games you add stay in the browser you added them in.</span></p></div>
 <script>
@@ -437,6 +432,8 @@
     ['Mac OS 9.0.4', 'Mac OS 9', '1999', 'The last classic Mac OS', [800, 600]],
   ];
   byCore.mac = ['mac', 'Classic Mac', 'MAC', []];
+  // a Mac game boots into System 7.5.3: most classic Mac games run there (68k Macs, colour)
+  var MAC_DISK = 'System 7.5.3';
   // Mac files (disk images and Mac archives) go onto the Mac itself, dropped onto its screen
   var MAC_FILES = ['dsk', 'image', 'toast', 'dmg', 'sit', 'sitx', 'hqx', 'sea', 'cpt', 'smi', 'dc42'];
   var ext = function (name) { return (name.split('.').pop() || '').toLowerCase(); };
@@ -1147,6 +1144,7 @@
       var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: name, file: file.name, core: core,
         variant: variantFor(core, file.name, hd.cgb), size: file.size, hue: hue(file.name) };
       if (core === 'dos') g.run = r[1];
+      if (core === 'mac') g.disk = MAC_DISK;
       hueColours(g);
       openStage(g, { file: file, from: from });
       status('Looking for its box art', true);
@@ -1163,16 +1161,6 @@
         });
       }).catch(function () { if (cur && cur.g === g) { tinted(); status('No box art found. Edit to pick a picture.'); } });
     });
-  }
-  // a classic Mac: nothing to load from your computer, only which Mac it is (Infinite Mac has the rest)
-  function beginMac(m, from) {
-    err('');
-    var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: m[1], file: m[1], core: 'mac', variant: 'mac',
-      disk: m[0], size: 0, hue: hue(m[0] + ' mac') };
-    hueColours(g);
-    openStage(g, { file: null, from: from });
-    tinted();
-    status('From Infinite Mac, with its library of classic Mac software');
   }
   // ---- editing: the name and the box art, in a flat panel; the cartridge shows each change as you make it ----
   var turning = 0, before = null;
@@ -1288,7 +1276,7 @@
   function take(file, from) {
     if (!file) return;
     var core = coreFor(file.name);
-    if (core === 'macfile') { $('ask').classList.remove('on'); openMacs(file); return; }
+    if (core === 'macfile') core = 'mac';
     if (core) { $('ask').classList.remove('on'); begin(file, core, from); return; }
     // a .zip: what's inside usually says (a DOS game's folder, or one console's game)
     var look = ext(file.name) === 'zip' ? zipNames(file).then(zipCore, function () { return null; }) : Promise.resolve(null);
@@ -1317,34 +1305,11 @@
     b.onclick = function () {
       if (!waiting) return;
       var f = waiting; waiting = null; $('ask').classList.remove('on');
-      if (s[0] === 'mac') openMacs(f); else begin(f, s[0]);
+      begin(f, s[0]);
     };
     $('systems').appendChild(b);
   });
 
-  // ---- which Mac: the sheet behind "Start a classic Mac" (and after a Mac file is dropped) ----
-  function openMacs(file) {
-    $('macnote').textContent = file
-      ? file.name + ' is a Mac file. Pick a Mac to start, then drop the file onto its screen. It shows up in the Mac’s Downloads folder.'
-      : 'Classic Macs from Infinite Mac, with a library of old Mac software and games already on them.';
-    $('macask').classList.add('on'); smoothIn($('macask'));
-    setTimeout(function () { var b = $('macs').querySelector('button'); if (b) b.focus(); }, 0);
-  }
-  var noMac = function () { $('macask').classList.remove('on'); };
-  $('macno').onclick = noMac;
-  $('macask').addEventListener('pointerdown', function (e) { if (e.target === this) noMac(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('macask').classList.contains('on')) noMac(); });
-  MACS.forEach(function (m) {
-    var b = el('button', 'mac-pick'); b.type = 'button'; b.dataset.r = '16'; b.dataset.b = '#2a2b31';
-    b.appendChild(el('span', 'mp-name')).textContent = m[1];
-    b.appendChild(el('span', 'mp-year')).textContent = m[2] + ' · ' + m[3];
-    b.onclick = function () {
-      var r = b.getBoundingClientRect();
-      noMac(); beginMac(m, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
-    };
-    $('macs').appendChild(b);
-  });
-  $('macbtn').onclick = function () { openMacs(null); };
 
   // ---- inside a .zip: the names of its files, from the list at its end (nothing is unpacked) ----
   function zipList(u8) {
@@ -1375,7 +1340,7 @@
 
   // drag and drop anywhere on the page, or choose a file
   var depth = 0;
-  document.addEventListener('dragenter', function (e) { e.preventDefault(); if (++depth === 1) document.body.classList.add('over'); });
+  document.addEventListener('dragenter', function (e) { e.preventDefault(); if (document.body.classList.contains('playing')) return; if (++depth === 1) document.body.classList.add('over'); });
   document.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; document.body.classList.remove('over'); } });
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) {
@@ -1785,6 +1750,27 @@
       if (t === 'emulator_loaded') { ready = true; fr.focus(); var j = window.__julios; if (j && j.paused) post('emulator_pause'); }
       else if (t === 'emulator_exited') { gone = true; document.body.classList.add('mac-off'); }
       else if (t === 'emulator_error') console.warn('Infinite Mac:', e.data.error);
+    });
+    // your game: Infinite Mac can't be handed a file, so it waits by the Mac, ready to drag on
+    // (dropped onto the Mac's screen it goes into the Mac's Downloads folder, and opens from there)
+    if (entry.size) get(rom).then(function (blob) {
+      if (!blob) return;
+      var file = blob instanceof File ? blob : new File([blob], entry.file);
+      var chip = $('macgame'), pic = chip.querySelector('img');
+      pic.src = entry.icon || nameIcon(entry);
+      chip.querySelector('b').textContent = entry.name;
+      chip.addEventListener('dragstart', function (e) {
+        e.dataTransfer.effectAllowed = 'copy';
+        try { e.dataTransfer.items.add(file); } catch (x) { /* an older browser: drag the file from your computer instead */ }
+        try { e.dataTransfer.setDragImage(pic, 22, 22); } catch (x) {}
+        document.body.classList.add('mac-dragging');
+      });
+      chip.addEventListener('dragend', function (e) {
+        document.body.classList.remove('mac-dragging');
+        if (e.dataTransfer && e.dataTransfer.dropEffect !== 'none') chip.classList.add('done');
+      });
+      $('macgamex').onclick = function () { chip.classList.add('done'); };
+      var show = setInterval(function () { if (ready) { clearInterval(show); chip.classList.add('on'); } }, 300);
     });
     // it shut down (Special > Shut Down): start it again
     $('macagain').onclick = function () { gone = false; ready = false; document.body.classList.remove('mac-off'); fr.src = fr.src; };

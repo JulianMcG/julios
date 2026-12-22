@@ -15,7 +15,7 @@ const SHORT = {
 };
 // what the More menu's Info and Controls say for the two computers (the consoles have their own menus)
 function about(e) {
-  if (e.core === 'mac') return `A classic Mac running ${e.disk || 'System 7.5.3'}, from Infinite Mac (infinitemac.org). It comes with a library of old Mac software. Drop Mac files onto its screen to use them: they show up in its Downloads folder. What you keep on its Saved HD stays in this browser.`;
+  if (e.core === 'mac') return `${e.file} on a classic Mac running ${e.disk || 'System 7.5.3'}, from Infinite Mac (infinitemac.org). Drag the game from the bottom of the screen onto the Mac to open it: it goes into the Mac’s Downloads folder. The game stays in this browser and is never uploaded. What you keep on the Mac’s Saved HD stays in this browser too.`;
   if (e.core === 'dos') return `${e.file} on Julio’s Emulator, running in MS-DOS with js-dos. The game stays in this browser and is never uploaded. What the game saves is kept here, and on your account when you’re signed in.`;
   return `${e.file} on Julio’s Emulator. The game stays in this browser and is never uploaded.`;
 }
