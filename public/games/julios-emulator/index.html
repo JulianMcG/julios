@@ -63,6 +63,7 @@
       linear-gradient(rgb(16 17 21 / .15), transparent 25%, rgb(16 17 21 / .7) 45%, var(--bg) 62%); }
   .home > :not(.backdrop) { position: relative; z-index: 1; }
   .home > .intro { z-index: 2; }
+  .home > .ask { position: fixed; z-index: 12; }   /* (the sheets cover the page, not sit in it) */
   .home > canvas.desk { position: absolute; left: 0; top: 0; width: 100%; height: 100vh; min-height: 560px; z-index: 5; pointer-events: none; display: block; opacity: 0; transition: opacity .8s ease; }
   .home > canvas.desk.ready { opacity: 1; }
   .intro { min-height: calc(100vh - 108px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 4vh; }
@@ -1661,7 +1662,8 @@
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
   // a classic Mac comes from Infinite Mac: nothing of it is kept here
-  if (entry && entry.core === 'mac') playMac(entry);
+  // (once the rest of this script has run: what it needs is set up further down)
+  if (entry && entry.core === 'mac') Promise.resolve().then(function () { playMac(entry); });
   else get(rom).then(function (blob) {
     if (!entry || !blob) { document.body.classList.add('missing'); return; }
     document.body.classList.add('playing');
