@@ -1847,7 +1847,7 @@
     }, function () { return null; });
   }
   function autoexec(run) {
-    var lines = ['mount c .', 'c:'];
+    var lines = ['mount c .', 'c:', 'cls'];   // (cls: no DOSBox welcome box over the game)
     if (!run) return lines.concat(['echo.', 'echo Type DIR to see the files, then the name of a program to start it.', 'echo.']);
     var parts = run.split('/').map(dosName);
     for (var i = 0; i < parts.length - 1; i++) lines.push('cd ' + parts[i]);
