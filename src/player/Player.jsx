@@ -146,7 +146,14 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // Start loading the game as the opening motion settles: loading it on the
   // first frame freezes the page briefly, which made the animation skip.
   const [src, setSrc] = useState(null);
+  // A classic Mac needs a page the browser keeps to itself (cross-origin isolated) to take
+  // the mouse and keys: its address ends in ?mac, which the site serves that way (vercel.json).
+  // Opened from inside the app, the page is loaded again at that address; router.js leaves
+  // it the same way.
+  const macPage = game.emulation && game.core === 'mac' && !window.crossOriginIsolated && !new URLSearchParams(window.location.search).has('mac');
+  useEffect(() => { if (macPage) window.location.replace(`${window.location.pathname}?mac=1`); }, [macPage]);
   useEffect(() => {
+    if (macPage) return undefined;
     const t = setTimeout(() => setSrc(game.src || `/games/${encodeURIComponent(game.slug)}/index.html`), fromRect ? OPEN_MS - 120 : 0);
     return () => clearTimeout(t);
   }, [game.slug]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -694,7 +701,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             ref={iframe}
             src={src || 'about:blank'}
             title={game.name}
-            allow="fullscreen; autoplay; gamepad; clipboard-write"
+            allow="fullscreen; autoplay; gamepad; clipboard-write; cross-origin-isolated"
             sandbox={SANDBOX}
             allowFullScreen
             onLoad={() => { if (src) setLoaded(true); }}

@@ -25,7 +25,14 @@ function count() {
   const href = window.location.href;
   setTimeout(() => window.gtag?.('event', 'page_view', { page_location: href, page_title: document.title }), 300);   // (after the tab title catches up)
 }
-window.addEventListener('popstate', () => { emit(); count(); });
+// A classic Mac's page is cross-origin isolated (see Player.jsx), and other games can't load
+// on such a page, so the app leaves it with a fresh load of wherever it goes
+const macPath = (path) => /^\/play\/emu-[^/?]+\?(.*&)?mac(=|&|$)/.test(path);
+const leavesMac = (path) => window.crossOriginIsolated && !macPath(path);
+window.addEventListener('popstate', () => {
+  if (leavesMac(window.location.pathname + window.location.search)) { window.location.reload(); return; }
+  emit(); count();
+});
 
 // (an address with a stray % in it can't be decoded)
 const decode = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
@@ -57,6 +64,7 @@ export function useRoute() {
 // no page redrawn for it
 export function navigate(path, { replace = false, state = null, quiet = false } = {}) {
   if (path === window.location.pathname + window.location.search) return;
+  if (leavesMac(path)) { window.location[replace ? 'replace' : 'assign'](path); return; }
   history[replace ? 'replaceState' : 'pushState'](state, '', path);
   if (!quiet) { emit(); count(); }
 }

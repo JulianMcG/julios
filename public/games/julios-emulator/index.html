@@ -1732,9 +1732,12 @@
     var m = MACS.filter(function (x) { return x[0] === entry.disk; })[0] || MACS[1], res = m[4];
     var box = $('game'), fr = document.createElement('iframe');
     var k = Math.max(1, Math.min(window.innerWidth / res[0], window.innerHeight / res[1]));
-    k = Math.floor(k * 100) / 100;
+    k = Math.floor(k);   // whole steps keep the pixels square; the frame is scaled the rest of the way
     var w = Math.round(res[0] * k), h = Math.round(res[1] * k);
-    fr.src = MAC_ORIGIN + '/embed?disk=' + encodeURIComponent(m[0]) + '&infinite_hd=true&saved_hd=true&auto_pause=true' + (k > 1 ? '&screen_scale=' + k : '');
+    // the mouse moves the Mac's pointer by how far it moves: a click on the Mac locks the
+    // mouse to it and hides it, and Esc gives it back
+    fr.src = MAC_ORIGIN + '/embed?disk=' + encodeURIComponent(m[0]) + '&infinite_hd=true&saved_hd=true&auto_pause=true' + (k > 1 ? '&screen_scale=' + k : '') +
+      '&settings=' + encodeURIComponent(JSON.stringify({ useMouseDeltas: true }));
     fr.width = w; fr.height = h;
     fr.className = 'mac-screen'; fr.title = entry.name;
     fr.setAttribute('allow', 'cross-origin-isolated; fullscreen; autoplay');

@@ -1,7 +1,56 @@
 {
   "redirects": [
-    { "source": "/home", "destination": "/", "permanent": true },
-    { "source": "/home/", "destination": "/", "permanent": true }
+    {
+      "source": "/home",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/home/",
+      "destination": "/",
+      "permanent": true
+    }
   ],
-  "rewrites": [{ "source": "/((?!api/|games/|icons/|illustrations/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/((?!api/|games/|icons/|illustrations/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/play/:slug",
+      "has": [
+        {
+          "type": "query",
+          "key": "mac"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Embedder-Policy",
+          "value": "credentialless"
+        }
+      ]
+    },
+    {
+      "source": "/games/julios-emulator/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "mac"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Cross-Origin-Embedder-Policy",
+          "value": "credentialless"
+        }
+      ]
+    }
+  ]
 }

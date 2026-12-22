@@ -59,7 +59,7 @@ function toGame(e) {
     color: [t || `hsl(${e.hue ?? 250} 70% 58%)`],
     description: about(e),
     controlsNote: KEYS_NOTE[e.core] || null,
-    src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}`,
+    src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}${e.core === 'mac' ? '&mac=1' : ''}`,
     counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator
     emulation: true,
     core: e.core,
