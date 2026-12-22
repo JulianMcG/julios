@@ -19,25 +19,6 @@
   ],
   "headers": [
     {
-      "source": "/play/:slug",
-      "has": [
-        {
-          "type": "query",
-          "key": "mac"
-        }
-      ],
-      "headers": [
-        {
-          "key": "Cross-Origin-Opener-Policy",
-          "value": "same-origin"
-        },
-        {
-          "key": "Cross-Origin-Embedder-Policy",
-          "value": "credentialless"
-        }
-      ]
-    },
-    {
       "source": "/games/julios-emulator/index.html",
       "has": [
         {
@@ -46,6 +27,10 @@
         }
       ],
       "headers": [
+        {
+          "key": "Document-Isolation-Policy",
+          "value": "isolate-and-credentialless"
+        },
         {
           "key": "Cross-Origin-Embedder-Policy",
           "value": "credentialless"
