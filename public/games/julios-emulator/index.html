@@ -1729,6 +1729,123 @@
   // Its screen is drawn at the Mac's own size (640 x 480 for most) and scaled up to fill the player.
   // Files you drop onto it go into its Downloads folder; its Saved HD keeps what you put there,
   // in this browser (Infinite Mac stores it, for this site only).
+  // A small HFS disk image with one file in it, the way classic Macs read floppies and
+  // hard disks (after machfs by Elliot Nunn, MIT). Used to hand a game straight to the Mac.
+  function hfsDisk(volName, fileName, data, type, creator, opts) {
+    opts = opts || {};
+    var enc = function (s, max) {
+      var out = [];
+      for (var i = 0; i < s.length && out.length < max; i++) {
+        var c = s.charCodeAt(i);
+        out.push(c >= 32 && c < 127 && c !== 58 ? c : 95);
+      }
+      if (!out.length) out.push(95);
+      return out;
+    };
+    var vn = enc(volName, 27), fn = enc(fileName, 31);
+    var now = Math.floor(Date.now() / 1000) + 2082844800;
+    var pad = function (n, f) { return Math.ceil(n / f) * f; };
+    var size = Math.max(800 * 1024, pad(data.length + 64 * 1024 + data.length / 50, 512));
+    var blk = 512;
+    while (size - 6 * 512 > blk * 65536) blk += 512;
+    var bmBlocks = 0;
+    while (Math.floor((size - (5 + bmBlocks) * 512) / blk) > bmBlocks * 512 * 8) bmBlocks++;
+    var nAl = Math.floor((size - (5 + bmBlocks) * 512) / blk);
+
+    // B*-tree, 512-byte nodes, all records in leaves (fine for a handful of records)
+    function node(type, height, recs, flink, blink) {
+      var b = new Uint8Array(512), dv = new DataView(b.buffer), left = 14, right = 510;
+      recs.forEach(function (r) { b.set(r, left); dv.setUint16(right, left); left += r.length; right -= 2; });
+      dv.setUint16(right, left);
+      dv.setUint32(0, flink || 0); dv.setUint32(4, blink || 0); dv.setUint8(8, type); dv.setUint8(9, height & 255); dv.setUint16(10, recs.length);
+      return b;
+    }
+    function btree(records, keyLen) {
+      var nodes = [], nodeMult = blk / 512;
+      if (records.length) nodes.push(node(0xFF, 1, records));
+      var total = 1 + nodes.length, nNodes = pad(total, nodeMult), free = nNodes - total;
+      var hdr = new Uint8Array(106), hv = new DataView(hdr.buffer);
+      hv.setUint16(0, records.length ? 1 : 0); hv.setUint32(2, records.length ? 1 : 0); hv.setUint32(6, records.length);
+      hv.setUint32(10, records.length ? 1 : 0); hv.setUint32(14, records.length ? 1 : 0);
+      hv.setUint16(18, 512); hv.setUint16(20, keyLen); hv.setUint32(22, nNodes); hv.setUint32(26, free);
+      var map = new Uint8Array(256);
+      for (var i = 0; i < total; i++) map[i >> 3] |= 0x80 >> (i & 7);
+      var out = new Uint8Array(nNodes * 512);
+      out.set(node(1, 0, [hdr, new Uint8Array(128), map]), 0);
+      nodes.forEach(function (n, i) { out.set(n, (i + 1) * 512); });
+      return out;
+    }
+    function rec(key, val) {
+      var k = [key.length + 1, 0].concat(key);
+      if (k.length & 1) k.push(0);
+      var v = Array.from(val);
+      if (v.length & 1) v.push(0);
+      return new Uint8Array(k.concat(v));
+    }
+    var u32 = function (n) { return [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255]; };
+    var u16 = function (n) { return [n >>> 8 & 255, n & 255]; };
+    var pstr = function (a) { return [a.length].concat(a); };
+    var str4 = function (s) { return [0, 1, 2, 3].map(function (i) { return s.charCodeAt(i) || 32; }); };
+
+    // allocation: extents file, catalog file, then the file's data
+    var used = 0;
+    var ext = btree([], 7), extStart = used; used += ext.length / blk;
+    var fileCnid = 16, dataBlocks = Math.ceil(data.length / blk);
+    // catalog records, in key order: (1, volume), (2, ""), (2, file), (16, "")
+    var w = opts.window || [40, 40, 300, 480];   // top, left, bottom, right of the disk's window
+    var dirInfo = [].concat(u16(w[0]), u16(w[1]), u16(w[2]), u16(w[3]), u16(0), u32(0), u16(0));
+    var dirRec = [1, 0].concat(u16(0), u16(1), u32(2), u32(now), u32(now), u32(0), dirInfo, new Array(16).fill(0), new Array(16).fill(0));
+    var catPlaceholder = btree([rec([0, 0, 0, 1].concat(pstr(vn)), dirRec)], 37);   // to size the catalog
+    var catBlocks = Math.ceil(catPlaceholder.length / blk) + 1;
+    var catStart = used; used += catBlocks;
+    var dataStart = used; used += dataBlocks;
+    if (used > nAl) throw new Error('too big');
+    var fInfo = [].concat(str4(type), str4(creator), u16(0), u16(opts.x || 60), u16(opts.y || 40), u16(0));
+    var fileRec = [2, 0, 2, 0].concat(fInfo, u32(fileCnid),
+      u16(data.length ? dataStart : 0), u32(data.length), u32(dataBlocks * blk),
+      u16(0), u32(0), u32(0), u32(now), u32(now), u32(0), new Array(16).fill(0), u16(0),
+      u16(data.length ? dataStart : 0), u16(dataBlocks), u16(0), u16(0), u16(0), u16(0),
+      new Array(12).fill(0), new Array(4).fill(0));
+    var thread = function (t, parent, name) { return [t].concat(new Array(9).fill(0), u32(parent), pstr(name)); };
+    var cat = btree([
+      rec([0, 0, 0, 1].concat(pstr(vn)), dirRec),
+      rec([0, 0, 0, 2, 0], thread(3, 1, vn)),
+      rec([0, 0, 0, 2].concat(pstr(fn)), fileRec),
+      rec(u32(fileCnid).concat([0]), thread(4, 2, fn)),
+    ], 37);
+    if (cat.length > catBlocks * blk) throw new Error('catalog');
+
+    var img = new Uint8Array(size);
+    var alSt = 3 + bmBlocks, at = function (a) { return alSt * 512 + a * blk; };
+    img.set(ext, at(extStart)); img.set(cat, at(catStart)); img.set(data, at(dataStart));
+    for (var i = 0; i < used; i++) img[3 * 512 + (i >> 3)] |= 0x80 >> (i & 7);
+    var mdb = [].concat([0x42, 0x44], u32(now), u32(now), u16(0x100), u16(1), u16(3), u16(0), u16(nAl), u32(blk), u32(blk),
+      u16(alSt), u32(fileCnid + 1), u16(nAl - used), pstr(vn), new Array(27 - vn.length).fill(0), u32(0), u16(0), u32(0),
+      u32(blk), u32(blk), u16(0), u32(1), u32(0),
+      u32(0), u32(0), u32(opts.openRoot ? 2 : 0), new Array(20).fill(0),
+      u16(0), u16(0), u16(0),
+      u32(ext.length), u16(extStart), u16(ext.length / blk), u16(0), u16(0), u16(0), u16(0),
+      u32(catBlocks * blk), u16(catStart), u16(catBlocks), u16(0), u16(0), u16(0), u16(0));
+    img.set(mdb, 1024); img.set(mdb, size - 1024);
+    return img;
+  }
+
+  // TEMP (test copy only): ?lab adds buttons that try Infinite Mac's messages one at a time
+  function macLab(fr, post2) {
+    if (!/[?&]lab\b/.test(location.search)) return;
+    var bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;display:flex;gap:6px;flex-wrap:wrap';
+    var add = function (label, fn) { var b = document.createElement('button'); b.textContent = label; b.style.cssText = 'padding:6px 10px;background:#fff;color:#000;border-radius:6px'; b.onclick = fn; bar.appendChild(b); };
+    add('abs100', function () { post2({ type: 'emulator_mouse_move', x: 100, y: 100, deltaX: 0, deltaY: 0 }); });
+    add('abs300', function () { post2({ type: 'emulator_mouse_move', x: 300, y: 300, deltaX: 0, deltaY: 0 }); });
+    add('d+40', function () { post2({ type: 'emulator_mouse_move', x: 0, y: 0, deltaX: 40, deltaY: 40 }); });
+    add('click', function () { post2({ type: 'emulator_mouse_down', button: 0 }); setTimeout(function () { post2({ type: 'emulator_mouse_up', button: 0 }); }, 80); });
+    add('cmdq', function () { post2({ type: 'emulator_key_down', code: 'MetaLeft' }); setTimeout(function () { post2({ type: 'emulator_key_down', code: 'KeyQ' }); }, 60); setTimeout(function () { post2({ type: 'emulator_key_up', code: 'KeyQ' }); post2({ type: 'emulator_key_up', code: 'MetaLeft' }); }, 160); });
+    var test = function () { var t = "Julio's Mac test: this disk opened by itself!\r"; return hfsDisk('Julio Test', 'Read Me', new TextEncoder().encode(t), 'TEXT', 'ttxt', { openRoot: true }); };
+    add('disk-blob', function () { post2({ type: 'emulator_load_disk', url: URL.createObjectURL(new Blob([test()])) }); });
+    add('disk-data', function () { var r = new FileReader(); r.onload = function () { post2({ type: 'emulator_load_disk', url: r.result }); }; r.readAsDataURL(new Blob([test()], { type: 'application/octet-stream' })); });
+    document.body.appendChild(bar);
+  }
   var MAC_ORIGIN = 'https://infinitemac.org';
   function playMac(entry) {
     document.body.classList.add('playing', 'mac-on');
@@ -1751,6 +1868,7 @@
     fit(); window.addEventListener('resize', fit);
     var ready = false, held = false, gone = false;
     var post = function (t) { try { fr.contentWindow.postMessage({ type: t }, MAC_ORIGIN); } catch (e) {} };
+    macLab(fr, function (msg) { try { fr.contentWindow.postMessage(msg, MAC_ORIGIN); } catch (e) {} });
     window.addEventListener('message', function (e) {
       if (e.source !== fr.contentWindow || e.origin !== MAC_ORIGIN) return;
       var t = e.data && e.data.type;
