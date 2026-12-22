@@ -213,8 +213,13 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const bar = barRef.current;
     const n = navRects();
     // the page fades away behind the game instead of vanishing at once
-    bgRef.current?.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
-      { duration: opening ? OPEN_MS : CLOSE_MS, easing: 'ease', fill: opening ? 'none' : 'forwards' });
+    // (on a light page a dark veil passes through a flat grey, so there the page also
+    // softens into a blur and the veil darkens early: light melts into the dark player)
+    const veil = light
+      ? [{ opacity: 0, backdropFilter: 'blur(0px)' }, { opacity: 0.88, backdropFilter: 'blur(14px)', offset: 0.42 }, { opacity: 1, backdropFilter: 'blur(24px)' }]
+      : [{ opacity: 0 }, { opacity: 1 }];
+    bgRef.current?.animate(opening ? veil : [...veil].reverse().map((k) => (k.offset ? { ...k, offset: 1 - k.offset } : k)),
+      { duration: opening ? OPEN_MS : CLOSE_MS, easing: light ? 'cubic-bezier(0.3, 0.7, 0.3, 1)' : 'ease', fill: opening ? 'none' : 'forwards' });
     // (the whole wrap, not just the pill: the pill's outline is drawn beside it)
     const ctl = moreRef.current;
     if (ctl) {
