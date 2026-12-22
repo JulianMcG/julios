@@ -495,6 +495,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const consoleGame = game.emulation && game.core !== 'mac' && game.core !== 'dos';
   // (a classic Mac plays its sound inside Infinite Mac's own frame, which nothing here can turn down)
   const canMute = game.core !== 'mac';
+  // and a classic Mac game gets the classic Mac logo
+  const isMac = game.emulation && game.core === 'mac';
   const [emuReady, setEmuReady] = useState(false);
   const [emuStuck, setEmuStuck] = useState(false);   // it showed an error, or is taking far too long: show the page
   useEffect(() => {
@@ -581,10 +583,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         animate={side ? { opacity: showBar ? 1 : 0, x: showBar ? 0 : -SIDE, y: 0 } : { opacity: showBar ? 1 : 0, y: showBar ? 0 : -BAR, x: 0 }}
         transition={{ duration: 0.25 }}
       >
-        <button type="button" className="nav-logo" onClick={() => onNavigate('/')} aria-label="Julio's home">{game.core === 'mac'
-          // a classic Mac game swaps the logo for this little pixel fellow (14 x 32, one screen pixel each)
-          ? <img src="/icons/classic-mac-logo.png" alt="" width={14} height={32} className="mac-logo" draggable={false} />
-          : side ? <LogoMark /> : <><Logo />{light && <Logo light className="logo-page" aria-hidden="true" />}</>}</button>
+        <button type="button" className="nav-logo" onClick={() => onNavigate('/')} aria-label="Julio's home">{side ? <LogoMark mac={isMac} /> : <><Logo mac={isMac} />{light && <Logo light mac={isMac} className="logo-page" aria-hidden="true" />}</>}</button>
         {side ? (
           <SideTabs
             items={navItems(user)}

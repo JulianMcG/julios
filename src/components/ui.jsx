@@ -107,8 +107,13 @@ if (typeof window !== 'undefined') {
 const MARK = { x: 671, y: 28, w: 188, h: 374, iw: 1600, ih: 428 };
 // (the Christmas one has its own picture of just the character, hat and all)
 const XMAS_MARK = { src: '/logo-xmas-mark.png', w: 215, h: 396 };
-export function LogoMark({ height = 52 }) {
-  if (XMAS) {
+// While a classic Mac game plays, the logo is Julian's classic Mac one (logo-mac.png): the same
+// 1600 × 428 canvas, letters in the same place, Julio drawn in pixels. On a light page only the
+// letters turn dark (logo-mac-dark.png); Julio stays as drawn.
+const MAC_SRC = '/logo-mac.png';
+const MAC_DARK = '/logo-mac-dark.png';
+export function LogoMark({ height = 52, mac = false }) {
+  if (XMAS && !mac) {
     return (
       <span className="logo-mark" style={{ display: 'block', width: (XMAS_MARK.w * height) / XMAS_MARK.h, height }}>
         <img src={XMAS_MARK.src} alt="Julio's" decoding="sync" draggable={false} style={{ display: 'block', width: '100%', height: '100%', maxWidth: 'none' }} />
@@ -118,18 +123,19 @@ export function LogoMark({ height = 52 }) {
   const s = height / MARK.h;
   return (
     <span className="logo-mark" style={{ display: 'block', position: 'relative', overflow: 'hidden', width: MARK.w * s, height }}>
-      <img src={LOGO_SRC} alt="Julio's" decoding="sync" draggable={false}
+      <img src={mac ? MAC_SRC : LOGO_SRC} alt="Julio's" decoding="sync" draggable={false}
         style={{ position: 'absolute', left: -MARK.x * s, top: -MARK.y * s, width: MARK.iw * s, height: MARK.ih * s, maxWidth: 'none' }} />
     </span>
   );
 }
 
-export function Logo({ height = 40, light = false, ...rest }) {
+export function Logo({ height = 40, light = false, mac = false, ...rest }) {
   // decoding="sync": draw it in the same frame it appears, never a blank frame first
   // A set width (not 'auto'): a fresh logo whose picture isn't ready yet would
   // measure 0 wide, and the bar's opening animation would start it too far right.
   const width = (height * MARK.iw) / MARK.ih;
-  return <img src={light ? LOGO_DARK : LOGO_SRC} alt="Julio's" decoding="sync" style={{ height, width, maxWidth: 'none', display: 'block' }} draggable={false} {...rest} />;
+  const src = mac ? (light ? MAC_DARK : MAC_SRC) : light ? LOGO_DARK : LOGO_SRC;
+  return <img src={src} alt="Julio's" decoding="sync" style={{ height, width, maxWidth: 'none', display: 'block' }} draggable={false} {...rest} />;
 }
 
 // Your profile picture, with the same faint edge as the game thumbnails.
