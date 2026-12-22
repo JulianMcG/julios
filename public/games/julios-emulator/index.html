@@ -1848,6 +1848,8 @@
     add('corner', function () { steps(-60, -60, 25, 20); });
     add('go560x250', function () { steps(2, 0, 280, 18, function () { steps(0, 2, 125, 18); }); });
     add('go200x200', function () { steps(2, 2, 100, 18); });
+    add('topright', function () { steps(300, -300, 25, 20); });
+    add('down', function () { steps(0, 10, 40, 20); });
     document.body.appendChild(bar);
   }
   var MAC_ORIGIN = 'https://infinitemac.org';
