@@ -83,6 +83,15 @@
   .ask-card .row { display: flex; justify-content: flex-end; margin-top: 16px; }
   .systems { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .systems .btn { height: 34px; padding: 0 14px; font-size: 13.5px; }
+  .cta-col .alt { margin-top: 12px; }
+  .macs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .mac-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; color: var(--text); background: rgb(255 255 255 / .05); border-radius: 16px; transition: background .15s, transform .15s; }
+  .mac-pick:hover { background: rgb(255 255 255 / .09); }
+  .mac-pick:active { transform: scale(.98); }
+  .mac-pick:focus-visible { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); }
+  .mp-name { font-size: 16px; letter-spacing: -0.01em; }
+  .mp-year { font-size: 13px; color: var(--muted); line-height: 1.35; }
+  @media (max-width: 460px) { .macs { grid-template-columns: 1fr; } }
   .error { color: #ff8a8a; margin: 14px auto 0; text-align: center; min-height: 0; }
   .error:empty { display: none; }
 
@@ -128,6 +137,15 @@
 
   #game { position: fixed; inset: 0; display: none; }
   body.playing #game { display: block; }
+  /* a classic Mac: Infinite Mac's frame, its screen at the Mac's size, scaled to fit */
+  body.mac-on #game { background: #000; overflow: hidden; }
+  .mac-screen { position: absolute; left: 50%; top: 50%; border: 0; display: block; transform-origin: center; background: #000; }
+  .mac-off-sheet { display: none; position: fixed; inset: 0; z-index: 5; place-items: center; align-content: center; gap: 14px; background: rgb(10 10 14 / .82); text-align: center; }
+  .mac-off-sheet p { margin: 0; font-size: 17px; }
+  body.mac-off .mac-off-sheet { display: grid; }
+  /* a DOS game: js-dos fills the page */
+  body.dos-on #game { background: #000; }
+  body.dos-on #game, body.dos-on #game * { font-family: system-ui, sans-serif !important; }
   body.playing .home { display: none; }
   .gone { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
   body.missing .gone { display: grid; }
@@ -288,6 +306,7 @@
     <div class="cta">
       <span class="cta-col">
         <label class="btn strong big" data-r="pill" for="file"><span class="lbl">Choose a game file</span></label>
+        <button type="button" class="btn alt" data-r="pill" id="macbtn"><span class="lbl">Start a classic Mac</span></button>
       </span>
     </div>
     <input type="file" id="file">
@@ -298,6 +317,14 @@
       <span class="file" id="askname"></span>
       <div class="systems" id="systems"></div>
       <div class="row"><button type="button" class="btn" data-r="pill" id="askno"><span class="lbl">Cancel</span></button></div>
+    </div>
+  </div>
+  <div class="ask" id="macask" role="dialog" aria-modal="true" aria-labelledby="machead">
+    <div class="ask-card" data-r="24" data-b="#2a2b31">
+      <h3 id="machead">Which Mac?</h3>
+      <span class="file" id="macnote"></span>
+      <div class="macs" id="macs"></div>
+      <div class="row"><button type="button" class="btn" data-r="pill" id="macno"><span class="lbl">Cancel</span></button></div>
     </div>
   </div>
   <p class="error small" id="error"></p>
@@ -345,6 +372,7 @@
 </div>
 
 <div id="game"></div>
+<div class="mac-off-sheet"><p>The Mac has shut down.</p><button type="button" class="btn strong" data-r="pill" id="macagain"><span class="lbl">Start it again</span></button></div>
 <div class="gone"><p>That game isn't on this computer anymore.<br><span class="muted small">Games you add stay in the browser you added them in.</span></p></div>
 <script>
 (function () {
@@ -394,13 +422,28 @@
     ['ngp', 'Neo Geo Pocket', 'NGP', ['ngp', 'ngc']],
     ['ws', 'WonderSwan', 'WS', ['ws', 'wsc']],
     ['coleco', 'ColecoVision', 'CV', ['col']],
+    // DOS games: a .jsdos bundle, a program on its own, or (asked, or found inside) a .zip of the game's folder
+    ['dos', 'MS-DOS', 'DOS', ['jsdos', 'exe', 'com', 'bat']],
   ];
   var byCore = {}; SYSTEMS.forEach(function (s) { byCore[s[0]] = s; });
+  // classic Macs come from Infinite Mac (infinitemac.org): the Mac, its system software and its library
+  // are theirs and stay on their site; we only open one, and nothing of yours is sent there.
+  // [the disk's name on Infinite Mac, our name for it, the year, the screen it gets]
+  var MACS = [
+    ['System 6.0.8', 'System 6', '1991', 'Black and white, like the first Macs', [512, 342]],
+    ['System 7.5.3', 'System 7.5', '1996', 'Colour, and the most games run here', [640, 480]],
+    ['Mac OS 8.1', 'Mac OS 8', '1998', 'The platinum look', [640, 480]],
+    ['Mac OS 9.0.4', 'Mac OS 9', '1999', 'The last classic Mac OS', [800, 600]],
+  ];
+  byCore.mac = ['mac', 'Classic Mac', 'MAC', []];
+  // Mac files (disk images and Mac archives) go onto the Mac itself, dropped onto its screen
+  var MAC_FILES = ['dsk', 'image', 'toast', 'dmg', 'sit', 'sitx', 'hqx', 'sea', 'cpt', 'smi', 'dc42'];
   var ext = function (name) { return (name.split('.').pop() || '').toLowerCase(); };
   function coreFor(name) {
     var e = ext(name);
     for (var i = 0; i < SYSTEMS.length; i++) if (SYSTEMS[i][3].indexOf(e) >= 0) return SYSTEMS[i][0];
-    return null;      // .zip, .7z, .bin, .iso...: we ask
+    if (MAC_FILES.indexOf(e) >= 0) return 'macfile';
+    return null;      // .zip, .7z, .bin, .iso...: we ask (a .zip we look inside first)
   }
   // a few consoles had a colour model with carts (and box art) of their own
   function variantFor(core, name, cgb) {
@@ -412,6 +455,8 @@
   }
   var CART_NAME = { gb: 'Game Boy', gbc: 'Game Boy Color', ngpc: 'Neo Geo Pocket Color', wsc: 'WonderSwan Color', psx: 'PlayStation', pce: 'PC Engine' };
   var cartLabel = function (v, core) {
+    if (v === 'dos') return 'MS-DOS disk';
+    if (v === 'mac') return 'Classic Mac';
     var n = CART_NAME[v] || (byCore[core] || [0, core])[1];
     return v === 'psx' ? n + ' disc' : v === 'pce' ? n + ' HuCard' : n + ' cartridge';
   };
@@ -659,10 +704,34 @@
       deco: function (s) { return well(s, 6.2, 6.2, 67.6, 53.6, 1.4) + lines(s, 8, 72, range(66, 84, 3.6), true, .7); } },
     vb: { w: 80, h: 66, t: 12, c: '#1c1c1f', e: '#0a0a0c', path: rr(0, 0, 80, 66, 3), L: [7, 6, 66, 44, 1.2],
       deco: function (s) { return well(s, 6.2, 5.2, 67.6, 45.6, 1.4) + '<rect x="7" y="55" width="66" height="2.2" rx="1" fill="#b81d26"/>'; } },
+    // a 3.5-inch floppy disk: the metal shutter along the top, the label below it, one corner cut off.
+    // Black for a DOS game, light grey for a classic Mac (each with no maker's marks)
+    dos: floppy('#1d1e22', '#0b0b0d'),
+    mac: floppy('#c9cacd', '#9d9ea2'),
     other: { w: 100, h: 110, t: 14, c: '#909094', e: '#68686c', path: rr(0, 0, 100, 110, 3), L: [10, 10, 80, 70, 1.4],
       deco: function (s) { return well(s, 9, 9, 82, 72, 1.6) + lines(s, 12, 88, range(90, 104, 3.5)); } },
   };
   var shapeFor = function (v) { return SHAPES[v] || SHAPES.other; };
+  function floppy(c, e) {
+    return { w: 90, h: 94, t: 3.3, c: c, e: e, floppy: true,
+      path: 'M2 0H85.5L90 4.5V92Q90 94 88 94H2Q0 94 0 92V2Q0 0 2 0Z', L: [9, 37, 72, 53, 1.2],
+      deco: function (s) {
+        var lt = light(s.c);
+        // the shutter's track, then the shutter itself: brushed metal with its window
+        return well(s, 20, -2, 52, 33, 1.2) +
+          '<defs><linearGradient id="mt" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#e6e8eb"/><stop offset=".45" stop-color="#b4b7bc"/><stop offset=".7" stop-color="#d5d8dc"/><stop offset="1" stop-color="#9ea2a8"/></linearGradient></defs>' +
+          '<rect x="24" y="0" width="44" height="29" rx=".6" fill="url(#mt)"/>' +
+          '<rect x="24" y="28.4" width="44" height=".6" fill="#000" opacity=".25"/>' +
+          lines(s, 25.5, 66.5, range(2.2, 27, 1.15), false, .18) +
+          '<rect x="49.5" y="4" width="10" height="20" rx=".8" fill="#2a2b2f"/>' +
+          '<rect x="49.5" y="4" width="10" height="20" rx=".8" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".4"/>' +
+          // the two little windows in the bottom corners
+          '<rect x="3.4" y="84.6" width="4.4" height="5.4" rx=".5" fill="' + (lt ? '#55565b' : '#000') + '" opacity=".75"/>' +
+          '<rect x="82.2" y="84.6" width="4.4" height="5.4" rx=".5" fill="' + (lt ? '#55565b' : '#000') + '" opacity=".75"/>' +
+          // the label sits a touch raised, paper on plastic
+          '<rect x="8.4" y="36.4" width="73.2" height="54.2" rx="1.4" fill="#000" opacity="' + (lt ? .1 : .35) + '"/>';
+      } };
+  }
 
   // the label: the game's box art, or its name on its own colours
   function label(s, g, art) {
@@ -721,7 +790,7 @@
     vb: 'Nintendo_-_Virtual_Boy', segaMD: 'Sega_-_Mega_Drive_-_Genesis', segaMS: 'Sega_-_Master_System_-_Mark_III', segaGG: 'Sega_-_Game_Gear',
     sega32x: 'Sega_-_32X', psx: 'Sony_-_PlayStation', atari2600: 'Atari_-_2600', atari7800: 'Atari_-_7800', lynx: 'Atari_-_Lynx',
     pce: 'NEC_-_PC_Engine_-_TurboGrafx_16', ngp: 'SNK_-_Neo_Geo_Pocket', ngpc: 'SNK_-_Neo_Geo_Pocket_Color', ws: 'Bandai_-_WonderSwan',
-    wsc: 'Bandai_-_WonderSwan_Color', coleco: 'Coleco_-_ColecoVision',
+    wsc: 'Bandai_-_WonderSwan_Color', coleco: 'Coleco_-_ColecoVision', dos: 'DOS',
   };
   var safe = function (n) { return n.replace(/[&*\/:`<>?\\|"]/g, '_'); };
   var artUrl = function (repo, n) { return 'https://raw.githubusercontent.com/libretro-thumbnails/' + repo + '/master/Named_Boxarts/' + encodeURIComponent(safe(n)) + '.png'; };
@@ -980,7 +1049,7 @@
     cur = { g: g, file: opts.file || null, edit: !!opts.edit, named: !!opts.edit };
     showName(g);
     $('csys').textContent = cartLabel(g.variant || g.core, g.core);
-    $('cadd').firstChild.textContent = opts.edit ? 'Save' : 'Add game';
+    $('cadd').firstChild.textContent = opts.edit ? 'Save' : g.core === 'mac' ? 'Add this Mac' : 'Add game';
     status('');
     stage.classList.remove('leaving', 'editing');
     scene.classList.remove('still');
@@ -1070,11 +1139,13 @@
   // ---- a game dropped in: the cartridge first, added only once you say so ----
   function begin(file, core, from) {
     err('');
-    header(file, core).then(function (hd) {
+    Promise.all([header(file, core), core === 'dos' ? dosRun(file) : null]).then(function (r) {
+      var hd = r[0];
       var name = tidy(file.name);
       if ((name.match(/[a-z]/gi) || []).length < 2 && hd.title) name = titleCase(hd.title);
       var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: name, file: file.name, core: core,
         variant: variantFor(core, file.name, hd.cgb), size: file.size, hue: hue(file.name) };
+      if (core === 'dos') g.run = r[1];
       hueColours(g);
       openStage(g, { file: file, from: from });
       status('Looking for its box art', true);
@@ -1091,6 +1162,16 @@
         });
       }).catch(function () { if (cur && cur.g === g) { tinted(); status('No box art found. Edit to pick a picture.'); } });
     });
+  }
+  // a classic Mac: nothing to load from your computer, only which Mac it is (Infinite Mac has the rest)
+  function beginMac(m, from) {
+    err('');
+    var g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: m[1], file: m[1], core: 'mac', variant: 'mac',
+      disk: m[0], size: 0, hue: hue(m[0] + ' mac') };
+    hueColours(g);
+    openStage(g, { file: null, from: from });
+    tinted();
+    status('From Infinite Mac, with its library of classic Mac software');
   }
   // ---- editing: the name and the box art, in a flat panel; the cartridge shows each change as you make it ----
   var turning = 0, before = null;
@@ -1179,7 +1260,9 @@
     if (!g.icon || g.made || !g.art) { g.icon = nameIcon(g); }
     var entry = { id: g.id, name: g.name, file: g.file, core: g.core, variant: g.variant, size: g.size, added: g.added || Date.now(), hue: g.hue, icon: g.icon, tint: g.tint, tint2: g.tint2 };
     if (g.art && !g.made) entry.art = g.art;
-    var stored = c.edit ? Promise.resolve() : put(g.id, c.file);
+    if (g.disk) entry.disk = g.disk;       // a Mac: which one
+    if (g.run) entry.run = g.run;          // a DOS game: the program that starts it
+    var stored = c.edit || !c.file ? Promise.resolve() : put(g.id, c.file);
     stored.then(function () {
       var l = list(), at = l.map(function (x) { return x.id; }).indexOf(g.id);
       l = l.filter(function (x) { return x.id !== g.id; });
@@ -1204,21 +1287,90 @@
   function take(file, from) {
     if (!file) return;
     var core = coreFor(file.name);
+    if (core === 'macfile') { $('ask').classList.remove('on'); openMacs(file); return; }
     if (core) { $('ask').classList.remove('on'); begin(file, core, from); return; }
-    waiting = file;
-    $('askname').textContent = file.name;
-    $('ask').classList.add('on'); smoothIn($('ask'));
+    // a .zip: what's inside usually says (a DOS game's folder, or one console's game)
+    var look = ext(file.name) === 'zip' ? zipNames(file).then(zipCore, function () { return null; }) : Promise.resolve(null);
+    look.then(function (c) {
+      if (c) { begin(file, c, from); return; }
+      waiting = file;
+      $('askname').textContent = file.name;
+      $('ask').classList.add('on'); smoothIn($('ask'));
+    });
+  }
+  function zipCore(names) {
+    var files = names.filter(function (n) { return n.slice(-1) !== '/'; });
+    if (files.some(function (n) { return /^\.jsdos\//i.test(n) || /\.(exe|com|bat)$/i.test(n); })) return 'dos';
+    var cores = {};
+    files.forEach(function (n) { var c = coreFor(n.split('/').pop()); if (c && c !== 'dos' && c !== 'macfile') cores[c] = 1; });
+    var k = Object.keys(cores);
+    return k.length === 1 ? k[0] : null;
   }
   var noAsk = function () { waiting = null; $('ask').classList.remove('on'); };
   $('askno').onclick = noAsk;
   $('ask').addEventListener('pointerdown', function (e) { if (e.target === this) noAsk(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && waiting) noAsk(); });
-  SYSTEMS.forEach(function (s) {
+  SYSTEMS.concat([['mac', 'Classic Mac']]).forEach(function (s) {
     var b = document.createElement('button');
     b.className = 'btn'; b.dataset.r = 'pill'; b.type = 'button'; b.innerHTML = '<span class="lbl"></span>'; b.firstChild.textContent = s[1];
-    b.onclick = function () { if (waiting) { var f = waiting; waiting = null; $('ask').classList.remove('on'); begin(f, s[0]); } };
+    b.onclick = function () {
+      if (!waiting) return;
+      var f = waiting; waiting = null; $('ask').classList.remove('on');
+      if (s[0] === 'mac') openMacs(f); else begin(f, s[0]);
+    };
     $('systems').appendChild(b);
   });
+
+  // ---- which Mac: the sheet behind "Start a classic Mac" (and after a Mac file is dropped) ----
+  function openMacs(file) {
+    $('macnote').textContent = file
+      ? file.name + ' is a Mac file. Pick a Mac to start, then drop the file onto its screen. It shows up in the Mac’s Downloads folder.'
+      : 'Classic Macs from Infinite Mac, with a library of old Mac software and games already on them.';
+    $('macask').classList.add('on'); smoothIn($('macask'));
+    setTimeout(function () { var b = $('macs').querySelector('button'); if (b) b.focus(); }, 0);
+  }
+  var noMac = function () { $('macask').classList.remove('on'); };
+  $('macno').onclick = noMac;
+  $('macask').addEventListener('pointerdown', function (e) { if (e.target === this) noMac(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('macask').classList.contains('on')) noMac(); });
+  MACS.forEach(function (m) {
+    var b = el('button', 'mac-pick'); b.type = 'button'; b.dataset.r = '16'; b.dataset.b = '#2a2b31';
+    b.appendChild(el('span', 'mp-name')).textContent = m[1];
+    b.appendChild(el('span', 'mp-year')).textContent = m[2] + ' · ' + m[3];
+    b.onclick = function () {
+      var r = b.getBoundingClientRect();
+      noMac(); beginMac(m, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    };
+    $('macs').appendChild(b);
+  });
+  $('macbtn').onclick = function () { openMacs(null); };
+
+  // ---- inside a .zip: the names of its files, from the list at its end (nothing is unpacked) ----
+  function zipList(u8) {
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), end = -1;
+    for (var i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('not a zip');
+    return { dv: dv, end: end, count: dv.getUint16(end + 10, true), size: dv.getUint32(end + 12, true), at: dv.getUint32(end + 16, true) };
+  }
+  var latin = function (u8) { var t = ''; for (var i = 0; i < u8.length; i++) t += String.fromCharCode(u8[i]); return t; };
+  function cdNames(u8, cd, base) {
+    var names = [], p = cd.at - (base || 0);
+    for (var n = 0; n < cd.count && p + 46 <= u8.length; n++) {
+      var dv = new DataView(u8.buffer, u8.byteOffset + p), len = dv.getUint16(28, true), xl = dv.getUint16(30, true), cl = dv.getUint16(32, true);
+      var raw = u8.subarray(p + 46, p + 46 + len), utf = dv.getUint16(8, true) & 0x800;
+      names.push((utf ? new TextDecoder().decode(raw) : latin(raw)).replace(/\\/g, '/'));
+      p += 46 + len + xl + cl;
+    }
+    return names;
+  }
+  function zipNames(file) {
+    var tail = Math.min(file.size, 65557);
+    return file.slice(file.size - tail).arrayBuffer().then(function (b) {
+      var u8 = new Uint8Array(b), cd = zipList(u8);
+      cd.end += file.size - tail;
+      return file.slice(cd.at, cd.at + cd.size).arrayBuffer().then(function (c) { return cdNames(new Uint8Array(c), cd, cd.at); });
+    });
+  }
 
   // drag and drop anywhere on the page, or choose a file
   var depth = 0;
@@ -1251,7 +1403,7 @@
       { h: 132, gap: 52, rows: 6, fill: .52, blur: 0, veil: .34, secs: 280, rise: .38, k: 1.4 },
     ];
     // consoles on the walls: the usual ones more often
-    var KINDS = ['nes', 'snes', 'n64', 'gb', 'gba', 'segaMD', 'psx', 'nes', 'snes', 'n64', 'gbc', 'gba', 'nds', 'segaGG', 'atari2600', 'snes', 'nes', 'gb', 'segaMS', 'pce', 'n64', 'vb', 'lynx', 'ngpc', 'ws', 'atari7800', 'sega32x', 'coleco'];
+    var KINDS = ['nes', 'snes', 'n64', 'gb', 'gba', 'segaMD', 'psx', 'nes', 'snes', 'n64', 'gbc', 'gba', 'nds', 'segaGG', 'atari2600', 'snes', 'nes', 'gb', 'segaMS', 'pce', 'n64', 'vb', 'lynx', 'ngpc', 'ws', 'atari7800', 'sega32x', 'coleco', 'dos', 'mac', 'dos'];
     var CORE = { gbc: 'gb', ngpc: 'ngp', wsc: 'ws' };   // (the label's console badge)
     function rng(seed) { var h = seed | 0; return function () { h = (h + 0x6d2b79f5) | 0; var t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
     var faces = {};
@@ -1508,12 +1660,15 @@
   }
   if (!rom) { draw(); return; }
   var entry = list().filter(function (x) { return x.id === rom; })[0];
-  get(rom).then(function (blob) {
+  // a classic Mac comes from Infinite Mac: nothing of it is kept here
+  if (entry && entry.core === 'mac') playMac(entry);
+  else get(rom).then(function (blob) {
     if (!entry || !blob) { document.body.classList.add('missing'); return; }
     document.body.classList.add('playing');
     document.title = entry.name;
     var file = blob instanceof File ? blob : new File([blob], entry.file);
     gameFile(file);
+    if (entry.core === 'dos') { playDos(entry, file); return; }
     keepPace();
     var CDN = 'https://cdn.emulatorjs.org/stable/data/';
     var LCD_SHADER = "/*\n    Julio's LCD: a handheld's screen. Every pixel sits in its own cell with a thin gap\n    around it, the way you see the dot grid on a Game Boy or a Game Boy Advance up close.\n    GAP is how much the gaps differ from the pixel; LIGHT > 0 lightens them instead of\n    darkening (the original Game Boy's gaps show its pale backing).\n*/\n#pragma parameter GAP \"Gap strength\" 0.28 0.0 1.0 0.01\n#pragma parameter LIGHT \"Light gaps\" 0.0 0.0 1.0 1.0\n#pragma parameter SHADOW \"Pixel shadow\" 0.0 0.0 1.0 0.01\n\n#if defined(VERTEX)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING out\n#define COMPAT_ATTRIBUTE in\n#define COMPAT_TEXTURE texture\n#else\n#define COMPAT_VARYING varying\n#define COMPAT_ATTRIBUTE attribute\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nCOMPAT_ATTRIBUTE vec4 VertexCoord;\nCOMPAT_ATTRIBUTE vec4 COLOR;\nCOMPAT_ATTRIBUTE vec4 TexCoord;\nCOMPAT_VARYING vec4 COL0;\nCOMPAT_VARYING vec4 TEX0;\n\nuniform mat4 MVPMatrix;\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\n\nvoid main()\n{\n    gl_Position = MVPMatrix * VertexCoord;\n    COL0 = COLOR;\n    TEX0.xy = TexCoord.xy;\n}\n\n#elif defined(FRAGMENT)\n\n#if __VERSION__ >= 130\n#define COMPAT_VARYING in\n#define COMPAT_TEXTURE texture\nout vec4 FragColor;\n#else\n#define COMPAT_VARYING varying\n#define FragColor gl_FragColor\n#define COMPAT_TEXTURE texture2D\n#endif\n\n#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n#define COMPAT_PRECISION mediump\n#else\n#define COMPAT_PRECISION\n#endif\n\nuniform COMPAT_PRECISION int FrameDirection;\nuniform COMPAT_PRECISION int FrameCount;\nuniform COMPAT_PRECISION vec2 OutputSize;\nuniform COMPAT_PRECISION vec2 TextureSize;\nuniform COMPAT_PRECISION vec2 InputSize;\nuniform sampler2D Texture;\nCOMPAT_VARYING vec4 TEX0;\n\n#ifdef PARAMETER_UNIFORM\nuniform COMPAT_PRECISION float GAP;\nuniform COMPAT_PRECISION float LIGHT;\nuniform COMPAT_PRECISION float SHADOW;\n#else\n#define GAP 0.28\n#define LIGHT 0.0\n#define SHADOW 0.0\n#endif\n\nvoid main()\n{\n    // where we are in the game's own pixels\n    vec2 pix = TEX0.xy * TextureSize;\n    vec2 cell = fract(pix);\n    vec3 col = COMPAT_TEXTURE(Texture, (floor(pix) + 0.5) / TextureSize).rgb;\n\n    // how big one game pixel is on screen; the gap is about one screen pixel wide,\n    // and fades away when the game is drawn too small for a grid to read\n    vec2 scale = max(OutputSize / InputSize, vec2(1.0));\n    vec2 w = clamp(vec2(1.0) / scale, vec2(0.04), vec2(0.35));\n    vec2 inside = smoothstep(vec2(0.0), w, cell) * smoothstep(vec2(0.0), w, vec2(1.0) - cell);\n    float edge = 1.0 - inside.x * inside.y;\n    float show = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);\n    float k = GAP * edge * show;\n\n    // the dots cast a faint shadow down and to the right on the screen behind them\n    vec3 behind = COMPAT_TEXTURE(Texture, (floor(pix - vec2(0.5)) + 0.5) / TextureSize).rgb;\n    vec3 shaded = mix(col, col * behind, SHADOW * 0.5);\n\n    vec3 gap = LIGHT > 0.5 ? mix(shaded, vec3(1.0), 0.35) : shaded * 0.35;\n    FragColor = vec4(mix(shaded, gap, k), 1.0);\n}\n#endif\n";
@@ -1570,6 +1725,252 @@
     s.onerror = function () { document.body.classList.remove('playing'); document.body.classList.add('missing'); document.querySelector('.gone p').textContent = 'The emulator couldn’t load. Check your connection and try again.'; };
     document.body.appendChild(s);
   }).catch(function () { document.body.classList.add('missing'); });
+
+
+  // ---- what the player bar reaches for a Mac or a DOS game (theirs, not EmulatorJS's) ----
+  var special = null;
+  function offer(api, pause, resume) {
+    special = window.__juliosEmu = api;
+    // (after the page's own setup below, which is for EmulatorJS games)
+    Promise.resolve().then(function () {
+      window.__juliosEmu = api;
+      var j = window.__julios;
+      if (!j) return;
+      var p = j.pause, r = j.resume;
+      j.pause = function () { try { pause(); } catch (e) {} return p.apply(j, arguments); };
+      j.resume = function () { var out = r.apply(j, arguments); try { resume(); } catch (e) {} return out; };
+    });
+  }
+  function cartFor(g) {
+    return function (maxW, maxH) {
+      var s = shapeFor(g.variant || g.core);
+      var k = Math.min(maxH / s.h, maxW / s.w), W = s.w * k, H = s.h * k, D = Math.max(2, s.t * k);
+      var n = Math.min(44, Math.max(6, Math.round(D / 1.1))), slices = [];
+      for (var i = n; i >= 1; i--) {
+        var t = i / n, pic = slabPic(s, i === n ? shade(s.e, .72) : shade(s.e, 1.08 - Math.round(t * 5) / 5 * .3));
+        slices.push({ src: pic.url, z: -D * t });
+      }
+      return { w: W, h: H, d: D, slices: slices, face: front(s, g, null), art: g.art ? front(s, g, g.art) : null };
+    };
+  }
+
+  // ---- a classic Mac: Infinite Mac's embeddable Mac, in a frame of its own ----
+  // Its screen is drawn at the Mac's own size (640 x 480 for most) and scaled up to fill the player.
+  // Files you drop onto it go into its Downloads folder; its Saved HD keeps what you put there,
+  // in this browser (Infinite Mac stores it, for this site only).
+  var MAC_ORIGIN = 'https://infinitemac.org';
+  function playMac(entry) {
+    document.body.classList.add('playing', 'mac-on');
+    document.title = entry.name;
+    var m = MACS.filter(function (x) { return x[0] === entry.disk; })[0] || MACS[1], res = m[4];
+    var box = $('game'), fr = document.createElement('iframe');
+    var k = Math.max(1, Math.min(window.innerWidth / res[0], window.innerHeight / res[1]));
+    k = Math.floor(k * 100) / 100;
+    var w = Math.round(res[0] * k), h = Math.round(res[1] * k);
+    fr.src = MAC_ORIGIN + '/embed?disk=' + encodeURIComponent(m[0]) + '&infinite_hd=true&saved_hd=true&auto_pause=true' + (k > 1 ? '&screen_scale=' + k : '');
+    fr.width = w; fr.height = h;
+    fr.className = 'mac-screen'; fr.title = entry.name;
+    fr.setAttribute('allow', 'cross-origin-isolated; fullscreen; autoplay');
+    box.appendChild(fr);
+    // the frame keeps its size (the Mac's screen can't change while it runs); a new window size scales it
+    var fit = function () { fr.style.transform = 'translate(-50%, -50%) scale(' + Math.min(window.innerWidth / w, window.innerHeight / h) + ')'; };
+    fit(); window.addEventListener('resize', fit);
+    var ready = false, held = false, gone = false;
+    var post = function (t) { try { fr.contentWindow.postMessage({ type: t }, MAC_ORIGIN); } catch (e) {} };
+    window.addEventListener('message', function (e) {
+      if (e.source !== fr.contentWindow || e.origin !== MAC_ORIGIN) return;
+      var t = e.data && e.data.type;
+      if (t === 'emulator_loaded') { ready = true; fr.focus(); var j = window.__julios; if (j && j.paused) post('emulator_pause'); }
+      else if (t === 'emulator_exited') { gone = true; document.body.classList.add('mac-off'); }
+      else if (t === 'emulator_error') console.warn('Infinite Mac:', e.data.error);
+    });
+    // it shut down (Special > Shut Down): start it again
+    $('macagain').onclick = function () { gone = false; ready = false; document.body.classList.remove('mac-off'); fr.src = fr.src; };
+    offer({
+      kind: 'mac',
+      ready: function () { return ready; },
+      flush: function () {},
+      cartridge: cartFor(entry),
+      system: function () { return m[1]; },
+      saves: function () { return Promise.resolve([]); },
+      cloud: function () { return false; },
+      hold: function () { if (ready && !held) { held = true; post('emulator_pause'); } },
+      release: function () { if (held) { held = false; var j = window.__julios; if (!(j && j.paused)) post('emulator_unpause'); } },
+      focus: function () { try { fr.focus(); } catch (e) {} },
+    }, function () { post('emulator_pause'); }, function () { if (!held && !gone) post('emulator_unpause'); });
+  }
+
+  // ---- a DOS game: js-dos (DOSBox in the browser, from js-dos.com), the game from this browser ----
+  // The game's folder goes in as a js-dos bundle: your .zip with a small DOSBox setup added that
+  // starts its program. What the game writes (its saves, its settings) is kept as "changes":
+  // here in this browser, and on your account like other games' own saves.
+  var JSDOS = 'https://v8.js-dos.com/latest/';
+  var DOS_CACHE = 'julios-dos';      // (js-dos keeps a copy of each bundle it opens; we clear it each time)
+  var DOS_CONF = ['[sdl]', 'autolock=false', 'fullscreen=false', 'fulldouble=false', 'fullresolution=original', 'windowresolution=original',
+    'output=surface', 'sensitivity=100', 'waitonerror=true', 'priority=higher,normal', 'mapperfile=mapper-jsdos.map', 'usescancodes=true', 'vsync=false',
+    '[dosbox]', 'machine=svga_s3', 'memsize=16', '[cpu]', 'core=auto', 'cputype=auto', 'cycles=auto', 'cycleup=10', 'cycledown=20',
+    '[mixer]', 'nosound=false', 'rate=44100', 'blocksize=1024', 'prebuffer=20', '[render]', 'frameskip=0', 'aspect=false', 'scaler=none',
+    '[midi]', 'mpu401=intelligent', 'mididevice=default', '[sblaster]', 'sbtype=sb16', 'sbbase=220', 'irq=7', 'dma=1', 'hdma=5', 'sbmixer=true',
+    'oplmode=auto', 'oplemu=default', 'oplrate=44100', '[speaker]', 'pcspeaker=true', 'pcrate=44100', 'tandy=auto', 'disney=true',
+    '[joystick]', 'joysticktype=auto', '[dos]', 'xms=true', 'ems=true', 'umb=true', 'keyboardlayout=auto', '[ipx]', 'ipx=false', '[autoexec]', 'echo off'];
+  // a name as DOS sees it: 8 letters, a dot, 3 more (longer ones get DOSBox's ~1 form)
+  function dosName(n) {
+    var up = n.toUpperCase(), dot = up.lastIndexOf('.'), base = dot > 0 ? up.slice(0, dot) : up, ex = dot > 0 ? up.slice(dot + 1) : '';
+    var ok = /^[A-Z0-9_\-!#$%&'(){}~^@]+$/;
+    if (base.length <= 8 && ex.length <= 3 && ok.test(base) && (!ex || ok.test(ex))) return ex ? base + '.' + ex : base;
+    base = base.replace(/[^A-Z0-9_\-!#$%&'(){}~^@]/g, '').slice(0, 6) + '~1';
+    ex = ex.replace(/[^A-Z0-9_\-!#$%&'(){}~^@]/g, '').slice(0, 3);
+    return ex ? base + '.' + ex : base;
+  }
+  // the program that starts the game: near the top, not a setup or a helper, close to the game's name
+  var HELPERS = /^(setup|install|instal|uninst|config|setsound|sound|setmain|setblast|readme|read|cwsdpmi|dos4gw|dos32a|pmode|pkunzip|pkzip|unzip|lha|arj|rar|vesa|univbe|uvconfig|catalog|order|register|help|cfg|patch|update|ipxsetup|sersetup|modem|dosbox|go32)/i;
+  function pickRun(names, gameName) {
+    var key = gameName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4), best = null, score = 1e9;
+    names.forEach(function (n) {
+      if (/^\.jsdos\//i.test(n) || !/\.(exe|com|bat)$/i.test(n)) return;
+      var parts = n.split('/'), file = parts[parts.length - 1], base = file.replace(/\.[^.]+$/, '').toLowerCase();
+      var sc = (parts.length - 1) * 10 + (/\.exe$/i.test(n) ? 0 : /\.com$/i.test(n) ? 1 : 2) + (HELPERS.test(base) ? 50 : 0) - (key && base.indexOf(key) === 0 ? 6 : 0);
+      if (sc < score) { score = sc; best = n; }
+    });
+    return best;
+  }
+  function dosRun(file) {
+    var e = ext(file.name);
+    if (e === 'exe' || e === 'com' || e === 'bat') return Promise.resolve(dosName(file.name));
+    if (e !== 'zip') return Promise.resolve(null);
+    return zipNames(file).then(function (names) {
+      if (names.some(function (n) { return /^\.jsdos\/dosbox\.conf$/i.test(n); })) return null;   // it says itself
+      return pickRun(names, tidy(file.name));
+    }, function () { return null; });
+  }
+  function autoexec(run) {
+    var lines = ['mount c .', 'c:'];
+    if (!run) return lines.concat(['echo.', 'echo Type DIR to see the files, then the name of a program to start it.', 'echo.']);
+    var parts = run.split('/').map(dosName);
+    for (var i = 0; i < parts.length - 1; i++) lines.push('cd ' + parts[i]);
+    var prog = parts[parts.length - 1];
+    lines.push(/\.BAT$/.test(prog) ? 'call ' + prog : prog);
+    return lines;
+  }
+
+  // a small zip writer: adds files to the end of a .zip (stored, not packed) and writes its list again
+  var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { var c = 0xffffffff; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function zipAdd(zip, files) {
+    var enc = new TextEncoder(), cd;
+    if (zip) cd = zipList(zip);
+    else { zip = new Uint8Array(22); new DataView(zip.buffer).setUint32(0, 0x06054b50, true); cd = zipList(zip); }
+    var at = cd.at, head = zip.subarray(0, at), oldCd = zip.subarray(at, at + cd.size);
+    var locals = [], centrals = [], pos = at;
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = f[1] == null ? new Uint8Array(0) : typeof f[1] === 'string' ? enc.encode(f[1]) : f[1], crc = crc32(data);
+      var L = new Uint8Array(30 + name.length + data.length), l = new DataView(L.buffer);
+      l.setUint32(0, 0x04034b50, true); l.setUint16(4, 10, true); l.setUint16(6, 0x800, true); l.setUint16(8, 0, true);
+      l.setUint16(10, 0, true); l.setUint16(12, 0x21, true);
+      l.setUint32(14, crc, true); l.setUint32(18, data.length, true); l.setUint32(22, data.length, true);
+      l.setUint16(26, name.length, true); l.setUint16(28, 0, true);
+      L.set(name, 30); L.set(data, 30 + name.length);
+      var C = new Uint8Array(46 + name.length), c = new DataView(C.buffer);
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 10, true); c.setUint16(8, 0x800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(38, f[0].slice(-1) === '/' ? 0x10 : 0, true); c.setUint32(42, pos, true);
+      C.set(name, 46);
+      locals.push(L); centrals.push(C); pos += L.length;
+    });
+    var cdSize = oldCd.length + centrals.reduce(function (a, x) { return a + x.length; }, 0);
+    var out = new Uint8Array(pos + cdSize + 22), o = 0;
+    out.set(head, 0); o = head.length;
+    locals.forEach(function (x) { out.set(x, o); o += x.length; });
+    out.set(oldCd, o); o += oldCd.length;
+    centrals.forEach(function (x) { out.set(x, o); o += x.length; });
+    var e = new DataView(out.buffer, o);
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, cd.count + files.length, true); e.setUint16(10, cd.count + files.length, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, pos, true);
+    return out;
+  }
+  // the game as a js-dos bundle
+  function dosBundle(entry, bytes) {
+    var conf = DOS_CONF.concat(autoexec(entry.run)).join('\r\n') + '\r\n';
+    var e = ext(entry.file);
+    if (e === 'zip' || e === 'jsdos') {
+      var names = cdNames(bytes, zipList(bytes));
+      if (names.some(function (n) { return /^\.jsdos\/dosbox\.conf$/i.test(n); })) return bytes;
+      return zipAdd(bytes, [['.jsdos/', null], ['.jsdos/dosbox.conf', conf]]);
+    }
+    return zipAdd(null, [['.jsdos/', null], ['.jsdos/dosbox.conf', conf], [dosName(entry.file), bytes]]);
+  }
+  function addScript(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  function playDos(entry, file) {
+    document.body.classList.add('dos-on');
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = JSDOS + 'js-dos.css'; document.head.appendChild(css);
+    var LOCAL = rom + ':dos-changes', ci = null, props = null, last = null, busy = false, held = false;
+    // what the game wrote last time: this computer's, or your account's if that's newer
+    var pull = function () {
+      return Promise.all([idb('readonly', function (st) { return st.get(LOCAL); }, 'states').catch(function () { return null; }), cloudSaves(true).catch(function () { return null; })]).then(function (r) {
+        var here = r[0], list = r[1], there = list && list.filter(function (s) { return s.key === 'sram'; })[0];
+        if (there && (!here || there.at > here.at)) {
+          return getCloud('sram').then(function (d) {
+            idb('readwrite', function (st) { return st.put({ bytes: d.bytes, at: d.at }, LOCAL); }, 'states').catch(function () {});
+            return d.bytes;
+          }, function () { return here ? here.bytes : null; });
+        }
+        return here ? here.bytes : null;
+      }).then(function (b) { if (b) digest(b).then(function (h) { last = h; }); return b || null; });
+    };
+    // and after it writes: kept here, then sent to your account
+    var keep = function (bytes, quick) {
+      if (!bytes || !bytes.length) return Promise.resolve();
+      return digest(bytes).then(function (h) {
+        if (h === last) return;
+        last = h;
+        var at = Date.now();
+        return idb('readwrite', function (st) { return st.put({ bytes: bytes, at: at }, LOCAL); }, 'states').then(function () {
+          if (cloud.on === true) return putCloud('sram', at, bytes, null, quick);
+        });
+      }).catch(function () {});
+    };
+    var saveNow = function (quick) {
+      if (!ci || busy) return Promise.resolve();
+      busy = true;
+      return ci.persist(true).then(function (b) { return keep(b, quick); }).catch(function () {}).then(function () { busy = false; });
+    };
+    var clear = navigator.storage && navigator.storage.getDirectory
+      ? navigator.storage.getDirectory().then(function (d) { return d.removeEntry(DOS_CACHE, { recursive: true }); }).catch(function () {})
+      : Promise.resolve();
+    Promise.all([addScript(JSDOS + 'js-dos.js'), file.arrayBuffer(), clear]).then(function (r) {
+      var bundle = dosBundle(entry, new Uint8Array(r[1]));
+      var url = URL.createObjectURL(new Blob([bundle], { type: 'application/zip' }));
+      props = window.Dos($('game'), {
+        url: url, kiosk: true, autoStart: true, countDownStart: 0, theme: 'dark', backend: 'dosbox', workerThread: true,
+        imageRendering: 'pixelated', renderAspect: '4/3', mouseCapture: false, autoSave: false, opfsRoot: DOS_CACHE,
+        fsChanges: { urlToKey: function () { return Promise.resolve('julios:' + rom); }, pull: pull, push: function (k, b) { return keep(b); } },
+        onEvent: function (ev, arg) {
+          if (ev === 'ci-ready') { ci = arg; var j = window.__julios; if (j && j.paused) try { props.setPaused(true); } catch (e) {} }
+        },
+      });
+      try { props.setNoCloud && props.setNoCloud(true); } catch (e) {}
+      setInterval(function () { if (!document.hidden) saveNow(); }, 20000);
+    }).catch(function () {
+      document.body.classList.remove('playing'); document.body.classList.add('missing');
+      document.querySelector('.gone p').textContent = 'DOS couldn’t load. Check your connection and try again.';
+    });
+    addEventListener('pagehide', function () { saveNow(true); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(true); });
+    var focusGame = function () { var c = $('game').querySelector('canvas'); try { (c || $('game')).focus(); } catch (e) {} };
+    offer({
+      kind: 'dos',
+      ready: function () { return !!ci; },
+      flush: function () { saveNow(true); },
+      cartridge: cartFor(entry),
+      system: function () { return 'MS-DOS'; },
+      saves: function () { return Promise.resolve([]); },
+      cloud: function () { return cloud.on; },
+      hold: function () { if (ci && !held) { held = true; try { props.setPaused(true); } catch (e) {} } },
+      release: function () { if (held) { held = false; var j = window.__julios; if (!(j && j.paused)) try { props.setPaused(false); } catch (e) {} } },
+      focus: focusGame,
+    }, function () { saveNow(); try { props && props.setPaused(true); } catch (e) {} }, function () { if (!held) try { props && props.setPaused(false); } catch (e) {} });
+  }
 
   // ---- for the Julio's player bar: the saves menu and the controls menu ----
   var emu = function () { return window.EJS_emulator; };

@@ -490,6 +490,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // ---- Julio's Emulator: its buttons live in the bar, not over the game ------------
   // (the emulator page offers window.__juliosEmu once a game of yours is playing)
   const emu = () => { try { return iframe.current?.contentWindow?.__juliosEmu || null; } catch { return null; } };
+  // a console game (EmulatorJS) has saves, controls and a screen filter of its own; a classic Mac
+  // or a DOS game is a whole computer, with your keyboard and mouse and its own disk
+  const consoleGame = game.emulation && game.core !== 'mac' && game.core !== 'dos';
+  // (a classic Mac plays its sound inside Infinite Mac's own frame, which nothing here can turn down)
+  const canMute = game.core !== 'mac';
   const [emuReady, setEmuReady] = useState(false);
   const [emuStuck, setEmuStuck] = useState(false);   // it showed an error, or is taking far too long: show the page
   useEffect(() => {
@@ -528,11 +533,15 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const endTour = useCallback(() => { setTour(false); try { localStorage.setItem(TOUR_SEEN, '1'); } catch { /* private mode */ } setTimeout(focusGame, 0); }, [focusGame]);
   const tourIntro = { title: `${game.name} is ready`, text: side ? 'Everything for your game lives in the bar on the left. Here’s a quick look before you play.' : 'Everything for your game lives in the bar up top. Here’s a quick look before you play.' };
   const tourSteps = [
-    { id: 'saves', icon: FloppyDiskIcon, title: 'Save anywhere', text: 'Keep the exact moment you’re at and jump back to it later. Saves made inside the game stay too.' },
-    { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
-    ...(onBar ? [{ id: 'play', icon: PauseIcon, title: 'Pause and mute', text: 'Stop the game for a moment, or turn its sound off. Your game waits right where you left it.' }] : []),
+    ...(consoleGame ? [
+      { id: 'saves', icon: FloppyDiskIcon, title: 'Save anywhere', text: 'Keep the exact moment you’re at and jump back to it later. Saves made inside the game stay too.' },
+      { id: 'controls', icon: GamepadDirectionalIcon, title: 'Your controls', text: 'See which key does what, and change any of them.' },
+    ] : []),
+    ...(onBar ? [canMute
+      ? { id: 'play', icon: PauseIcon, title: 'Pause and mute', text: 'Stop the game for a moment, or turn its sound off. Your game waits right where you left it.' }
+      : { id: 'play', icon: PauseIcon, title: 'Pause', text: 'Stop the Mac for a moment. It waits right where you left it.' }] : []),
     { id: 'fullscreen', icon: FullScreenIcon, title: 'Full screen', text: side ? 'Play bigger. Move to the left edge to bring this bar back.' : 'Play bigger. Move to the top of the screen to bring this bar back.' },
-    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: compact ? 'Pause, mute, the screen filter, restart and more are in here.' : 'The screen filter, restart and more are in here.' },
+    { id: 'more', icon: MoreHorizontalIcon, title: 'Everything else', text: !consoleGame ? (compact ? 'Pause, restart, info and more are in here.' : 'Restart, info and more are in here.') : compact ? 'Pause, mute, the screen filter, restart and more are in here.' : 'The screen filter, restart and more are in here.' },
   ];
   // your own games keep Julio's loading screen, bar and all, until the game itself is running
   const playing = game.emulation ? loaded && (emuReady || emuStuck) : loaded;
@@ -600,7 +609,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Icon icon={InformationCircleIcon} size={20} />
                 </Squircle>
               )}
-              {game.emulation && <>
+              {consoleGame && <>
                 <Squircle as="button" radius={17} type="button" data-tour="saves" onClick={() => pop('saves')} title="Saves" aria-label="Saves" aria-expanded={menu === 'saves'} className={menu === 'saves' ? 'on' : ''}>
                   <Icon icon={FloppyDiskIcon} size={20} />
                 </Squircle>
@@ -616,9 +625,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   <Squircle as="button" radius={17} type="button" onClick={togglePause} title={paused ? 'Resume' : 'Pause'} aria-label={paused ? `Resume ${game.name}` : `Pause ${game.name}`}>
                     <PlayPauseIcon paused={paused} />
                   </Squircle>
-                  <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
-                    <MuteIcon muted={muted} />
-                  </Squircle>
+                  {canMute && (
+                    <Squircle as="button" radius={17} type="button" onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
+                      <MuteIcon muted={muted} />
+                    </Squircle>
+                  )}
                 </span>
               )}
               <Squircle as="button" radius={17} type="button" data-tour="fullscreen" onClick={toggleFullscreen} title={immersive ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">
@@ -643,15 +654,15 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   ambient={ambient}
                   onAmbient={() => setAmbientHere(!ambient)}
                   // your own games: the screen filter is a switch in here
-                  filter={game.emulation ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
+                  filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
                   onRestart={restart}
                   onReport={() => actions.report(counts)}
                   // your own emulated games have a controls menu of their own
-                  onControls={game.emulation ? () => setMenu('controls') : undefined}
+                  onControls={consoleGame ? () => setMenu('controls') : undefined}
                   // and a way to see the walkthrough again
                   onTour={game.emulation ? () => { setMenu(false); setTour(true); } : undefined}
                   // pause and mute move into this menu only when the sidebar has no room for them
-                  controls={canControl && !onBar ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: toggleMute } : null}
+                  controls={canControl && !onBar ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: canMute ? toggleMute : null } : null}
                 />
               )}
             </AnimatePresence>

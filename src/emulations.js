@@ -11,6 +11,17 @@ const PREFIX = 'emu-';
 const SHORT = {
   nes: 'NES', snes: 'SNES', n64: 'N64', gb: 'GB', gba: 'GBA', nds: 'DS', vb: 'VB', segaMD: 'MD', segaMS: 'SMS', segaGG: 'GG',
   sega32x: '32X', psx: 'PS1', atari2600: '2600', atari7800: '7800', lynx: 'LYNX', pce: 'PCE', ngp: 'NGP', ws: 'WS', coleco: 'CV',
+  dos: 'DOS', mac: 'MAC',
+};
+// what the More menu's Info and Controls say for the two computers (the consoles have their own menus)
+function about(e) {
+  if (e.core === 'mac') return `A classic Mac running ${e.disk || 'System 7.5.3'}, from Infinite Mac (infinitemac.org). It comes with a library of old Mac software. Drop Mac files onto its screen to use them: they show up in its Downloads folder. What you keep on its Saved HD stays in this browser.`;
+  if (e.core === 'dos') return `${e.file} on Julio’s Emulator, running in MS-DOS with js-dos. The game stays in this browser and is never uploaded. What the game saves is kept here, and on your account when you’re signed in.`;
+  return `${e.file} on Julio’s Emulator. The game stays in this browser and is never uploaded.`;
+}
+const KEYS_NOTE = {
+  mac: 'Your mouse and keyboard work like they would on the Mac itself. Click the screen first so it takes your typing.',
+  dos: 'Your keyboard works like it would on the real computer, and so does the mouse in games that use one. Click the screen first so it takes your typing.',
 };
 
 const listeners = new Set();
@@ -46,7 +57,8 @@ function toGame(e) {
     // its box art or the picture chosen for it in the emulator, else a tile of its own
     icon: typeof e.icon === 'string' && e.icon.startsWith('data:image/') ? e.icon : icon(e),
     color: [t || `hsl(${e.hue ?? 250} 70% 58%)`],
-    description: `${e.file} on Julio’s Emulator. The game stays in this browser and is never uploaded.`,
+    description: about(e),
+    controlsNote: KEYS_NOTE[e.core] || null,
     src: `/games/${EMULATOR}/index.html?rom=${encodeURIComponent(e.id)}`,
     counts: EMULATOR,           // plays, time, favourites and what friends see count toward the emulator
     emulation: true,

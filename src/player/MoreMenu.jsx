@@ -80,7 +80,7 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
               </Squircle>
             )}
             <div className="m-page">
-              {page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>No controls listed yet. Most games show them on their start screen.</p>) : (
+              {page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>) : (
                 <>
                   <div className="m-kinds">{game.categories.map(label).join(', ')}</div>
                   <p>{game.description || 'Nothing written about this game yet.'}</p>
@@ -98,7 +98,7 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
             <div className="m-line" />
             {controls && <>
               <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume game' : 'Pause game'} onClick={controls.onPause} />
-              <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />
+              {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             <Item icon={RefreshIcon} name="Restart game" onClick={onRestart} />
             <Item icon={Link01Icon} name="Copy link" onClick={copy} />
