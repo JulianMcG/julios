@@ -1844,6 +1844,10 @@
     var test = function () { var t = "Julio's Mac test: this disk opened by itself!\r"; return hfsDisk('Julio Test', 'Read Me', new TextEncoder().encode(t), 'TEXT', 'ttxt', { openRoot: true }); };
     add('disk-blob', function () { post2({ type: 'emulator_load_disk', url: URL.createObjectURL(new Blob([test()])) }); });
     add('disk-data', function () { var r = new FileReader(); r.onload = function () { post2({ type: 'emulator_load_disk', url: r.result }); }; r.readAsDataURL(new Blob([test()], { type: 'application/octet-stream' })); });
+    var steps = function (dx, dy, n, ms, done) { var i = 0; var t = setInterval(function () { post2({ type: 'emulator_mouse_move', x: 0, y: 0, deltaX: dx, deltaY: dy }); if (++i >= n) { clearInterval(t); if (done) done(); } }, ms); };
+    add('corner', function () { steps(-60, -60, 25, 20); });
+    add('go560x250', function () { steps(2, 0, 280, 18, function () { steps(0, 2, 125, 18); }); });
+    add('go200x200', function () { steps(2, 2, 100, 18); });
     document.body.appendChild(bar);
   }
   var MAC_ORIGIN = 'https://infinitemac.org';
