@@ -1,1 +1,56 @@
-<script src="/bridge.js"></script><iframe width="100%" height="100%" src="https://script.google.com/macros/s/AKfycbz_LIaPZ3ADjXi11Tq_t1gqVQvKjJfC9pOk_sMlUgbPiPza43GEW8E-sG8GsU3M2ho-CA/exec" frameborder="0" allowfullscreen=""></iframe>
+<html>
+  <head><script src="/bridge.js"></script>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        width: 100%;
+        height: 100%;
+      }
+
+      #container {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      canvas {
+        display: block;
+      }
+    </style>
+
+    <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+    <script>
+      window.RufflePlayer = window.RufflePlayer || {};
+      window.RufflePlayer.config = {
+        autoplay: "on",
+        polyfills: true,
+        letterbox: "on",
+        backgroundColor: null,
+        scale: "showAll",
+        allowFullscreen: true,
+        forceScale: true,
+        forceAlign: true,
+        splashScreen: true,
+        wmode: "Window",
+        unmuteOverlay: "hidden",
+        quality: "high"
+      };
+
+      window.addEventListener("load", () => {
+        const ruffle = window.RufflePlayer.newest();
+        const player = ruffle.createPlayer();
+        const container = document.getElementById("container");
+        container.appendChild(player);
+        player.style.width = "100%";
+        player.style.height = "100%";
+        player.load("https://cdn.jsdelivr.net/gh/Stinkalistic/UGS@main/SWFs/handsofwar.swf");
+      });
+    </script>
+  </head>
+  <body>
+    <div id="container"></div>
+  </body>
+</html>

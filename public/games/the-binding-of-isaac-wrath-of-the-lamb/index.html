@@ -4,9 +4,9 @@
       html, body {
         margin: 0;
         padding: 0;
+        overflow: hidden;
         width: 100%;
         height: 100%;
-        overflow: hidden;
       }
 
       #container {
@@ -16,9 +16,7 @@
         height: 100%;
       }
 
-      ruffle-player {
-        width: 100% !important;
-        height: 100% !important;
+      canvas {
         display: block;
       }
     </style>
@@ -46,8 +44,9 @@
         const player = ruffle.createPlayer();
         const container = document.getElementById("container");
         container.appendChild(player);
-
-        player.load("https://cdn.jsdelivr.net/gh/oldflashgames/games@ee4cf6b714632167644f41c687e5f7222e78cfe3/13-days-in-hell.swf");
+        player.style.width = "100%";
+        player.style.height = "100%";
+        player.load("https://archive.org/download/the-binding-of-isaac_202111/The%20Binding%20of%20Isaac.swf");
       });
     </script>
   </head>
