@@ -150,6 +150,10 @@
   /* a DOS game: js-dos fills the page */
   body.dos-on #game { background: #000; }
   body.dos-on #game, body.dos-on #game * { font-family: system-ui, sans-serif !important; }
+  /* a click locks the mouse to the game (Esc lets go), as on the classic Mac: no js-dos
+     "Click to capture mouse" card and no sensitivity slider down the side */
+  body.dos-on #game .sidebar-slider, body.dos-on #game .window .w-2.flex-shrink-0,
+  body.dos-on #game canvas ~ div:has(.text-xl) { display: none !important; }
   body.playing .home { display: none; }
   .gone { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
   body.missing .gone { display: grid; }
