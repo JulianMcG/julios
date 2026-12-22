@@ -838,3 +838,9 @@
 .tour-cart img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
 .tour-cart-shadow { display: none; position: absolute; bottom: 6px; left: 50%; height: 16px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent); }
 @media (prefers-reduced-motion: reduce) { .tour-cart { animation: none; } }
+/* no friends yet, and nothing in the bell */
+.f-empty { padding: 36px 16px 28px; }
+.n-empty { padding: 10px 24px 24px; }
+.n-empty .empty-art { margin-bottom: 10px; }
+.n-empty h3 { font-size: 15px; }
+.n-empty p { margin-top: 2px; font-size: 13.5px; }

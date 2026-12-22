@@ -13,6 +13,7 @@ import { navigate } from '../router.js';
 import { getState, useStore } from '../store.js';
 import { MAX_NAME, VERIFIED, nameProblem } from '../names.js';
 import { useLight } from '../theme.js';
+import Empty from './Empty.jsx';
 
 // open a game from a list, whether or not you're already in one
 export function usePlay(onClose) {
@@ -344,7 +345,7 @@ export default function Friends({ onClose, onFriend }) {
         <div className="f-list">
           {playing.length > 0 && <div className="f-cards">{playing.map((p) => <Playing key={p.name} p={p} play={play} onOpen={() => onFriend(p.name)} />)}</div>}
           {list.filter((p) => !playing.includes(p)).map((p) => <Friend key={p.name} p={p} onOpen={() => onFriend(p.name)} />)}
-          {ready && !friends.length && <p className="f-nobody">Add a friend to see what they’re playing.</p>}
+          {ready && !friends.length && <Empty art="no-friends" size={168} title="No friends yet" className="f-empty">Add a friend to see what they’re playing.</Empty>}
           {blocked.map((b) => <Person key={b} p={{ name: b }} note="Blocked" away><Button radius={10} onClick={() => unblock(b)}>Unblock</Button></Person>)}
         </div>
       )}
@@ -401,7 +402,7 @@ function List({ at, onClose, onWho }) {
               if (n.kind !== 'invite') return <Notice key={n.id} {...rest} what="Is now your friend" />;
               return game && <Notice key={n.id} {...rest} what={`Invited you to ${game.name}`}><Button radius={10} className="strong" onClick={(e) => play(n.game, e.currentTarget.closest('.n-row'))}>Play</Button></Notice>;
             })}
-            {none && <p className="n-none">You’re all caught up.</p>}
+            {none && <Empty art="no-notifications" size={112} title="No notifications" className="n-empty">You’re all caught up.</Empty>}
           </div>
         </Squircle>
       </motion.div>

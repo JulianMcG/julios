@@ -6,6 +6,7 @@ import { Icon, Squircle } from '../components/ui.jsx';
 import { inCategory, label, search } from '../data.js';
 import { navigate } from '../router.js';
 import { usePageShown } from '../pageShown.js';
+import Empty from '../components/Empty.jsx';
 
 export default function Search({ data, q: initial }) {
   const [q, setQ] = useState(initial);
@@ -63,7 +64,7 @@ export default function Search({ data, q: initial }) {
             <Grid games={results} />
           </section>
         ) : (
-          <p className="muted empty">No games match “{shown}”.</p>
+          <Empty art="no-results" size={200} title="No results" className="s-empty">No games match “{shown.trim()}”.</Empty>
         )
       ) : (
         <Row title="What Other Users Are Searching For" games={inCategory(data, 'trending').slice(0, 24)} seeAll="/explore/trending" />

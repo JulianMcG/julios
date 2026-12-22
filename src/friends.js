@@ -5,6 +5,7 @@ import { ask, getAccount, onAccount } from './account.js';
 import { getState, subscribe } from './store.js';
 import { loadGames } from './data.js';
 import { toast } from './components/Toast.jsx';
+import { DEMO } from './demo.js';
 
 // A friend's toast, clicked: the bell on screen opens where you can act on it. `page`:
 // their page in your panel; otherwise the notifications list (Accept, Play).
@@ -48,7 +49,7 @@ export function getProfile(name, fresh = 5000) {
   return now.page;
 }
 // who has this username? { found } (nobody's null) or { error }
-export const lookUp = (name) => ask('friends', 'POST', { do: 'look', name }).then((r) => (r.error ? { error: r.error } : { found: r.found })).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' }));
+export const lookUp = (name) => (DEMO ? Promise.resolve({ error: 'The demo account can’t add friends.' }) : ask('friends', 'POST', { do: 'look', name }).then((r) => (r.error ? { error: r.error } : { found: r.found })).catch(() => ({ error: 'Couldn’t reach Julio’s. Try again.' })));
 export const invite = (name) => call({ do: 'invite', name, game: playing });
 // requests you've already looked at
 const OLD = 'julios-seen-requests';
@@ -70,7 +71,7 @@ export const nowPlaying = () => playing;
 let lastBeat = 0;
 function beat(leaving = false) {
   clearTimeout(timer);
-  if (!me) return;
+  if (!me || DEMO) return;
   lastBeat = Date.now();
   const { showOnline, showPlaying } = getState();
   call({ do: 'beat', game: showPlaying ? playing : null, hidden: !showOnline, leaving }, leaving);
@@ -128,7 +129,8 @@ function check() {
     pages.clear();
     heard = sent;
     clearTimeout(timer);
-    set(NONE);
+    // (the demo account: nobody, ever)
+    set(me && DEMO ? { ...NONE, ready: true } : NONE);
     if (me) beat();
   }
   const next = `${s.showOnline}${s.showPlaying}`;

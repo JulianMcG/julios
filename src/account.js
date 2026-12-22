@@ -3,13 +3,14 @@
 import { useSyncExternalStore } from 'react';
 import { changes, marked, merge } from './merge.js';
 import { forget, getState, setState, subscribe } from './store.js';
+import { DEMO, DEMO_NAME, endDemo } from './demo.js';
 
 let userId = null;
 // ready: we know who's signed in: id. off: there's no cloud here (`npm run dev` without
 // a database). claim: an account from when Julio's used Clerk, still to get a password
 // canGoogle: it's set up. google, hasPassword: the ways into this account. oops: what went wrong with Google
 // renames: { left, again }: username changes left, and when the next one frees up
-let status = { ready: false, id: null, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '', renames: null };
+let status = { demo: false, ready: false, id: null, off: false, claim: null, canGoogle: false, google: false, hasPassword: true, oops: '', renames: null };
 const listeners = new Set();
 const setStatus = (s) => { status = { ...status, ...s }; listeners.forEach((l) => l()); };
 export const useAccount = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => status);
@@ -18,6 +19,8 @@ export const getAccount = () => status;
 export const onAccount = (l) => { listeners.add(l); };
 
 export async function ask(path, method = 'GET', body, keepalive = false) {
+  // (the demo account isn't real: nothing about accounts or friends goes to the cloud)
+  if (DEMO && ['me', 'account', 'friends'].includes(path)) return { ok: false, status: 403, error: 'The demo account can’t do that.' };
   const text = body && JSON.stringify(body);
   const res = await fetch(`/api/${path}`, {
     method, body: text, keepalive: keepalive && (text?.length || 0) < 60000,
@@ -28,6 +31,11 @@ export async function ask(path, method = 'GET', body, keepalive = false) {
 
 // who's signed in?
 export async function start() {
+  if (DEMO) {
+    setState({ user: { username: DEMO_NAME } });
+    setStatus({ ready: true, off: false, demo: true, id: 'demo', canGoogle: false, google: false, hasPassword: false });
+    return;
+  }
   try {
     const r = await ask('me');
     if (r.off) { setStatus({ ready: true, off: true }); return; }
@@ -126,6 +134,7 @@ export async function deleteAccount(proof) {
 }
 // false if it couldn't (offline): then you're still signed in
 export async function leave() {
+  if (DEMO) { setState({ user: null }); endDemo(); return true; }
   await sync();      // anything not saved yet goes up first
   try { if (!(await ask('account', 'POST', { do: 'signout' })).ok) return false; } catch { return false; }
   connect(null);

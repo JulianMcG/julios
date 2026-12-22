@@ -18,6 +18,7 @@ import { useFriends } from '../friends.js';
 import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
+import { PREVIEW, startDemo } from '../demo.js';
 
 const TABS = [
   { id: 'you', name: 'You', icon: UserIcon },
@@ -276,6 +277,8 @@ function Welcome({ claim, naming, onClose }) {
               <button type="button" className="j-out" onClick={() => { if (claim) { dropClaim(); setHave(true); } else setHave(!have); }}>
                 {claim ? 'Use a different account' : have ? 'New here? Sign up' : 'Have an account? Sign in'}
               </button>
+              {/* (preview copies only: a pretend account with no friends, to see what someone new sees) */}
+              {PREVIEW && !claim && <button type="button" className="j-out" onClick={startDemo}>Try the demo account</button>}
             </>
           )}
         <p className="j-legal">
@@ -700,7 +703,8 @@ function BannerPicker({ st }) {
 }
 
 function Privacy({ st, onClose }) {
-  const { off } = useAccount();
+  const { off: none, demo } = useAccount();
+  const off = none || demo;      // (the demo account has no username or password to change)
   const [stuck, setStuck] = useState(false);
   return (
     <>
@@ -708,8 +712,8 @@ function Privacy({ st, onClose }) {
         <Group>
           {!off && <Username name={st.user.username} />}
           {!off && <Password name={st.user.username} />}
-          <Sure name={st.user.username} note={stuck ? 'Couldn’t sign out. Check your internet.' : 'Signed in'} button="Sign out" onSure={async () => {
-            if (off) actions.signOut();
+          <Sure name={st.user.username} note={stuck ? 'Couldn’t sign out. Check your internet.' : demo ? 'Demo account, on this preview only' : 'Signed in'} button="Sign out" onSure={async () => {
+            if (none) actions.signOut();
             else if (!await leave()) { setStuck(true); return; }
             if (!window.location.pathname.startsWith('/play/')) navigate('/explore');
           }} />
