@@ -205,7 +205,7 @@ async function makeTable(q) {
 // Julio's Emulator saves, per account: all of them together stay under this (the game's own
 // saves are small; a save from the saves menu can be big, so those are what it limits)
 const EMU_ROOM = 25_000_000;
-const EMU_GAME = /^[0-9a-f]{64}$/, EMU_KEY = /^(sram|s\d{1,15})$/;
+const EMU_GAME = /^[0-9a-f]{64}$/, EMU_KEY = /^(sram|auto|s\d{1,15})$/;
 const EMU_DATA = /^[A-Za-z0-9+/=]+$/, EMU_THUMB = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
 
 // When someone last changed their username: kept with their things, under a key the
@@ -789,7 +789,7 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         return reply({});
       }
       if (act !== 'put') return reply({ error: 'Bad request.' }, 400);
-      const { at, data } = body, thumb = body.thumb ?? null, kind = k === 'sram' ? 'sram' : 'state';
+      const { at, data } = body, thumb = body.thumb ?? null, kind = k === 'sram' ? 'sram' : k === 'auto' ? 'auto' : 'state';
       if (!Number.isSafeInteger(at) || at <= 0 || typeof data !== 'string' || !data || !EMU_DATA.test(data)
         || (thumb !== null && (typeof thumb !== 'string' || thumb.length > 400_000 || !EMU_THUMB.test(thumb)))) return reply({ error: 'Bad request.' }, 400);
       const size = data.length + (thumb?.length || 0);

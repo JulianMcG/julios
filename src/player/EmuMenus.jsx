@@ -88,7 +88,7 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
         <div className="sv-empty">
           <Squircle as="span" radius={22} className="sv-empty-icon"><Icon icon={FloppyDiskIcon} size={22} /></Squircle>
           <span className="sv-empty-title">No saves yet</span>
-          <span className="sv-empty-text">Save now, and you can come back to this exact moment whenever you like.</span>
+          <span className="sv-empty-text">Save now, and you can come back to this exact moment whenever you like. The game also saves itself every few minutes.</span>
         </div>
       ) : (
         <div className="sv-grid">
@@ -102,7 +102,8 @@ export function SavesMenu({ emu, game, side, ready, onDone }) {
                   </Squircle>
                   <span className="sv-meta">
                     <span className="sv-when">{when(s.at)}</span>
-                    {i === 0 && <span className="sv-latest">Latest</span>}
+                    {s.auto && <span className="sv-latest">Auto save</span>}
+                    {i === 0 && !s.auto && <span className="sv-latest">Latest</span>}
                     {cloud === true && s.big && <span className="sv-latest" title="Too big to keep with your account">This computer only</span>}
                   </span>
                 </button>
