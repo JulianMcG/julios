@@ -1825,8 +1825,9 @@
     return ex ? base + '.' + ex : base;
   }
   // the program that starts the game: near the top, not a setup or a helper, close to the game's name
-  var HELPERS = /^(setup|install|instal|uninst|config|setsound|sound|setmain|setblast|readme|read|cwsdpmi|dos4gw|dos32a|pmode|pkunzip|pkzip|unzip|lha|arj|rar|vesa|univbe|uvconfig|catalog|order|register|help|cfg|patch|update|ipxsetup|sersetup|modem|dosbox|go32)/i;
   function pickRun(names, gameName) {
+    // (set here, not beside it: on the add screen this script stops before the play code's own lines run)
+    var HELPERS = /^(setup|install|instal|uninst|config|setsound|sound|setmain|setblast|readme|read|cwsdpmi|dos4gw|dos32a|pmode|pkunzip|pkzip|unzip|lha|arj|rar|vesa|univbe|uvconfig|catalog|order|register|help|cfg|patch|update|ipxsetup|sersetup|modem|dosbox|go32)/i;
     var key = gameName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4), best = null, score = 1e9;
     names.forEach(function (n) {
       if (/^\.jsdos\//i.test(n) || !/\.(exe|com|bat)$/i.test(n)) return;
