@@ -835,3 +835,7 @@ img.icon-img { position: relative; }
 .s-empty { padding: 56px 0 24px; }
 .s-empty h3 { font-size: 20px; }
 .s-empty p { font-size: 15px; }
+
+/* a classic Mac game's logo: pixel art, kept crisp */
+.player-bar .nav-logo .mac-logo { display: block; width: 14px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.player-side .nav-logo .mac-logo { margin: 0 auto; }

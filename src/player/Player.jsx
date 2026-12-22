@@ -581,7 +581,10 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         animate={side ? { opacity: showBar ? 1 : 0, x: showBar ? 0 : -SIDE, y: 0 } : { opacity: showBar ? 1 : 0, y: showBar ? 0 : -BAR, x: 0 }}
         transition={{ duration: 0.25 }}
       >
-        <button type="button" className="nav-logo" onClick={() => onNavigate('/')} aria-label="Julio's home">{side ? <LogoMark /> : <><Logo />{light && <Logo light className="logo-page" aria-hidden="true" />}</>}</button>
+        <button type="button" className="nav-logo" onClick={() => onNavigate('/')} aria-label="Julio's home">{game.core === 'mac'
+          // a classic Mac game swaps the logo for this little pixel fellow (14 x 32, one screen pixel each)
+          ? <img src="/icons/classic-mac-logo.png" alt="" width={14} height={32} className="mac-logo" draggable={false} />
+          : side ? <LogoMark /> : <><Logo />{light && <Logo light className="logo-page" aria-hidden="true" />}</>}</button>
         {side ? (
           <SideTabs
             items={navItems(user)}
