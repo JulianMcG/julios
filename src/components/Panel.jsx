@@ -36,7 +36,7 @@ const EDIT = [
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 const BOX = 20;       // a settings box's corners
-const BLUR_STEPS = [1, 2, 3, 5, 8];   // the blur behind the panel, step by step toward it
+const BLUR_STEPS = [1.5, 3, 5, 8];   // the blur behind the panel, step by step toward it
 const ROW_BTN = 16;   // a row's buttons are pills (32 tall)
 
 export function duration(secs) {
@@ -208,9 +208,13 @@ function Sheet({ onClose, start = null }) {
   // are already drawn by the time the tab is picked
   const games = useGames();
   useEffect(() => {
-    if (!games) return;
-    warmIcons(STAGE_ROWS.flatMap(([, x]) => x).map((x) => games.bySlug[x]?.icon));
-    warmIcons([AMBIENT_GAMES.map((x) => games.bySlug[x]).find((g) => g?.banner)?.banner]);
+    if (!games) return undefined;
+    // (once the panel has slid in, so the loading doesn't compete with the slide)
+    const t = setTimeout(() => {
+      warmIcons(STAGE_ROWS.flatMap(([, x]) => x).map((x) => games.bySlug[x]?.icon));
+      warmIcons([AMBIENT_GAMES.map((x) => games.bySlug[x]).find((g) => g?.banner)?.banner]);
+    }, 450);
+    return () => clearTimeout(t);
   }, [games]);
   const [tab, setTab] = useState(start ? 1 : 0);
   const [friend, setFriend] = useState(start);     // whose page is open
@@ -243,8 +247,12 @@ function Sheet({ onClose, start = null }) {
     };
     window.addEventListener('keydown', key, true);
     const root = document.documentElement;
+    // the page stops scrolling while this is open; where scrollbars take up room, keep the
+    // scrollbar's space so the page doesn't jump sideways as it goes away
+    const bar = window.innerWidth - root.clientWidth > 0;
+    if (bar) root.style.scrollbarGutter = 'stable';
     root.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', key, true); root.style.overflow = ''; if (was?.isConnected) was.focus?.({ preventScroll: true }); };
+    return () => { window.removeEventListener('keydown', key, true); root.style.overflow = ''; if (bar) root.style.scrollbarGutter = ''; if (was?.isConnected) was.focus?.({ preventScroll: true }); };
   }, []);
 
   const tabKeys = (e) => {
@@ -276,7 +284,7 @@ function Sheet({ onClose, start = null }) {
           stop its children's blur from seeing the page). */}
       <div className={`panel-blur ${side}`} aria-hidden="true">
         {BLUR_STEPS.map((b, i) => (
-          <motion.span key={i} style={{ backdropFilter: `blur(${b}px)`, WebkitBackdropFilter: `blur(${b}px)`, '--to': `${436 + (BLUR_STEPS.length - 1 - i) * 40}px` }}
+          <motion.span key={i} style={{ backdropFilter: `blur(${b}px)`, WebkitBackdropFilter: `blur(${b}px)`, '--to': `${(BLUR_STEPS.length - 1 - i) * 50}px` }}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
         ))}
       </div>
