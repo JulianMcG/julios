@@ -27,14 +27,15 @@ function holePath(W, H, { top: t, left: l, width: w, height: h }, r) {
 }
 
 // ---- slowdown guard --------------------------------------------------------
-// Every so often the frame rate is measured while the sheet is up. If it's low,
-// the sheet is taken away for a moment: if that makes things clearly faster, the
-// sheet was to blame and stays off until the page is reloaded or the player
-// switches ambient mode off and on. If not, the game itself is slow, and the
-// sheet comes back for good.
-let tooSlow = false;
-const SLOW_FPS = 48;      // below this, find out why
-const GAIN = 1.2;         // how much faster without the sheet counts as its fault
+// Now and then the frame rate is measured while the sheet is up. Only if it's
+// clearly low twice in a row is the sheet taken away for a moment, to see whether
+// it's to blame: if that makes things a lot faster, it stays off for this game
+// (the next game, or switching ambient mode off and on, gives it another chance).
+// It used to look often and decide on one short reading, so a game's ordinary ups
+// and downs could switch the glow off mid-game, and then off for every game after.
+const SLOW_FPS = 40;      // below this, look again
+const GAIN = 1.35;        // how much faster without the sheet counts as its fault
+const EVERY = 15000;      // how often to look
 
 const wait = (ms, dead) => new Promise((ok) => { const t = setTimeout(() => ok(true), ms); dead.push(() => { clearTimeout(t); ok(false); }); });
 
@@ -55,17 +56,20 @@ function frameRate(ms, dead) {
   });
 }
 
-async function guard(dead, isDead, setHeld) {
-  while (await wait(5000, dead) && !isDead()) {
-    if (document.hidden) continue;
-    const withIt = await frameRate(2000, dead);
+async function guard(dead, isDead, setHeld, blame) {
+  let slow = 0;
+  while (await wait(EVERY, dead) && !isDead()) {
+    if (document.hidden || !document.hasFocus()) { slow = 0; continue; }
+    const withIt = await frameRate(3000, dead);
     if (isDead()) return;
-    if (withIt === null || withIt >= SLOW_FPS) continue;
+    if (withIt === null || withIt >= SLOW_FPS) { slow = 0; continue; }
+    if (++slow < 2) continue;          // once could be the game's own busy moment
+    slow = 0;
     setHeld(true);
-    if (!await wait(1000, dead)) return;
+    if (!await wait(800, dead)) return;
     const without = await frameRate(2000, dead);
     if (isDead()) return;
-    if (without !== null && without > withIt * GAIN) { tooSlow = true; return; }
+    if (without !== null && without > withIt * GAIN) { blame(); return; }
     setHeld(false);
     if (without !== null) return;      // the game is slow by itself: leave it be
   }
@@ -119,11 +123,13 @@ export default function Ambient({ iframe, box, radius, ready, wanted, on, bgRef,
     return () => { clearInterval(look); clearTimeout(grace); };
   }, [ready, iframe]);
 
-  // the guard's verdict; switching ambient mode off and on gives the sheet another chance
-  const [held, setHeld] = useState(tooSlow);
+  // the guard's verdict, for this game only; switching ambient mode off and on gives
+  // the sheet another chance
+  const tooSlow = useRef(false);
+  const [held, setHeld] = useState(false);
   const wasWanted = useRef(wanted);
   useEffect(() => {
-    if (wanted && !wasWanted.current) { tooSlow = false; setHeld(false); }
+    if (wanted && !wasWanted.current) { tooSlow.current = false; setHeld(false); }
     wasWanted.current = wanted;
   }, [wanted]);
 
@@ -132,11 +138,11 @@ export default function Ambient({ iframe, box, radius, ready, wanted, on, bgRef,
 
   const guarding = on && ready && sheet && !live;
   useEffect(() => {
-    if (!guarding || tooSlow) return undefined;
+    if (!guarding || tooSlow.current) return undefined;
     let over = false;
     const dead = [];
-    guard(dead, () => over, setHeld);
-    return () => { over = true; dead.forEach((f) => f()); if (!tooSlow) setHeld(false); };
+    guard(dead, () => over, setHeld, () => { tooSlow.current = true; });
+    return () => { over = true; dead.forEach((f) => f()); if (!tooSlow.current) setHeld(false); };
   }, [guarding]);
 
   // keep the sheet only while it's needed (plus its fade out): an unseen blur still costs power

@@ -656,27 +656,29 @@ img.icon-img { position: relative; }
   display: flex; justify-content: center; align-items: flex-start;
   padding-top: max(96px, 22vh);
 }
-.spotlight-wrap { position: relative; width: min(560px, calc(100vw - 32px)); }
+.spotlight-wrap { position: relative; width: min(460px, calc(100vw - 32px)); }
 /* the shadow is its own layer: a filter on the wrapper would redraw
    the panel every frame it moves */
-.spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28); pointer-events: none; }
-/* A plain pill in the nav's own colours; the results open under the field, inside it */
+.spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
+/* ambient mode: the game's two colours, blurred, glowing out round the pill */
+.spotlight-aura { position: absolute; inset: -34px -48px; pointer-events: none; filter: blur(30px);
+  background: radial-gradient(60% 70% at 22% 50%, var(--c0), transparent 72%), radial-gradient(60% 70% at 78% 50%, var(--c1), transparent 72%); }
+/* a plain pill in the nav's own colours; the results open under the field, inside it */
 .spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
 .spotlight-body { display: flex; flex-direction: column; }
-/* ambient mode: glass, like the bar's controls, with the game's light coming through */
-.spotlight.glow { background: rgb(30 31 37 / 0.5); backdrop-filter: blur(40px) saturate(1.8) brightness(1.2); }
-.spotlight.glow .spotlight-field input { -webkit-text-stroke: 0; }
-.spotlight .spotlight-field { height: 52px; gap: 12px; padding: 0 22px 0 20px; }
-.spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.85); }
-.spotlight .spotlight-field input { font-size: 17px; }
+/* the icon and the words share one grey, size and weight, so they read as one */
+.spotlight .spotlight-field { height: 50px; gap: 11px; padding: 0 20px 0 18px; }
+.spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }
+.spotlight .spotlight-field input { font-size: 16px; }
+.spotlight .spotlight-field input::placeholder { color: rgb(var(--ink) / 0.5); }
 .spotlight-drop { overflow: hidden; }
 .spotlight-list {
-  display: flex; flex-direction: column; gap: 2px; padding: 8px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
   border-top: 1px solid rgb(var(--ink) / 0.07); max-height: min(400px, calc(78vh - 130px)); overflow-y: auto; scrollbar-width: none;
 }
-.spotlight-section { padding: 10px 14px 6px; font-size: 12px; color: rgb(var(--ink) / 0.4); }
+.spotlight-section { padding: 10px 12px 6px; font-size: 12px; color: rgb(var(--ink) / 0.4); }
 .spotlight-item {
-  display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px 0 12px; flex: none;
+  display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 11px; flex: none;
   text-align: left; color: var(--text); font-size: 15px;
 }
 .spotlight-item.on { background: rgb(var(--ink) / 0.07); }

@@ -2,16 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Thumb } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
-import { SEARCH_STROKE, SearchIcon } from '../components/Nav.jsx';
+import { SearchIcon } from '../components/Nav.jsx';
 import { search, useGames } from '../data.js';
 
 const MAX = 8;
-const RADIUS = 26;   // half the field's height: a pill until results open under it
+const RADIUS = 25;   // half the field's height: a pill until results open under it
+const INSET = 6;     // the list's padding: its rows' corners are RADIUS - INSET, so the last row's
+                     // bottom corners sit concentric with the pill's
+const ROW_RADIUS = RADIUS - INSET;
 
 // Quick search over the game: a plain pill, "Search for games" with the icon on the
 // left, and a short list that opens under it as you type. Enter plays the chosen
 // game; Cmd or Ctrl and Enter (or Enter with no match) goes to the full search page.
-export default function Spotlight({ current, glow, onPick, onSearchPage, onClose }) {
+export default function Spotlight({ current, glow, tint, onPick, onSearchPage, onClose }) {
   const data = useGames();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
@@ -61,13 +64,17 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
         exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 700, damping: 38, opacity: { duration: 0.08 } }}
       >
+        {/* with the game's ambient light on, the pill glows softly in the game's own colours,
+            like the game does: a blurred wash of them behind it, spilling out round its edge */}
+        {glow && tint && (
+          <motion.div className="spotlight-aura" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 0.45 }} transition={{ duration: 0.5 }}
+            style={{ '--c0': tint[0], '--c1': tint[1] || tint[0] }} />
+        )}
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
-        {/* with the game's ambient light on, the pill takes the bar's glass look: the game's
-            colours, blurred, glow through it */}
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}${glow ? ' glow' : ''}`} border="#ffffff" borderOpacity={glow ? 0.1 : 0.07} role="dialog" aria-label="Search games">
+        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.08} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field">
-              <Icon icon={SearchIcon} size={20} stroke={SEARCH_STROKE} />
+              <Icon icon={SearchIcon} size={18} stroke={2} />
               <input
                 ref={input}
                 value={q}
@@ -85,12 +92,12 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
                   initial={{ height: 0 }}
                   animate={{ height: 'auto' }}
                   exit={{ height: 0 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 44 }}
+                  transition={{ duration: 0.16, ease: [0.25, 0.8, 0.25, 1] }}
                 >
                   <div className="spotlight-list" role="listbox" ref={list}>
                     {!results.length && <div className="spotlight-section lbl">No games found</div>}
                     {results.map((g, i) => (
-                      <Squircle as="button" radius={14}
+                      <Squircle as="button" radius={ROW_RADIUS}
                         key={g.slug}
                         type="button"
                         role="option"
@@ -104,7 +111,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
                       </Squircle>
                     ))}
                     {!results.length && (
-                      <Squircle as="button" radius={14} type="button" className="spotlight-item on" onClick={toPage}>
+                      <Squircle as="button" radius={ROW_RADIUS} type="button" className="spotlight-item on" onClick={toPage}>
                         <span className="spotlight-name lbl">Search everything for “{query}”</span>
                       </Squircle>
                     )}
