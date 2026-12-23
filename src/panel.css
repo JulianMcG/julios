@@ -6,10 +6,10 @@
 .panel-dim { position: absolute; inset: 0; background: rgba(6, 7, 9, 0.55); }
 /* only the band beside the panel is blurred (436px is the panel and its margin), so the
    browser has a small area to blur rather than the whole screen */
-.panel-blur { position: absolute; top: 0; bottom: 0; width: min(100%, 436px + 270px); pointer-events: none; }
+.panel-blur { position: absolute; top: 0; bottom: 0; width: min(100%, 436px + 120px); pointer-events: none; }
 .panel-blur.right { right: 0; --dir: left; } .panel-blur.left { left: 0; --dir: right; }
 .panel-blur > span { position: absolute; inset: 0; will-change: opacity;
-  mask-image: linear-gradient(to var(--dir), #000 calc(436px + var(--to)), transparent calc(436px + var(--to) + 120px)); -webkit-mask-image: linear-gradient(to var(--dir), #000 calc(436px + var(--to)), transparent calc(436px + var(--to) + 120px)); }
+  mask-image: linear-gradient(to var(--dir), #000 calc(436px + var(--to)), transparent calc(436px + var(--to) + 60px)); -webkit-mask-image: linear-gradient(to var(--dir), #000 calc(436px + var(--to)), transparent calc(436px + var(--to) + 60px)); }
 .panel-slide { position: absolute; top: 12px; bottom: 12px; width: min(412px, calc(100% - 24px)); will-change: transform; }
 .panel { contain: layout paint; }
 .panel-slide.right { right: 12px; } .panel-slide.left { left: 12px; }
