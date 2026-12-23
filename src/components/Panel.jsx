@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { Search01Icon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
-import { Avatar, AvatarImg, Icon, Logo, Name, Squircle } from './ui.jsx';
+import { Avatar, AvatarImg, Icon, Logo, LogoMark, Name, Squircle } from './ui.jsx';
+import { navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
@@ -557,22 +558,33 @@ function Drawing({ look, left, mark, className }) {
     </svg>
   );
 }
-// Ambient mode as it looks: a close-up of a game's top left corner, the logo and links over
-// it, and with it on, the game's own picture blurred out behind everything (the player's
-// own recipe: the picture scaled up and blurred, the links see-through white so it tints them).
+// Ambient mode as it looks: a close-up of a game's top left corner with the bar beside it
+// (along the top, or down the left with the sidebar). With it on, the glow is made the
+// player's way: the game's picture laid behind the game, stretched (1.18 wide, 1.4 tall),
+// blurred and saturated, at a quarter strength (GLOW in Ambient.jsx), on the player's dark.
 const AMBIENT_GAMES = ['slime-rancher', 'minecraft', 'paper-io-2', 'slope'];
-function AmbientShow({ on }) {
+function AmbientShow({ on, left }) {
   const data = useGames();
   const src = AMBIENT_GAMES.map((x) => data?.bySlug[x]).find((g) => g?.banner)?.banner;
+  const pic = src && <img src={src} alt="" draggable={false} />;
   return (
-    <div className={`p-amb${on ? ' on' : ''}`} aria-hidden="true">
-      <Squircle as="span" radius={14} className="p-amb-page">
-        <span className="p-amb-glow">{src && <img src={src} alt="" draggable={false} />}</span>
-        <span className="p-amb-bar">
-          <Logo height={26} />
-          <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={Search01Icon} size={15} /></span>
-        </span>
-        <Squircle as="span" radius={10} className="p-amb-game">{src && <img src={src} alt="" draggable={false} />}</Squircle>
+    <div className={`p-amb${on ? ' on' : ''}${left ? ' left' : ''}`} aria-hidden="true">
+      <Squircle as="span" radius={14} className="p-amb-page" stroke={false}>
+        <span className="p-amb-glow">{pic}</span>
+        {left ? (
+          <span className="p-amb-side">
+            <LogoMark height={34} />
+            <span className="p-amb-tabs">
+              {navItems(true).map((it) => <Icon key={it.id} icon={it.sideIcon || it.icon} size={17} />)}
+            </span>
+          </span>
+        ) : (
+          <span className="p-amb-bar">
+            <Logo height={26} />
+            <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={Search01Icon} size={15} /></span>
+          </span>
+        )}
+        <Squircle as="span" radius={10} className="p-amb-game" stroke={false}>{pic}</Squircle>
       </Squircle>
     </div>
   );
@@ -614,7 +626,7 @@ function Look({ st }) {
         options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
       <Group title="Games">
         <Toggle name="Ambient mode" note="The game’s colors glow softly around it" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
-        <AmbientShow on={!!st.ambient} />
+        <AmbientShow on={!!st.ambient} left={left} />
       </Group>
     </div>
   );
