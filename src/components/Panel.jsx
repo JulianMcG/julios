@@ -19,6 +19,7 @@ import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 import { PREVIEW, startDemo } from '../demo.js';
+import { PillFill, usePillGlide } from './PillGlide.jsx';
 
 const TABS = [
   { id: 'you', name: 'You', icon: UserIcon },
@@ -156,6 +157,9 @@ function Sheet({ onClose, start = null }) {
     sheet.current.querySelectorAll('.p-tab')[i]?.focus();
   };
   const id = tabs[at].id;
+  // the nav bar's tap-and-glide: press a tab and it opens; hold and slide, and the highlight follows
+  const glide = usePillGlide({ axis: 'x', active: id, onPick: (t) => { const i = tabs.findIndex((x) => x.id === t); if (i >= 0) pick(i); } });
+  const shown = glide.held ?? id;
   const { claim } = useAccount();
   const guest = !st.user?.username || !!claim;      // no account, or an old one that needs a password
   const off = side === 'left' ? '-104%' : '104%';
@@ -192,10 +196,10 @@ function Sheet({ onClose, start = null }) {
           </header>
 
           <div className={`p-main${editing ? ' editing' : ''}`}>
-          <Squircle key={editing ? 'edit' : 'all'} radius={editing ? 22 : 26} className="p-tabs" role="tablist" aria-label="Sections" onKeyDown={tabKeys}>
+          <Squircle key={editing ? 'edit' : 'all'} ref={glide.ref} radius={editing ? 22 : 26} className="p-tabs" role="tablist" aria-label="Sections" onKeyDown={tabKeys} {...glide.handlers}>
             {tabs.map((t, i) => (
-              <button key={t.id} type="button" role="tab" id={`pt-${t.id}`} aria-selected={i === at} tabIndex={i === at ? 0 : -1} className={`p-tab${i === at ? ' on' : ''}`} onClick={() => pick(i)}>
-                {i === at && <motion.span layoutId={editing ? 'edit-tab' : 'panel-tab'} className="nav-active" transition={spring}><Squircle radius={editing ? 18 : 21} className="nav-active-fill" /></motion.span>}
+              <button key={t.id} type="button" role="tab" id={`pt-${t.id}`} data-nav-id={t.id} aria-selected={i === at} tabIndex={i === at ? 0 : -1} className={`p-tab${shown === t.id ? ' on' : ''}`} onClick={() => pick(i)}>
+                {shown === t.id && <motion.span layoutId={editing ? 'edit-tab' : 'panel-tab'} className="nav-active" transition={spring}><PillFill glide={glide} radius={editing ? 18 : 21} /></motion.span>}
                 <span className="p-tab-in">{t.icon && <Icon icon={t.icon} size={21} />}<span>{t.name}</span></span>
               </button>
             ))}

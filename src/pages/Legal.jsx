@@ -1,14 +1,13 @@
 // /terms and /privacy: the rules, and what Julio's keeps about you. Plain pages
 // built from the panel's own pieces: its summary line, its boxes of rows, and its
 // sliding pill to switch between the two.
-import { motion } from 'motion/react';
 import { Squircle } from '../components/ui.jsx';
 import { Words } from '../components/Panel.jsx';
 import { navigate } from '../router.js';
 import Contact from './Contact.jsx';
+import { GlidePills } from '../components/PillGlide.jsx';
 
 const UPDATED = 'December 23, 2026';
-const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 
 // a box of rows, like the panel's settings
 const Rows = ({ items }) => (
@@ -118,14 +117,8 @@ export default function Legal({ doc }) {
   const contact = doc === 'contact';
   return (
     <div className="page-inner legal">
-      <Squircle radius={22} className="p-pick legal-pick" role="group" aria-label="Legal">
-        {ORDER.map((k) => (
-          <button key={k} type="button" aria-pressed={k === doc} className={k === doc ? 'on' : ''} onClick={() => navigate(`/${k}`, { replace: true })}>
-            {k === doc && <motion.span layoutId="legal-pick" className="nav-active" transition={spring}><Squircle radius={17} className="nav-active-fill" /></motion.span>}
-            <span className="lbl">{DOCS[k]?.title || TITLE[k]}</span>
-          </button>
-        ))}
-      </Squircle>
+      <GlidePills layout="legal-pick" className="legal-pick" label="Legal" value={doc} onChange={(k) => { if (k !== doc) navigate(`/${k}`, { replace: true }); }}
+        options={ORDER.map((k) => [k, DOCS[k]?.title || TITLE[k]])} />
       {contact ? <Contact /> : <>
         <h1 className="page-title">{d.title}</h1>
         <p className="muted legal-date">Updated {UPDATED}</p>

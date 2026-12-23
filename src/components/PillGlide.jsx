@@ -136,3 +136,20 @@ export function PillFill({ glide, axis = 'x', radius = 21, className = 'nav-acti
     </motion.span>
   );
 }
+
+// A row of choices in a pill (the panel's p-pick) with the nav bar's tap-and-glide.
+// `options`: [[value, label]]. `layout`: the sliding highlight's layoutId.
+export function GlidePills({ layout, options, value, onChange, radius = 22, fill = 17, className = '', label }) {
+  const glide = usePillGlide({ axis: 'x', active: value, onPick: (v) => onChange(v) });
+  const shown = glide.held ?? value;
+  return (
+    <Squircle ref={glide.ref} radius={radius} className={`p-pick glide-pills ${className}`} role="group" aria-label={label} {...glide.handlers}>
+      {options.map(([v, name]) => (
+        <button key={v} type="button" data-nav-id={v} aria-pressed={v === value} className={shown === v ? 'on' : ''} onClick={() => onChange(v)}>
+          {shown === v && <motion.span layoutId={layout} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}><PillFill glide={glide} radius={fill} /></motion.span>}
+          <span className="lbl">{name}</span>
+        </button>
+      ))}
+    </Squircle>
+  );
+}
