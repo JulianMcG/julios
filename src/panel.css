@@ -932,8 +932,9 @@
 .p-tip:hover { color: var(--text-2); }
 .p-tip-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* the tip: a little card like Julio's menus, rising from just above the (i) */
-.p-tip-pop { position: fixed; z-index: 2000; display: block; translate: -50% calc(-100% - 8px); transform-origin: 50% 100%; pointer-events: none; }
-.p-tip-bubble { display: block; width: max-content; max-width: 240px; padding: 9px 13px; font-size: 13.5px; line-height: 1.35; color: var(--text-2); background: var(--surface); text-wrap: balance; }
+.p-tip-pop { position: fixed; z-index: 2000; display: block; width: max-content; translate: -50% calc(-100% - 8px); transform-origin: 50% 100%; pointer-events: none; }
+.p-tip-bubble { display: block; width: max-content; max-width: 240px; padding: 9px 13px; font-size: 13.5px; line-height: 1.35; color: var(--text-2); background: #24252b; }
+[data-theme='light'] .p-tip-bubble { background: #fff; }
 /* (the shadow on the holder: the card's own corners clip anything drawn outside them) */
 .p-tip-pop { filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.32)); }
 [data-theme='light'] .p-tip-pop { filter: drop-shadow(0 8px 20px rgb(20 21 26 / 0.14)); }
