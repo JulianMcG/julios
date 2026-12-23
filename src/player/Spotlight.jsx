@@ -67,10 +67,16 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
     >
       <motion.div
         className="spotlight-wrap"
-        initial={{ opacity: 0, scale: 0.94 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1, ease: 'easeIn' } }}
-        transition={{ type: 'spring', stiffness: 700, damping: 38, opacity: { duration: 0.08 } }}
+        // opens like a drop of liquid: it starts a little narrow and squat, stretches out
+        // wider a touch past its size and settles back, the width a beat behind the height
+        initial={{ opacity: 0, scaleX: 0.82, scaleY: 0.88 }}
+        animate={{ opacity: 1, scaleX: 1, scaleY: 1 }}
+        exit={{ opacity: 0, scaleX: 0.96, scaleY: 0.94, transition: { duration: 0.12, ease: 'easeIn' } }}
+        transition={{
+          scaleX: { type: 'spring', visualDuration: 0.42, bounce: 0.3 },
+          scaleY: { type: 'spring', visualDuration: 0.32, bounce: 0.24 },
+          opacity: { duration: 0.1 },
+        }}
       >
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
         {/* a bright hairline just outside the pill, added to whatever's behind it (plus-lighter),
@@ -97,7 +103,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
                   initial={{ height: 0 }}
                   animate={{ height: 'auto' }}
                   exit={{ height: 0 }}
-                  transition={{ duration: 0.16, ease: [0.25, 0.8, 0.25, 1] }}
+                  transition={{ type: 'spring', visualDuration: 0.24, bounce: 0.12 }}
                 >
                   <div className="spotlight-list" role="listbox" ref={list} style={{ padding: INSET, '--row': `${ROW}px`, '--pad': `${PAD}px` }}>
                     {!results.length && <div className="spotlight-section lbl">No games found</div>}
