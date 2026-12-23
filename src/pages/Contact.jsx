@@ -86,11 +86,11 @@ export default function Contact() {
               {user?.username && (
                 <div className="p-row c-me">
                   <Avatar size={36} />
-                  <Words name={`Sending as @${user.username}`} note="So we know who it’s from" />
+                  <Words name={`Sending as @${user.username}`} tip="So we know who it’s from" />
                 </div>
               )}
               <label className="p-row c-reach">
-                <Words name="Want a reply?" note="Leave an email or a username" />
+                <Words name="Want a reply?" tip="Leave an email or a username, and we’ll write back" />
                 <input type="text" className="c-field" placeholder="Optional" aria-label="Email or username, if you’d like a reply"
                   autoComplete="email" maxLength={200} value={reach} onChange={(e) => setReach(e.target.value)} />
               </label>

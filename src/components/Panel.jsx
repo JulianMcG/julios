@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
-import { Search01Icon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { InformationCircleIcon, Search01Icon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Logo, LogoMark, Name, Squircle } from './ui.jsx';
 import { navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
@@ -49,13 +49,44 @@ export const Group = ({ title, children }) => (
     <Squircle radius={20} className="p-box">{children}</Squircle>
   </section>
 );
-export const Words = ({ name, note }) => <span className="p-words"><span>{name}</span>{note && <small>{note}</small>}</span>;
+// A setting's name; `tip` explains it in a little grey (i) after the name (hover it, or tap
+// it on a phone), and `note` is for news under it, like a mistake or "Saved".
+export const Words = ({ name, note, tip }) => (
+  <span className="p-words"><span>{name}{tip && <Tip text={tip} />}</span>{note && <small>{note}</small>}</span>
+);
+export function Tip({ text }) {
+  const ref = useRef(null);
+  const [at, setAt] = useState(null);
+  const timer = useRef(0);
+  const show = (touch) => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    setAt({ x: Math.min(Math.max(r.left + r.width / 2, 124), window.innerWidth - 124), y: r.top });
+    clearTimeout(timer.current);
+    if (touch) timer.current = setTimeout(() => setAt(null), 3500);
+  };
+  useEffect(() => {
+    if (!at) return undefined;
+    const hide = () => setAt(null);
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [at]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <span ref={ref} className="p-tip" onPointerEnter={(e) => { if (e.pointerType === 'mouse') show(false); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setAt(null); }}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (at) setAt(null); else show(true); }}>
+      <Icon icon={InformationCircleIcon} size={15} />
+      <span className="p-tip-say">{text}</span>
+      {at && createPortal(<span role="tooltip" className="p-tip-bubble" style={{ left: at.x, top: at.y }}>{text}</span>, document.body)}
+    </span>
+  );
+}
 
 // a row that leaves the panel for a page of the site
-function Go({ name, note, to, onClose }) {
+function Go({ name, note, tip, to, onClose }) {
   return (
     <button type="button" className="p-row p-go" onClick={() => { onClose(); window.scrollTo(0, 0); navigate(to); }}>
-      <Words name={name} note={note} />
+      <Words name={name} note={note} tip={tip} />
       <Icon icon={ArrowRight01Icon} size={18} />
     </button>
   );
@@ -64,7 +95,7 @@ function Go({ name, note, to, onClose }) {
 // A switch with the nav bar's feel: press it and the knob lifts a little; keep holding and
 // slide, and the knob leans after your finger and crosses over when you pass the middle
 // (the green comes and goes with it). Letting go keeps where it is; a plain tap flips it.
-function Toggle({ name, note, on, onChange }) {
+function Toggle({ name, note, tip, on, onChange }) {
   const box = useRef(null);
   const press = useRef(null);       // { id, x, moved }
   const skip = useRef(false);       // the click after a press is already handled
@@ -100,7 +131,7 @@ function Toggle({ name, note, on, onChange }) {
   };
   return (
     <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => { if (!skip.current) onChange(!on); }}>
-      <Words name={name} note={note} />
+      <Words name={name} note={note} tip={tip} />
       <Squircle as="span" ref={box} radius={14} className={`p-switch${shown ? ' on' : ''}`} aria-hidden="true"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -122,10 +153,10 @@ function Toggle({ name, note, on, onChange }) {
   );
 }
 
-function Pick({ id, name, note, value, options, onChange }) {
+function Pick({ id, name, note, tip, value, options, onChange }) {
   return (
     <div className="p-row">
-      <Words name={name} note={note} />
+      <Words name={name} note={note} tip={tip} />
       <GlidePills layout={`pick-${id}`} label={name} value={value} options={options} onChange={onChange} radius={18} fill={14} />
     </div>
   );
@@ -136,7 +167,7 @@ export const Button = ({ className = '', radius = 17, children, ...rest }) => (
 );
 
 // a button that asks once more before it does anything
-export function Sure({ name, note, empty, button = 'Clear', onSure }) {
+export function Sure({ name, note, tip, empty, button = 'Clear', onSure }) {
   const [sure, setSure] = useState(0);     // when it asked
   useEffect(() => { if (!sure) return undefined; const t = setTimeout(() => setSure(0), 4000); return () => clearTimeout(t); }, [sure]);
   const click = () => {
@@ -145,7 +176,7 @@ export function Sure({ name, note, empty, button = 'Clear', onSure }) {
   };
   return (
     <div className="p-row">
-      <Words name={name} note={note} />
+      <Words name={name} note={note} tip={tip} />
       <Button className={sure ? 'sure' : ''} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
     </div>
   );
@@ -392,13 +423,13 @@ function Username({ name }) {
   const [done, setDone] = useState(false);
   const checked = VERIFIED.includes(name.toLowerCase()) || DEVS.includes(name.toLowerCase());
   const left = renames ? renames.left : RENAMES;
-  const note = checked ? 'Names with a blue check stay as they are'
-    : (done ? 'Saved. ' : '') + (!left && renames?.again ? `You can change it again on ${day(renames.again)}`
-      : `${left} ${left === 1 ? 'change' : 'changes'} left. You get ${RENAMES} every ${RENAME_DAYS} days.`);
+  const tip = checked ? 'Names with a blue check stay as they are'
+    : !left && renames?.again ? `You can change it again on ${day(renames.again)}`
+      : `${left} ${left === 1 ? 'change' : 'changes'} left. You get ${RENAMES} every ${RENAME_DAYS} days.`;
   return (
     <div className="p-pass">
       <div className="p-row">
-        <Words name="Username" note={note} />
+        <Words name="Username" note={done ? 'Saved' : undefined} tip={tip} />
         {!checked && <Button disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
       </div>
       {open && (
@@ -452,7 +483,7 @@ function Password({ name }) {
       )}
       {(google || canGoogle) && (
         <div className="p-row">
-          <Words name="Google" note={oops || (google ? 'Connected' : 'A way back in if you forget your password')} />
+          <Words name={google ? 'Google connected' : 'Google'} note={oops} tip={google ? undefined : 'A way back in if you forget your password'} />
           {!google && <Button onClick={() => withGoogle(true)}>Connect</Button>}
         </div>
       )}
@@ -625,7 +656,7 @@ function Look({ st }) {
       <Shots title="Navigation" value={at} onChange={switchNav}
         options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
       <Group title="Games">
-        <Toggle name="Ambient mode" note="The game’s colors glow softly around it" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
+        <Toggle name="Ambient mode" tip="The game’s colors glow softly around it while you play" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
         <AmbientShow on={!!st.ambient} left={left} />
       </Group>
     </div>
@@ -805,7 +836,7 @@ function Privacy({ st, onClose }) {
         <Group>
           {!off && <Username name={st.user.username} />}
           {!off && <Password name={st.user.username} />}
-          <Sure name="Signed in" note={stuck ? 'Couldn’t sign out. Check your internet.' : demo ? 'Demo account, on this preview only' : undefined} button="Sign out" onSure={async () => {
+          <Sure name="Signed in" note={stuck ? 'Couldn’t sign out. Check your internet.' : undefined} tip={demo ? 'A demo account, on this preview only' : undefined} button="Sign out" onSure={async () => {
             if (none) actions.signOut();
             else if (!await leave()) { setStuck(true); return; }
             if (!window.location.pathname.startsWith('/play/')) navigate('/explore');
@@ -813,14 +844,14 @@ function Privacy({ st, onClose }) {
         </Group>
       )}
       <Group title="Your activity">
-        <Toggle name="Save what I play" note="For your stats and picks" on={st.remember} onChange={(remember) => setState({ remember })} />
-        <Sure name="Play history" note="Clears your stats too" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
+        <Toggle name="Save what I play" tip="Used for your stats and the games we pick for you" on={st.remember} onChange={(remember) => setState({ remember })} />
+        <Sure name="Play history" tip="Clearing it clears your stats too" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
         <Sure name="Favorites" empty={!st.favorites.length} onSure={() => setState({ favorites: [] })} />
       </Group>
       <Group title="Friends">
         <Pick id="add" name="Who can add me" value={st.whoAdds} onChange={(whoAdds) => setState({ whoAdds })} options={[['all', 'Anyone'], ['none', 'No one']]} />
         <Toggle name="Show when I’m online" on={st.showOnline} onChange={(showOnline) => setState({ showOnline })} />
-        <Toggle name="Show what I’m playing" note="Plus your top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
+        <Toggle name="Show what I’m playing" tip="Friends also see your top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
       </Group>
       {st.user && !off && <Group><DeleteAccount name={st.user.username} /></Group>}
       <nav className="p-links" aria-label="Help and legal">
