@@ -276,7 +276,7 @@ function Sheet({ onClose, start = null }) {
           stop its children's blur from seeing the page). */}
       <div className={`panel-blur ${side}`} aria-hidden="true">
         {BLUR_STEPS.map((b, i) => (
-          <motion.span key={i} style={{ '--b': `${b}px`, '--from': `${i * 12}%`, '--to': `${30 + i * 12}%` }}
+          <motion.span key={i} style={{ backdropFilter: `blur(${b}px)`, WebkitBackdropFilter: `blur(${b}px)`, '--from': `${i * 12}%`, '--to': `${30 + i * 12}%` }}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
         ))}
       </div>
