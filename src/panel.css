@@ -68,9 +68,14 @@
 /* the wide, pill-thumbed switch from iOS 26 */
 .p-switch { flex: none; position: relative; width: 60px; height: 28px; background: rgb(var(--ink) / 0.17); transition: background 0.25s; }
 .p-knob { position: absolute; top: 3px; left: 3px; width: 35px; height: 22px; transition: transform 0.32s cubic-bezier(0.3, 1.25, 0.5, 1); }
+.p-row .p-switch { touch-action: none; cursor: pointer; }
+.p-row .p-knob { transition: none; }
+.p-knob-in { display: block; width: 100%; height: 100%; }
+.p-knob-in > span { display: block; width: 100%; height: 100%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
 .p-knob > span { display: block; width: 100%; height: 100%; background: #fff; }
 .p-switch.on { background: #34c759; }
 .p-switch.on .p-knob { transform: translateX(19px); }
+.p-row .p-switch.on .p-knob { transform: none; }   /* (a panel switch's knob is moved by motion) */
 .p-pick { flex: none; display: flex; padding: 4px; background: rgb(var(--ink) / 0.06); }
 .p-pick button { position: relative; height: 28px; min-width: 0; padding: 0 12px; font-size: 14px; color: var(--text-2); transition: color 0.15s; }
 .p-pick button.on, .p-pick button:hover { color: var(--text); }
@@ -866,3 +871,32 @@
 .p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ink) / 0.12); }
 .p-size-tick { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; border-radius: 1px; background: rgb(var(--ink) / 0.25); }
 .p-size-knob { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.08); }
+
+/* the two-choice pickers in a settings row: a brighter pill for the one picked */
+.p-row .p-pick { background: rgb(var(--ink) / 0.08); }
+.p-row .p-pick .nav-active-fill { background: rgb(var(--ink) / 0.22); }
+[data-theme='light'] .p-row .p-pick .nav-active-fill { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.14), 0 0 0 0.5px rgb(0 0 0 / 0.06); }
+.p-row .p-pick button.on .lbl { font-weight: 500; }
+
+/* Look: ambient mode shown on a little game page */
+.p-amb { padding: 2px 0 14px; }
+.p-amb-page { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.1); isolation: isolate; }
+.p-amb-glow { position: absolute; inset: -12%; opacity: 0; transition: opacity 0.5s ease; }
+.p-amb-glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(22px) saturate(1.6) brightness(0.9); }
+.p-amb.on .p-amb-glow { opacity: 0.85; }
+[data-theme='light'] .p-amb.on .p-amb-glow { opacity: 0.6; }
+.p-amb-bar { position: absolute; left: 0; right: 0; top: 0; height: 17%; display: flex; align-items: center; justify-content: space-between; padding: 0 5%; }
+.p-amb-bar i { display: block; border-radius: 99px; background: rgb(var(--ink) / 0.14); transition: background 0.5s ease; }
+.p-amb-bar .logo { width: 13%; height: 26%; border-radius: 3px; background: var(--text); }
+.p-amb-bar .pill { width: 30%; height: 46%; }
+.p-amb-bar .dot { width: 5.5%; aspect-ratio: 1; height: auto; background: rgb(var(--ink) / 0.24); }
+.p-amb.on .p-amb-bar .pill, .p-amb.on .p-amb-bar .dot { background: rgb(255 255 255 / 0.22); }
+.p-amb-game { position: absolute; left: 3%; right: 3%; top: 17%; bottom: 4.5%; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15); }
+.p-amb-game img { width: 100%; height: 100%; object-fit: cover; }
+/* with the nav on the left, the page sits beside it */
+.p-amb.left .p-amb-bar { right: auto; bottom: 0; width: 13%; height: auto; flex-direction: column; justify-content: space-between; padding: 12% 0; }
+.p-amb.left .p-amb-bar .logo { width: 34%; height: auto; aspect-ratio: 0.8; }
+.p-amb.left .p-amb-bar .pill { width: 52%; height: 34%; margin-bottom: auto; margin-top: 12%; }
+.p-amb.left .p-amb-bar .dot { width: 34%; }
+.p-amb.left .p-amb-game { left: 13%; top: 4.5%; }
+.p-row .p-knob > .p-knob-in { background: none; }

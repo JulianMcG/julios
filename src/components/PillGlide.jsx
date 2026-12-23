@@ -9,9 +9,9 @@ import { useStore } from '../store.js';
 // slide: the highlight follows you from tab to tab, leaning toward your finger, and
 // letting go opens the tab you're on. Slide well off the bar first and letting go
 // there changes nothing more.
-const AWAY = 48;      // how far off the bar you can slide before it counts as "never mind"
-const LEAN = 0.3;     // how much of the way toward your finger the highlight leans
-const LIFT = 1.06;    // how much it grows while you hold it
+export const AWAY = 48;      // how far off the bar you can slide before it counts as "never mind"
+export const LEAN = 0.3;     // how much of the way toward your finger the highlight leans
+export const LIFT = 1.06;    // how much it grows while you hold it
 
 export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
   const ref = useRef(null);

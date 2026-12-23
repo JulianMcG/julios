@@ -1,9 +1,9 @@
 // `start`: the friend whose page it opens on.
 // Your panel: slides in from the side your picture is on. The nav's own tab pill
 // along the top, and one plain page of settings under it at a time.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
@@ -19,7 +19,7 @@ import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 import { PREVIEW, startDemo } from '../demo.js';
-import { GlidePills, PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
+import { GlidePills, LEAN, LIFT, PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
 import { TAB_ICONS } from './tabIcons.js';
 
 const TABS = [
@@ -60,12 +60,62 @@ function Go({ name, note, to, onClose }) {
   );
 }
 
+// A switch with the nav bar's feel: press it and the knob lifts a little; keep holding and
+// slide, and the knob leans after your finger and crosses over when you pass the middle
+// (the green comes and goes with it). Letting go keeps where it is; a plain tap flips it.
 function Toggle({ name, note, on, onChange }) {
+  const box = useRef(null);
+  const press = useRef(null);       // { id, x, moved }
+  const skip = useRef(false);       // the click after a press is already handled
+  const [held, setHeld] = useState(null);
+  const [down, setDown] = useState(false);
+  const calm = useStore((st) => st.calm);
+  const still = useReducedMotion() || calm;
+  const raw = useMotionValue(0);
+  const lean = useSpring(raw, { stiffness: 700, damping: 45 });
+  const shown = held ?? !!on;
+  const end = (keep) => {
+    const p = press.current;
+    press.current = null;
+    setDown(false);
+    raw.set(0);
+    if (!p) return;
+    skip.current = true;
+    setTimeout(() => { skip.current = false; }, 400);
+    if (keep && p.moved) { if (held !== null && held !== !!on) onChange(held); }
+    else if (keep) onChange(!on);
+    setHeld(null);
+  };
+  const move = (e) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.id) return;
+    if (Math.abs(e.clientX - p.x) > 3) p.moved = true;
+    if (!p.moved) return;
+    const r = box.current.getBoundingClientRect();
+    const right = e.clientX > r.left + r.width / 2;
+    setHeld(right);
+    const knob = right ? r.right - 3 - 17.5 : r.left + 3 + 17.5;
+    raw.set(still ? 0 : Math.max(-6, Math.min(6, (e.clientX - knob) * LEAN)));
+  };
   return (
-    <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => { if (!skip.current) onChange(!on); }}>
       <Words name={name} note={note} />
-      <Squircle as="span" radius={14} className={`p-switch${on ? ' on' : ''}`} aria-hidden="true">
-        <span className="p-knob"><Squircle as="span" radius={11} /></span>
+      <Squircle as="span" ref={box} radius={14} className={`p-switch${shown ? ' on' : ''}`} aria-hidden="true"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          press.current = { id: e.pointerId, x: e.clientX, moved: false };
+          setDown(true);
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* (a tap still works) */ }
+        }}
+        onPointerMove={move}
+        onPointerUp={(e) => { if (press.current?.id === e.pointerId) end(true); }}
+        onPointerCancel={(e) => { if (press.current?.id === e.pointerId) end(false); }}
+        onLostPointerCapture={(e) => { if (press.current?.id === e.pointerId) end(true); }}>
+        <motion.span className="p-knob" initial={false} animate={{ x: shown ? 19 : 0 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}>
+          <motion.span className="p-knob-in" style={{ x: lean }} animate={{ scale: down && !still ? LIFT + 0.06 : 1 }} transition={{ type: 'spring', stiffness: 520, damping: 30 }}>
+            <Squircle as="span" radius={11} />
+          </motion.span>
+        </motion.span>
       </Squircle>
     </button>
   );
@@ -507,43 +557,21 @@ function Drawing({ look, left, mark, className }) {
     </svg>
   );
 }
-// A drawing of a game being played: the bar, and the game under it. With ambient mode on,
-// the game's colors spill out softly around it, as they do on Julio's.
-function Glowing({ look, left, glow }) {
-  const c = INK[look];
-  const id = useId().replace(/:/g, '');
-  const f = left ? { x: 20, y: 5, w: 95, h: 70 } : { x: 6, y: 20, w: 108, h: 55 };
-  const game = (
-    <>
-      <rect x={f.x} y={f.y} width={f.w} height={f.h} fill={`url(#${id}s)`} />
-      <polygon points={`${f.x},${f.y + f.h} ${f.x},${f.y + f.h * 0.74} ${f.x + f.w},${f.y + f.h * 0.4} ${f.x + f.w},${f.y + f.h}`} fill="#2fb563" />
-      <circle cx={f.x + f.w * 0.44} cy={f.y + f.h * 0.52} r="3.6" fill="#ff5d5d" />
-    </>
-  );
+// Ambient mode as it looks: a game on Julio's, and with it on, the game's own picture
+// blurred into a glow around it (the way the player makes it).
+const AMBIENT_GAMES = ['slime-rancher', 'minecraft', 'paper-io-2', 'slope'];
+function AmbientShow({ on, left }) {
+  const data = useGames();
+  const game = AMBIENT_GAMES.map((x) => data?.bySlug[x]).find((g) => g?.banner);
+  const src = game?.banner;
   return (
-    <svg viewBox="0 0 120 80" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7fd3ff" /><stop offset="1" stopColor="#3577e8" /></linearGradient>
-        <filter id={`${id}b`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" /></filter>
-        <clipPath id={`${id}c`}><rect x={f.x} y={f.y} width={f.w} height={f.h} rx="4" /></clipPath>
-      </defs>
-      <rect width="120" height="80" fill={c.page} />
-      {glow && <g filter={`url(#${id}b)`} opacity={look === 'dark' ? 0.8 : 0.6}>{game}</g>}
-      {left ? (
-        <>
-          <rect x="6.5" y="6" width="5" height="7" rx="1.5" fill={c.text} />
-          <rect x="4" y="18" width="10" height="31" rx="5" fill={glow ? 'rgb(255 255 255 / 0.18)' : c.nav} />
-          <circle cx="9" cy="71" r="4" fill={glow ? 'rgb(255 255 255 / 0.3)' : c.on} />
-        </>
-      ) : (
-        <>
-          <rect x="8" y="8" width="17" height="6" rx="2" fill={c.text} />
-          <rect x="39" y="6" width="42" height="10" rx="5" fill={glow ? 'rgb(255 255 255 / 0.18)' : c.nav} />
-          <circle cx="108" cy="11" r="4" fill={glow ? 'rgb(255 255 255 / 0.3)' : c.on} />
-        </>
-      )}
-      <g clipPath={`url(#${id}c)`}>{game}</g>
-    </svg>
+    <div className={`p-amb${on ? ' on' : ''}${left ? ' left' : ''}`} aria-hidden="true">
+      <Squircle as="span" radius={14} className="p-amb-page">
+        <span className="p-amb-glow">{src && <img src={src} alt="" draggable={false} />}</span>
+        <span className="p-amb-bar"><i className="logo" /><i className="pill" /><i className="dot" /></span>
+        <Squircle as="span" radius={7} className="p-amb-game">{src && <img src={src} alt="" draggable={false} />}</Squircle>
+      </Squircle>
+    </div>
   );
 }
 function Shot({ art, half }) {
@@ -581,8 +609,10 @@ function Look({ st }) {
         options={[['dark', 'Dark', { look: 'dark', left }], ['light', 'Light', { look: 'light', left }], ['auto', 'Auto', { look: 'dark', left }, { look: 'light', left }]]} />
       <Shots title="Navigation" value={at} onChange={switchNav}
         options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
-      <Shots title="Ambient mode" value={!!st.ambient} onChange={(ambient) => setState({ ambient })}
-        options={[[false, 'Off', { as: Glowing, look, left }], [true, 'On', { as: Glowing, look, left, glow: true }]]} />
+      <Group title="Games">
+        <Toggle name="Ambient mode" note="The game’s colors glow softly around it" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
+        <AmbientShow on={!!st.ambient} left={left} />
+      </Group>
     </>
   );
 }
