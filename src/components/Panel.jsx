@@ -4,14 +4,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
-import { Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
-import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
+import { Search01Icon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Avatar, AvatarImg, Icon, Logo, Name, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
 import { Thumb } from './GameCard.jsx';
 import { switchNav } from '../navMove.js';
-import { useLight } from '../theme.js';
+import { TEXT_ZOOM, textLevel, useLight } from '../theme.js';
 import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
 import { useFriends } from '../friends.js';
@@ -557,19 +557,22 @@ function Drawing({ look, left, mark, className }) {
     </svg>
   );
 }
-// Ambient mode as it looks: a game on Julio's, and with it on, the game's own picture
-// blurred into a glow around it (the way the player makes it).
+// Ambient mode as it looks: a close-up of a game's top left corner, the logo and links over
+// it, and with it on, the game's own picture blurred out behind everything (the player's
+// own recipe: the picture scaled up and blurred, the links see-through white so it tints them).
 const AMBIENT_GAMES = ['slime-rancher', 'minecraft', 'paper-io-2', 'slope'];
-function AmbientShow({ on, left }) {
+function AmbientShow({ on }) {
   const data = useGames();
-  const game = AMBIENT_GAMES.map((x) => data?.bySlug[x]).find((g) => g?.banner);
-  const src = game?.banner;
+  const src = AMBIENT_GAMES.map((x) => data?.bySlug[x]).find((g) => g?.banner)?.banner;
   return (
-    <div className={`p-amb${on ? ' on' : ''}${left ? ' left' : ''}`} aria-hidden="true">
+    <div className={`p-amb${on ? ' on' : ''}`} aria-hidden="true">
       <Squircle as="span" radius={14} className="p-amb-page">
         <span className="p-amb-glow">{src && <img src={src} alt="" draggable={false} />}</span>
-        <span className="p-amb-bar"><i className="logo" /><i className="pill" /><i className="dot" /></span>
-        <Squircle as="span" radius={7} className="p-amb-game">{src && <img src={src} alt="" draggable={false} />}</Squircle>
+        <span className="p-amb-bar">
+          <Logo height={26} />
+          <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={Search01Icon} size={15} /></span>
+        </span>
+        <Squircle as="span" radius={10} className="p-amb-game">{src && <img src={src} alt="" draggable={false} />}</Squircle>
       </Squircle>
     </div>
   );
@@ -604,16 +607,16 @@ function Look({ st }) {
   const at = st.navPosition;
   const left = at === 'left';
   return (
-    <>
+    <div className="p-look">
       <Shots title="Theme" value={st.theme} onChange={(theme) => setState({ theme })}
         options={[['dark', 'Dark', { look: 'dark', left }], ['light', 'Light', { look: 'light', left }], ['auto', 'Auto', { look: 'dark', left }, { look: 'light', left }]]} />
       <Shots title="Navigation" value={at} onChange={switchNav}
         options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
       <Group title="Games">
         <Toggle name="Ambient mode" note="The game’s colors glow softly around it" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
-        <AmbientShow on={!!st.ambient} left={left} />
+        <AmbientShow on={!!st.ambient} />
       </Group>
-    </>
+    </div>
   );
 }
 
@@ -819,16 +822,18 @@ function Privacy({ st, onClose }) {
 
 // Text size, the way a phone shows it: a bit of Julio's at the size you pick, over a slider
 // from a small A to a big one. The page's own big-text style sizes the sample.
-function TextSize({ big, onChange }) {
+function TextSize({ level, onChange }) {
   const track = useRef(null);
+  const last = TEXT_ZOOM.length - 1;
   const pick = (e) => {
     const r = track.current.getBoundingClientRect();
-    const want = e.clientX > r.left + r.width / 2;
-    if (want !== big) onChange(want);
+    const at = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * last);
+    if (at !== level) onChange(at);
   };
   const key = (e) => {
-    if (['ArrowRight', 'ArrowUp'].includes(e.key)) { e.preventDefault(); onChange(true); }
-    if (['ArrowLeft', 'ArrowDown'].includes(e.key)) { e.preventDefault(); onChange(false); }
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); onChange(e.key === 'Home' ? 0 : last); }
+    else if (step) { e.preventDefault(); onChange(Math.max(0, Math.min(last, level + step))); }
   };
   return (
     <>
@@ -837,14 +842,16 @@ function TextSize({ big, onChange }) {
       </div>
       <div className="p-size">
         <span className="p-size-a" aria-hidden="true">A</span>
-        <div ref={track} className="p-size-track" role="slider" tabIndex={0} aria-label="Text size" aria-valuemin={0} aria-valuemax={1} aria-valuenow={big ? 1 : 0} aria-valuetext={big ? 'Large' : 'Normal'}
+        <div ref={track} className="p-size-track" role="slider" tabIndex={0} aria-label="Text size" aria-valuemin={0} aria-valuemax={last} aria-valuenow={level}
+          aria-valuetext={level ? `${Math.round(TEXT_ZOOM[level] * 100)}%` : 'Normal'}
           onKeyDown={key}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e); }}
           onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) pick(e); }}>
           <span className="p-size-line" />
-          <span className="p-size-tick" style={{ left: 0 }} />
-          <span className="p-size-tick" style={{ left: '100%' }} />
-          <motion.span className="p-size-knob" initial={false} animate={{ left: big ? '100%' : '0%' }} transition={spring} />
+          {TEXT_ZOOM.map((_, i) => <span key={i} className="p-size-tick" style={{ left: `${(i / last) * 100}%` }} />)}
+          <motion.span className="p-size-knob" initial={false} animate={{ left: `${(level / last) * 100}%` }} transition={spring}>
+            <span><Squircle as="span" radius={11} /></span>
+          </motion.span>
         </div>
         <span className="p-size-a big" aria-hidden="true">A</span>
       </div>
@@ -856,7 +863,7 @@ function Comfort({ st }) {
   return (
     <>
       <Group title="Text size">
-        <TextSize big={!!st.bigText} onChange={(bigText) => setState({ bigText })} />
+        <TextSize level={textLevel(st.bigText)} onChange={(bigText) => setState({ bigText })} />
       </Group>
       <Group>
         <Toggle name="Higher contrast" on={st.contrast} onChange={(contrast) => setState({ contrast })} />

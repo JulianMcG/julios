@@ -142,12 +142,39 @@
 .p-both { display: flex; justify-content: space-between; gap: 12px; }
 
 /* ---------- Comfort settings ---------- */
-.big-text :is(.card-name, .row-head h2, .nav-item:not(.side-tab) .nav-label, .see-all .lbl, .chip .lbl, .taste .lbl, .menu-item .lbl, .side-tab-name, .p-words, .p-group h3, .p-note, .p-pick .lbl, .p-soon p, .flow-desc, .flow-kicker, .spotlight-sub) { zoom: 1.14; }
-.big-text .side-tab-name { zoom: 1.05; }
+.big-text :is(.card-name, .row-head h2, .nav-item:not(.side-tab) .nav-label, .see-all .lbl, .chip .lbl, .taste .lbl, .menu-item .lbl, .side-tab-name, .p-words, .p-group h3, .p-note, .p-pick .lbl, .p-soon p, .flow-desc, .flow-kicker, .spotlight-sub) { zoom: var(--text-zoom, 1.14); }
+.big-text .side-tab-name { zoom: calc(1 + (var(--text-zoom, 1.14) - 1) * 0.36); }
 .calm .thumb-wrap { transform: none !important; }
 .calm .app *, .calm .panel * { transition-duration: 0.01ms !important; }
-.contrast { --muted: #b6b7be; --text-2: #e4e4e8; --text-4: #a5a6ae; --outline: rgba(255, 255, 255, 0.34); }
-.contrast[data-theme='light'] { --muted: #45464e; --text-2: #26272c; --text-4: #54555e; --outline: rgba(0, 0, 0, 0.42); }
+/* Higher contrast, like iOS's Increase Contrast: deeper backgrounds, brighter words, and an
+   outline on everything you can press or that sits on a card (squircles get theirs in ui.jsx) */
+.contrast, .contrast[data-theme] .player, .contrast[data-theme] .flow-panel {
+  --ink: 255 255 255; --page: 0 0 0; --strong: #fff;
+  --bg: #000; --surface: #121215; --surface-2: #3b3b43; --line: #5c5d65; --edge: #7b7c84; --outline: rgba(255, 255, 255, 0.62);
+  --text: #fff; --text-2: #f4f4f6; --muted: #d3d4da; --text-4: #a9aab2;
+  --icon-stroke: rgb(255 255 255 / 0.45);
+}
+.contrast[data-theme='light'] {
+  --ink: 0 0 0; --page: 255 255 255; --strong: #000;
+  --bg: #fff; --surface: #f2f2f5; --surface-2: #d3d3da; --line: #7d7e86; --edge: #5f6068; --outline: rgba(0, 0, 0, 0.7);
+  --text: #000; --text-2: #111216; --muted: #34353c; --text-4: #50515a;
+  --icon-stroke: rgb(0 0 0 / 0.4);
+}
+.contrast .p-row + .p-row, .contrast .p-pass + .p-row, .contrast .p-size-show { border-color: rgb(var(--ink) / 0.4); }
+.contrast .p-switch { background: rgb(var(--ink) / 0.3); }
+.contrast .p-switch.on { background: #30d158; }
+.contrast[data-theme='light'] .p-switch.on { background: #248a3d; }
+.contrast .p-row .p-pick { background: rgb(var(--ink) / 0.14); }
+.contrast .p-row .p-pick .nav-active-fill { background: rgb(var(--ink) / 0.34); }
+.contrast[data-theme='light'] .p-row .p-pick .nav-active-fill { background: #fff; }
+.contrast .p-size-line { background: rgb(var(--ink) / 0.4); }
+.contrast .p-size-tick { background: rgb(var(--ink) / 0.7); }
+.contrast .p-size-knob > span > span, .contrast .p-knob-in > span { box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.55), 0 1px 4px rgb(0 0 0 / 0.3); }
+.contrast :is(.fav-circle, .p-edit, .together-btn, .p-face, .p-change-pic) { box-shadow: inset 0 0 0 1.5px var(--outline); }
+.contrast .avatar::after { box-shadow: inset 0 0 0 1.5px rgb(var(--ink) / 0.55); }
+.contrast .frame-inner { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55); }
+.contrast .p-links button { color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.contrast :focus-visible { outline-width: 3px; }
 /* an edge, so a drawing doesn't melt into a panel of the same colour */
 .p-shot { padding: 1px; background: rgb(var(--ink) / 0.16); box-shadow: none; }
 .p-shot svg { inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); border-radius: 12px; }
@@ -857,7 +884,7 @@
 .p-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; margin: 26px 0 4px; }
 .p-links button { font-size: 13.5px; color: var(--muted); transition: color 0.15s; }
 .p-links button:hover { color: var(--text); }
-.big-text .p-links button { zoom: 1.14; }
+.big-text .p-links button { zoom: var(--text-zoom, 1.14); }
 
 /* Comfort's text size: a sample, then a slider from a small A to a big one */
 .p-size-show { padding: 16px 0 14px; border-bottom: 1px solid rgb(var(--ink) / 0.07); }
@@ -869,8 +896,11 @@
 .p-size-a.big { font-size: 22px; }
 .p-size-track { position: relative; flex: 1; height: 32px; margin: 0 12px; cursor: pointer; touch-action: none; }
 .p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ink) / 0.12); }
-.p-size-tick { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; border-radius: 1px; background: rgb(var(--ink) / 0.25); }
-.p-size-knob { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.08); }
+.p-size-tick { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: rgb(var(--ink) / 0.25); }
+.p-size-knob { position: absolute; top: 50%; width: 35px; height: 22px; margin: -11px 0 0 -17.5px; }
+.p-size-knob > span { display: block; width: 100%; height: 100%; }
+.p-size-knob > span > span { display: block; width: 100%; height: 100%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
+.p-size-track { margin: 0 18px; }
 
 /* the two-choice pickers in a settings row: a brighter pill for the one picked */
 .p-row .p-pick { background: rgb(var(--ink) / 0.08); }
@@ -878,25 +908,16 @@
 [data-theme='light'] .p-row .p-pick .nav-active-fill { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.14), 0 0 0 0.5px rgb(0 0 0 / 0.06); }
 .p-row .p-pick button.on .lbl { font-weight: 500; }
 
-/* Look: ambient mode shown on a little game page */
+/* Look: ambient mode, as a close-up of a game's top left corner (the player is always dark).
+   As tall as the Navigation pictures (a third of the column, less their ring), as wide as the box. */
+.p-look { container-type: inline-size; }
 .p-amb { padding: 2px 0 14px; }
-.p-amb-page { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.1); isolation: isolate; }
-.p-amb-glow { position: absolute; inset: -12%; opacity: 0; transition: opacity 0.5s ease; }
-.p-amb-glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(22px) saturate(1.6) brightness(0.9); }
-.p-amb.on .p-amb-glow { opacity: 0.85; }
-[data-theme='light'] .p-amb.on .p-amb-glow { opacity: 0.6; }
-.p-amb-bar { position: absolute; left: 0; right: 0; top: 0; height: 17%; display: flex; align-items: center; justify-content: space-between; padding: 0 5%; }
-.p-amb-bar i { display: block; border-radius: 99px; background: rgb(var(--ink) / 0.14); transition: background 0.5s ease; }
-.p-amb-bar .logo { width: 13%; height: 26%; border-radius: 3px; background: var(--text); }
-.p-amb-bar .pill { width: 30%; height: 46%; }
-.p-amb-bar .dot { width: 5.5%; aspect-ratio: 1; height: auto; background: rgb(var(--ink) / 0.24); }
-.p-amb.on .p-amb-bar .pill, .p-amb.on .p-amb-bar .dot { background: rgb(255 255 255 / 0.22); }
-.p-amb-game { position: absolute; left: 3%; right: 3%; top: 17%; bottom: 4.5%; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15); }
-.p-amb-game img { width: 100%; height: 100%; object-fit: cover; }
-/* with the nav on the left, the page sits beside it */
-.p-amb.left .p-amb-bar { right: auto; bottom: 0; width: 13%; height: auto; flex-direction: column; justify-content: space-between; padding: 12% 0; }
-.p-amb.left .p-amb-bar .logo { width: 34%; height: auto; aspect-ratio: 0.8; }
-.p-amb.left .p-amb-bar .pill { width: 52%; height: 34%; margin-bottom: auto; margin-top: 12%; }
-.p-amb.left .p-amb-bar .dot { width: 34%; }
-.p-amb.left .p-amb-game { left: 13%; top: 4.5%; }
+.p-amb-page { position: relative; display: block; height: calc(100cqw / 3 - 7px); min-height: 86px; overflow: hidden; background: #101115; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); isolation: isolate; color: #fff; }
+.p-amb-glow { position: absolute; left: -30%; top: -90%; width: 360%; opacity: 0; transition: opacity 0.6s ease; }
+.p-amb-glow img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transform: scale(1.18, 1.4); transform-origin: 0 0; filter: blur(48px) saturate(1.5); }
+.p-amb.on .p-amb-glow { opacity: 1; }
+.p-amb-bar { position: absolute; left: 18px; top: 0; height: 48px; display: flex; align-items: center; gap: 28px; white-space: nowrap; }
+.p-amb-bar .p-amb-links { display: flex; align-items: center; gap: 16px; font-size: 13px; color: rgb(255 255 255 / 0.6); }
+.p-amb-game { position: absolute; left: 7px; top: 48px; width: 290%; aspect-ratio: 16 / 9; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08); }
+.p-amb-game img { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
 .p-row .p-knob > .p-knob-in { background: none; }
