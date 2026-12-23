@@ -116,6 +116,12 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const barRef = useRef(null);
   const bgRef = useRef(null);
   const [ghost, setGhost] = useState(null);       // the nav pill, travelling with the links as it fades
+  // In the sidebar the bar's pill sits right where the page's was, so it starts out looking
+  // like the page's (its stroke, and the highlight on the page's tab), and fades into the
+  // player's own look as the game opens; on close it fades back, so the page's nav takes
+  // over with nothing snapping. `asPage` is the page's tab while it looks like the page's.
+  const pageTab = () => document.querySelector('.nav .side-tab.on')?.dataset.navId || null;
+  const [asPage, setAsPage] = useState(() => (side && !swap ? pageTab() || 'none' : null));
   const ghostRef = useRef(null);
 
   // The pill travels with the links to their place in the bar, fading as it goes
@@ -194,6 +200,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
+    // (a frame later, so the page's look is drawn first and then fades)
+    requestAnimationFrame(() => requestAnimationFrame(() => setAsPage(null)));
     actions.played(counts);
     if (game.emulation && getState().remember !== false) markPlayed(game.slug);   // (not when they've turned history off)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,10 +273,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const sidePill = bar.querySelector('.side-tabs'), pagePill = pageNav.querySelector('.side-tabs');
     if (light && sidePill && pagePill) {
       melt(sidePill, 'backgroundColor', paint(pagePill, 'backgroundColor'), paint(sidePill, 'backgroundColor'));
-      // its outline, drawn beside it, is a dark line
-      const at = sidePill.getBoundingClientRect();
-      [...bar.querySelectorAll('svg')].filter((s) => !sidePill.contains(s) && Math.abs(s.getBoundingClientRect().top - at.top) < 2 && Math.abs(s.getBoundingClientRect().height - at.height) < 3)
-        .forEach((s) => melt(s, 'opacity', 0, 1));
+      // (its outline fades from the page's colour itself: see `asPage`)
     }
     // in the sidebar the bar's pill sits exactly where the page's does, so it
     // simply stays (and turns back to the page colours); no stand-in needed
@@ -367,6 +372,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       anim = frame.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
     }
     handOff('close');
+    if (side) setAsPage(pageTab() || 'none');
     anim.finished.then(onClosed).catch(onClosed);
   }, [closing]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -586,7 +592,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       <motion.header
         ref={barRef}
         onClick={barClicked}
-        className={`player-bar${side ? ' player-side' : ''}${immersive ? ' floating' : ''}${glow ? ' glow' : ''}`}
+        className={`player-bar${side ? ' player-side' : ''}${immersive ? ' floating' : ''}${glow ? ' glow' : ''}${asPage && light ? ' as-page' : ''}`}
         initial={false}
         animate={side ? { opacity: showBar ? 1 : 0, x: showBar ? 0 : -SIDE, y: 0 } : { opacity: showBar ? 1 : 0, y: showBar ? 0 : -BAR, x: 0 }}
         transition={{ duration: 0.25 }}
@@ -595,12 +601,14 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         {side ? (
           <SideTabs
             items={navItems(user)}
-            active={null}
+            active={asPage && asPage !== 'none' ? asPage : null}
             highlightId="player-active"
             collapse={!!closing}
-            // with the game's ambient light on, the nav uses the controls' glass look
-            border={glow ? '#ffffff' : '#202228'}
-            borderOpacity={glow ? 0.05 : 1}
+            fade={closing ? CLOSE_MS : OPEN_MS}
+            // the page's stroke while it stands in for the page's nav; with the game's
+            // ambient light on, the controls' glass look
+            border={asPage && light ? '#e3e3e8' : glow ? '#ffffff' : '#202228'}
+            borderOpacity={asPage ? 1 : glow ? 0.05 : 1}
             onSelect={(it) => (it.id === 'search' ? setSpot(true) : onNavigate(it.path))} />
         ) : (
         <nav className="player-links">

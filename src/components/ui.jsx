@@ -14,13 +14,13 @@ import { VERIFIED } from '../names.js';
 // With Higher contrast on, every squircle gets an outline, like iOS's Increase Contrast:
 // the colour of the text around it (white on dark, black on light), a little see-through.
 // (`stroke={false}` leaves one bare; the game icons keep their own hairline, made stronger.)
-export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border: own, borderOpacity: ownOpacity = 1, stroke = true, as: Tag = 'div', ...rest }, outer) {
+export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border: own, borderOpacity: ownOpacity = 1, stroke = true, fade = 0, as: Tag = 'div', ...rest }, outer) {
   const ref = useRef(null);
   const hc = useStore((s) => s.contrast) && stroke;
   const border = hc && own !== 'currentColor' ? 'currentColor' : own;
   const borderOpacity = hc && own !== 'currentColor' ? 0.55 : ownOpacity;
   const corners = typeof radius === 'number' ? { radius, smoothing } : Object.fromEntries(Object.entries(radius).map(([k, n]) => [k, { radius: n, smoothing }]));
-  useCorners(ref, corners, border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined);
+  useCorners(ref, corners, border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined, fade);
   const outerRef = useRef(outer);
   outerRef.current = outer;
   const setRef = useCallback((el) => {
@@ -38,7 +38,7 @@ export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 
 // drawing with Lisse's own parts, but only measures when the size really changes
 // (Lisse's shared resize watcher, which reads everything first and then writes)
 // and redraws from that measurement when the corners or the stroke change.
-function useCorners(ref, corners, effects) {
+function useCorners(ref, corners, effects, fade = 0) {
   const key = JSON.stringify(corners) + '|' + JSON.stringify(effects ?? null);
   const opts = useRef({ corners, effects });
   opts.current = { corners, effects };
@@ -77,10 +77,11 @@ function useCorners(ref, corners, effects) {
       st.current = null;
     };
   }, [ref, !!effects]); // eslint-disable-line react-hooks/exhaustive-deps
-  // new corners or a new stroke colour: redraw at the size already measured. A stroke that
-  // only changes colour, from one hex colour to another (as the nav pill's does when a
-  // game opens in light mode), fades over 0.6s like the pill's background does, rather
-  // than snapping: Lisse sets it as an SVG attribute, which CSS can't be relied on to fade.
+  // new corners or a new stroke colour: redraw at the size already measured. With `fade`
+  // (ms), a stroke that only changes colour, from one hex colour to another (as the game
+  // bar's pill does as a game opens from the light page), fades over that time with the
+  // pill's background, rather than snapping: Lisse sets it as an SVG attribute, which CSS
+  // can't fade.
   const was = useRef(effects);
   useLayoutEffect(() => {
     const s = st.current;
@@ -88,11 +89,11 @@ function useCorners(ref, corners, effects) {
     was.current = effects;
     if (!s) return undefined;
     const a = hex(from?.color), b = hex(to?.color);
-    if (!a || !b || a.join() === b.join() || from.width !== to.width || matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(s, true); return undefined; }
+    if (!fade || !a || !b || (a.join() === b.join() && from.opacity === to.opacity) || from.width !== to.width || matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(s, true); return undefined; }
     let raf = 0;
     const t0 = performance.now();
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / 600), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;   // ease in-out
+      const k = Math.min(1, (now - t0) / fade), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;   // ease in-out
       const mix = a.map((v, i) => Math.round(v + (b[i] - v) * e));
       const op = from.opacity + (to.opacity - from.opacity) * e;
       opts.current = { corners: opts.current.corners, effects: { ...effects, innerBorder: { ...to, color: `rgb(${mix.join(',')})`, opacity: op } } };
