@@ -5,7 +5,7 @@ import { Icon, Squircle } from '../components/ui.jsx';
 import { SearchIcon } from '../components/Nav.jsx';
 import { search, useGames } from '../data.js';
 import { handOff } from '../searchHandoff.js';
-import { pickedFromSearch } from '../searched.js';
+import { pickedFromSearch, remember } from '../searched.js';
 
 const MAX = 8;
 
@@ -48,6 +48,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
   // the search page's bar flies in from where this pill is; this one goes at once
   const pill = useRef(null);
   const toPage = () => {
+    remember(q);
     handOff(pill.current);
     if (pill.current?.parentElement) pill.current.parentElement.style.visibility = 'hidden';
     onSearchPage(q);
@@ -62,7 +63,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
     else if (e.key === 'Enter') {
       e.preventDefault();
       if (e.metaKey || e.ctrlKey || !picked) toPage();
-      else { pickedFromSearch(picked.slug); onPick(picked.slug); }
+      else { pickedFromSearch(picked.slug); remember(q); onPick(picked.slug); }
     }
   };
 
@@ -123,7 +124,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
                         aria-selected={i === sel}
                         className={`spotlight-item${i === sel ? ' on' : ''}`}
                         onPointerMove={() => setSel(i)}
-                        onClick={() => { pickedFromSearch(g.slug); onPick(g.slug); }}
+                        onClick={() => { pickedFromSearch(g.slug); remember(q); onPick(g.slug); }}
                       >
                         <Thumb game={g} size={THUMB} />
                         <span className="spotlight-name lbl">{g.name}</span>

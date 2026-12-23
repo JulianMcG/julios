@@ -1,44 +1,48 @@
 // What people find through search. Opening a game from a search (the search page or
 // the search over a game) counts it once a day for everyone's "What people are
 // searching for", by account or by this browser's random guest id, never the words
-// typed. It's also kept in this browser alone as your recent searches.
+// typed. The words you search are kept in this browser alone, as your search history.
 import { useEffect, useState } from 'react';
 import { ask } from './account.js';
 import { getState } from './store.js';
 import { guest } from './trending.js';
 import { EMULATOR } from './emulations.js';
 
-const RECENT = 'julios-recent-searches', MAX_RECENT = 12;
-const readRecent = () => { try { const v = JSON.parse(localStorage.getItem(RECENT) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const HISTORY = 'julios-search-history', MAX_HISTORY = 10;
+const readHistory = () => { try { const v = JSON.parse(localStorage.getItem(HISTORY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const saveHistory = (list) => {
+  try { if (list.length) localStorage.setItem(HISTORY, JSON.stringify(list)); else localStorage.removeItem(HISTORY); } catch { /* private mode */ }
+  window.dispatchEvent(new Event('julios-history'));
+};
 const told = new Set();
 
 export function pickedFromSearch(slug) {
   if (!slug || slug === EMULATOR || slug.startsWith('emu-')) return;
   const s = getState();
   if (!s.remember && !s.user) return;        // (keeping no history means none of this either)
-  try {
-    localStorage.setItem(RECENT, JSON.stringify([slug, ...readRecent().filter((x) => x !== slug)].slice(0, MAX_RECENT)));
-    window.dispatchEvent(new Event('julios-recent'));
-  } catch { /* private mode */ }
   if (told.has(slug) || (!s.user && !guest)) return;
   told.add(slug);
   ask('searched', 'POST', { guest, slug }).catch(() => told.delete(slug));
 }
 
-export function clearRecent() {
-  try { localStorage.removeItem(RECENT); } catch { /* */ }
-  window.dispatchEvent(new Event('julios-recent'));
+// your search history: the words you searched, kept in this browser alone
+export function remember(term) {
+  const t = String(term || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (t.length < 2 || !getState().remember) return;
+  saveHistory([t, ...readHistory().filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, MAX_HISTORY));
 }
+export const forget = (term) => saveHistory(readHistory().filter((x) => x !== term));
+export const clearHistory = () => saveHistory([]);
 
-export function useRecent(data) {
-  const [list, setList] = useState(readRecent);
+export function useHistory() {
+  const [list, setList] = useState(readHistory);
   useEffect(() => {
-    const up = () => setList(readRecent());
-    window.addEventListener('julios-recent', up);
+    const up = () => setList(readHistory());
+    window.addEventListener('julios-history', up);
     window.addEventListener('storage', up);
-    return () => { window.removeEventListener('julios-recent', up); window.removeEventListener('storage', up); };
+    return () => { window.removeEventListener('julios-history', up); window.removeEventListener('storage', up); };
   }, []);
-  return list.map((x) => data.bySlug[x]).filter(Boolean);
+  return list;
 }
 
 let last = [];

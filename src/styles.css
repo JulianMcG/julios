@@ -487,6 +487,12 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 }
 .chip:hover { background: rgb(var(--ink) / 0.06); color: var(--strong); }
 .search-wrap + .row { margin-top: 48px; }
+.s-history .chips { margin: 0; }
+.h-chip { display: inline-flex; align-items: center; height: 30px; padding: 0; }
+.h-chip .h-go { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 4px 0 12px; color: inherit; }
+.h-chip .h-go > svg { color: var(--muted); }
+.h-chip .h-x { display: grid; place-items: center; width: 26px; height: 100%; padding-right: 4px; color: var(--muted); }
+.h-chip .h-x:hover { color: var(--strong); }
 
 /* ---------- Player ---------- */
 .player { position: fixed; inset: 0; z-index: 40; }
