@@ -40,7 +40,7 @@ const CompassFilled = [
 // door, stem, needle) and look small. So in the sidebar Home and the compass are
 // drawn a little larger and Search a little smaller (sideSize), and even() keeps
 // every line the same thickness on screen whatever the size.
-const even = (stroke, it) => stroke * 21 / (it.sideSize || 21);
+export const even = (stroke, it) => stroke * 21 / (it.sideSize || 21);
 
 export function navItems(user) {
   return [

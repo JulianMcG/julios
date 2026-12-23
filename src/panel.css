@@ -943,21 +943,25 @@
 /* buttons in a settings row: as tall as a switch, and rounded to match the box (see Panel.jsx) */
 .p-row .p-btn.in-row { height: 32px; padding: 0 14px; font-size: 13.5px; }
 
-/* the Theme and Navigation pictures: a close-up of Julio's top left corner, in units of its
-   own width (cqw); a picture is 100 wide and 66.7 tall */
-.p-mini { position: absolute; inset: 0; display: block; overflow: hidden; container-type: inline-size; }
+/* the Theme and Navigation pictures: the site's own parts on a 760px page, scaled to fit */
+.p-mini { position: absolute; inset: 0; display: block; overflow: hidden; }
 .p-mini.half { clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%); }
-.p-mini-logo { position: absolute; left: 7cqw; top: 8.5cqw; display: block; }
-.p-mini-logo img { height: 9.5cqw !important; width: auto !important; }
-.p-mini-pill { position: absolute; left: 50cqw; top: 5cqw; display: flex; padding: 1.6cqw; border-radius: 99px; font-size: 6cqw; line-height: 1; white-space: nowrap; color: var(--mini-soft); }
-.p-mini-pill > span { padding: 3.2cqw 5cqw; border-radius: 99px; }
-.p-mini-pill > .on, .p-mini-tabs > .on { color: var(--mini-text); background: var(--mini-on); }
-.p-mini-games { position: absolute; left: 7cqw; top: 28cqw; width: 140cqw; display: grid; grid-template-columns: repeat(4, 28cqw); gap: 4.5cqw; }
-.p-mini-games img { width: 28cqw; height: 28cqw; border-radius: 7cqw; object-fit: cover; }
-.p-mini.left .p-mini-games { left: 27cqw; top: 7cqw; }
-.p-mini-side { position: absolute; left: 0; top: 0; bottom: 0; width: 22cqw; display: flex; flex-direction: column; align-items: center; gap: 5cqw; padding-top: 6cqw; }
-.p-mini-side .logo-mark { height: 14cqw !important; width: auto !important; display: block; }
-.p-mini-side .logo-mark img { height: 100% !important; width: auto !important; }
-.p-mini-tabs { display: flex; flex-direction: column; gap: 1.6cqw; padding: 1.6cqw; border-radius: 99px; color: var(--mini-soft); }
-.p-mini-tabs > span { display: grid; place-items: center; width: 12.5cqw; height: 12.5cqw; border-radius: 99px; }
-.p-mini-tabs svg { width: 7cqw; height: 7cqw; }
+.p-stage { position: absolute; left: 0; top: 0; display: block; height: 507px; transform-origin: 0 0; overflow: hidden; pointer-events: none;
+  background: var(--bg); color: var(--text); text-align: left; font-size: 16px; }
+.p-stage[data-theme='dark'] {
+  --ink: 255 255 255; --page: 16 17 21; --edge: #202228; --strong: #fff;
+  --bg: #101115; --surface: #1a1a20; --surface-2: #313137; --line: #26272d; --outline: rgba(255, 255, 255, 0.14);
+  --text: #f0f0f1; --text-2: #c4c5cc; --muted: #8d8e96; --text-4: #6b6c75; --icon-stroke: rgb(255 255 255 / 0.1);
+}
+.p-stage * { pointer-events: none; }
+.p-stage .nav-item { display: block; }
+.p-stage-top { position: absolute; left: 0; right: 0; top: 0; height: 102px; padding: 0 var(--gutter); display: flex; align-items: center; }
+.p-stage-top .nav-pill { position: absolute; left: 50%; top: 25px; transform: translateX(-50%); }
+.p-stage-side { position: absolute; left: 0; top: 0; bottom: 0; width: var(--side); display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 22px 0; }
+.p-stage-page { position: absolute; left: 0; right: 0; top: 0; display: block; padding: 108px 0 0 var(--lead); }
+.p-stage-side ~ .p-stage-page { padding-top: 30px; }
+.p-stage .row { display: block; }
+.p-stage .row:first-child { margin-top: 0; }
+.p-stage .row-head h2 { margin: 0; }
+.p-stage .row-scroll { overflow: hidden; }
+.p-shots button { font-size: 12.5px; }

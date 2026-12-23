@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { InformationCircleIcon, Search01Icon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Logo, LogoMark, Name, Squircle } from './ui.jsx';
-import { navItems } from './Nav.jsx';
+import { even, navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
@@ -600,37 +600,78 @@ function AmbientShow({ on, left }) {
     </div>
   );
 }
-// A close-up of Julio's top left corner, made of the real parts: the logo and the nav (the
-// pill along the top, or the sidebar), and the first few game icons under or beside it, big
-// enough to read. Sized in units of its own width (cqw), so it fits any column.
-const MINI_GAMES = ['slope', 'geometry-dash', 'crossy-road', 'temple-run', 'retro-bowl', 'fruit-ninja', 'minecraft', 'cut-the-rope'];
-const MINI_LOOK = {
-  dark: { page: '#101115', pill: '#1a1a20', on: '#313137', edge: '#202228', text: '#f0f0f1', soft: '#c4c5cc', stroke: 'rgb(255 255 255 / 0.1)' },
-  light: { page: '#f5f5f7', pill: '#ffffff', on: '#e6e6eb', edge: '#e3e3e8', text: '#17181c', soft: '#44454d', stroke: 'rgb(0 0 0 / 0.06)' },
-};
+// The Theme and Navigation pictures: Julio's itself, built from the site's own parts at
+// their real sizes (the nav pill or the sidebar, the logo, rows of game cards with their
+// icons, strokes and names) on a 760 × 507 page, then scaled down to fit the picture.
+const STAGE = 760;
+const STAGE_ROWS = [
+  ['Picked for you', ['slope', 'geometry-dash', 'crossy-road', 'temple-run', 'retro-bowl']],
+  ['Trending', ['minecraft', 'fruit-ninja', 'cut-the-rope', 'subway-surfers', '2048', 'stickman-hook']],
+];
+const STAGE_EDGE = { dark: '#202228', light: '#e3e3e8' };
+function useFit() {
+  const ref = useRef(null);
+  const [k, setK] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const fit = () => setK(el.clientWidth / STAGE);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, k];
+}
+const Fill = () => <span className="nav-active"><span className="pill-lean"><Squircle radius={21} className="nav-active-fill" /></span></span>;
 function MiniPage({ look, left, className = '' }) {
   const data = useGames();
-  const c = MINI_LOOK[look];
-  const games = MINI_GAMES.map((x) => data?.bySlug[x]).filter((g) => g?.icon).slice(0, 8);
+  const [box, k] = useFit();
+  const items = navItems(true);
   return (
-    <span className={`p-mini${left ? ' left' : ''} ${className}`} style={{ background: c.page, color: c.text, '--mini-text': c.text, '--mini-soft': c.soft, '--mini-on': c.on }}>
-      {left ? (
-        <span className="p-mini-side">
-          <LogoMark height={20} />
-          <span className="p-mini-tabs" style={{ background: c.pill, boxShadow: `inset 0 0 0 1px ${c.edge}` }}>
-            {navItems(true).map((it, i) => <span key={it.id} className={i ? '' : 'on'}><Icon icon={it.sideIcon || it.icon} size={12} /></span>)}
+    <span ref={box} className={`p-mini ${className}`}>
+      <span className="p-stage" data-theme={look} style={{ width: STAGE, transform: `scale(${k})` }} inert="">
+        {left ? (
+          <span className="p-stage-side">
+            <LogoMark />
+            <Squircle as="span" radius={26} className="nav-pill side-tabs" border={STAGE_EDGE[look]}>
+              {items.map((it, i) => (
+                <span key={it.id} className={`nav-item icon-only side-tab${i ? '' : ' on'}`} style={{ '--s': `${it.sideSize || 21}px` }}>
+                  {!i && <Fill />}
+                  <span className="nav-label side-tab-label">
+                    <span className="side-tab-icon" style={{ display: 'grid' }}>
+                      <Icon icon={i ? it.sideIcon || it.icon : it.sideOn?.icon || it.sideIcon || it.icon} size={it.sideSize || 21} stroke={even(i ? 1.8 : it.sideOn?.stroke ?? 1.8, it)} />
+                    </span>
+                  </span>
+                </span>
+              ))}
+            </Squircle>
           </span>
+        ) : (
+          <span className="p-stage-top">
+            <span className="nav-logo"><Logo light={look === 'light'} /></span>
+            <Squircle as="span" radius={26} className="nav-pill" border={STAGE_EDGE[look]}>
+              {items.map((it, i) => (
+                <span key={it.id} className={`nav-item${i ? '' : ' on'}${it.icon ? ' icon-only' : ''}`}>
+                  {!i && <Fill />}
+                  <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} /> : it.label}</span>
+                </span>
+              ))}
+            </Squircle>
+          </span>
+        )}
+        <span className="p-stage-page" style={{ '--lead': left ? 'calc(var(--side) + 12px)' : 'var(--gutter)' }}>
+          {STAGE_ROWS.map(([title, slugs]) => (
+            <span key={title} className="row">
+              <span className="row-head"><h2>{title}</h2></span>
+              <span className="row-scroll">
+                {slugs.map((x) => data?.bySlug[x]).filter((g) => g?.icon).map((g) => (
+                  <span key={g.slug} className="card"><Thumb game={g} /><span className="card-name">{g.name}</span></span>
+                ))}
+              </span>
+            </span>
+          ))}
         </span>
-      ) : (
-        <>
-          <span className="p-mini-logo"><Logo height={14} light={look === 'light'} /></span>
-          <span className="p-mini-pill" style={{ background: c.pill, boxShadow: `inset 0 0 0 1px ${c.edge}` }}>
-            <span className="on">For You</span><span>Explore</span>
-          </span>
-        </>
-      )}
-      <span className="p-mini-games">
-        {games.map((g) => <img key={g.slug} src={g.icon} alt="" draggable={false} style={{ boxShadow: `inset 0 0 0 1px ${c.stroke}` }} />)}
       </span>
     </span>
   );
