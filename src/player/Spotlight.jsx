@@ -80,8 +80,8 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
         animate={{ opacity: 1, scaleX: 1, scaleY: 1 }}
         exit={{ opacity: 0, scaleX: 0.96, scaleY: 0.94, transition: { duration: 0.12, ease: 'easeIn' } }}
         transition={{
-          scaleX: { type: 'spring', visualDuration: 0.3, bounce: 0.38 },
-          scaleY: { type: 'spring', visualDuration: 0.2, bounce: 0.3 },
+          scaleX: { type: 'spring', visualDuration: 0.24, bounce: 0.38 },
+          scaleY: { type: 'spring', visualDuration: 0.16, bounce: 0.3 },
           opacity: { duration: 0.07 },
         }}
       >
