@@ -215,6 +215,7 @@
 .m-item .m-more { color: var(--muted); }
 .m-item > .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 /* reporting is there when it's needed, but quieter than the rest */
+.m-off, .m-off:hover { opacity: 0.38; background: none; cursor: default; }
 .m-quiet { color: var(--text-2); }
 .m-quiet:hover { color: var(--text); }
 .m-title-only, .m-title-only:hover { background: none; cursor: default; }

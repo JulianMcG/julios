@@ -77,7 +77,7 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
     const row = ctlRow.current;
     if (!row) return;
     const r = row.getBoundingClientRect();
-    setToLeft(r.right + 6 + 260 > window.innerWidth - 8);
+    setToLeft(false);   // always to the right, where its arrow points
     setSubTop(row.offsetTop);
     setSub(true);
   };
@@ -106,6 +106,8 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
     } else close();
   };
   const hasSub = !onControls;   // your own emulated games have a controls menu of their own
+  // a game with nothing written about its controls: the row is there, greyed out
+  const noControls = hasSub && !CONTROLS[game.slug] && !game.controlsNote;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
@@ -163,10 +165,12 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
-            <Item icon={KeyboardIcon} name="Controls" ref={ctlRow} className={`m-item${sub ? ' open' : ''}`} aria-haspopup={hasSub ? 'menu' : undefined} aria-expanded={hasSub ? sub : undefined}
-              onPointerEnter={hasSub ? enterRow : undefined}
+            <Item icon={KeyboardIcon} name="Controls" ref={ctlRow} className={`m-item${sub ? ' open' : ''}${noControls ? ' m-off' : ''}`}
+              aria-haspopup={hasSub && !noControls ? 'menu' : undefined} aria-expanded={hasSub && !noControls ? sub : undefined}
+              aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
+              onPointerEnter={hasSub && !noControls ? enterRow : undefined}
               onPointerLeave={hasSub ? () => clearTimeout(opening.current) : undefined}
-              onClick={() => (onControls ? onControls() : sub ? close() : (stop(), open()))}>
+              onClick={() => { if (noControls) return; if (onControls) onControls(); else if (sub) close(); else { stop(); open(); } }}>
               <Icon icon={toLeft && sub ? ArrowLeft01Icon : ArrowRight01Icon} size={14} stroke={2} className="m-more" />
             </Item>
             <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
