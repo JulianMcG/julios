@@ -75,7 +75,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
         {/* a bright hairline just outside the pill, added to whatever's behind it (plus-lighter),
             so the pill's edge stays clear over dark and busy games alike */}
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} ring={{ color: '#ffffff', opacity: 0.1 }} role="dialog" aria-label="Search games">
+        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} ring={{ color: '#ffffff', opacity: 0.2 }} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field" style={{ height: FIELD }}>
               <Icon icon={SearchIcon} size={18} stroke={2} />

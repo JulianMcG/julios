@@ -38,7 +38,7 @@ export default function Search({ data, q: initial }) {
       <div className="search-wrap">
         {/* the same pill as the search over a game: a Lisse pill with a faint hairline just
             outside it (added to what's behind in dark mode, so the edge stays clear) */}
-        <Squircle radius={28} className="search-box" ring={{ color: light ? '#000000' : '#ffffff', opacity: light ? 0.08 : 0.1 }}>
+        <Squircle radius={28} className="search-box" ring={{ color: light ? '#000000' : '#ffffff', opacity: light ? 0.08 : 0.2 }}>
           <Icon icon={SearchIcon} size={18} stroke={2} />
           <input
             ref={input}
