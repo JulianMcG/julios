@@ -69,13 +69,13 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
         className="spotlight-wrap"
         // opens like a drop of liquid: it starts a little narrow and squat, stretches out
         // wider a touch past its size and settles back, the width a beat behind the height
-        initial={{ opacity: 0, scaleX: 0.82, scaleY: 0.88 }}
+        initial={{ opacity: 0, scaleX: 0.7, scaleY: 0.82 }}
         animate={{ opacity: 1, scaleX: 1, scaleY: 1 }}
         exit={{ opacity: 0, scaleX: 0.96, scaleY: 0.94, transition: { duration: 0.12, ease: 'easeIn' } }}
         transition={{
-          scaleX: { type: 'spring', visualDuration: 0.42, bounce: 0.3 },
-          scaleY: { type: 'spring', visualDuration: 0.32, bounce: 0.24 },
-          opacity: { duration: 0.1 },
+          scaleX: { type: 'spring', visualDuration: 0.3, bounce: 0.38 },
+          scaleY: { type: 'spring', visualDuration: 0.2, bounce: 0.3 },
+          opacity: { duration: 0.07 },
         }}
       >
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
