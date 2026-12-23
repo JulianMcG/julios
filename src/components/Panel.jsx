@@ -271,12 +271,12 @@ function Sheet({ onClose, start = null }) {
   return (
     <div className="panel-layer">
       <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
-      {/* a slight progressive blur over the page: strongest at the panel's edge, fading out
-          across the page. Each step is its own layer, faded on its own (a fading parent would
+      {/* a slight progressive blur over the page: a band along the panel's edge (436px is the
+          panel and its margin), strongest by the panel and gone within about 280px. Each step is its own layer, faded on its own (a fading parent would
           stop its children's blur from seeing the page). */}
       <div className={`panel-blur ${side}`} aria-hidden="true">
         {BLUR_STEPS.map((b, i) => (
-          <motion.span key={i} style={{ backdropFilter: `blur(${b}px)`, WebkitBackdropFilter: `blur(${b}px)`, '--from': `${i * 12}%`, '--to': `${30 + i * 12}%` }}
+          <motion.span key={i} style={{ backdropFilter: `blur(${b}px)`, WebkitBackdropFilter: `blur(${b}px)`, '--to': `${436 + (BLUR_STEPS.length - 1 - i) * 40}px` }}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
         ))}
       </div>
