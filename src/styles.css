@@ -664,8 +664,9 @@ img.icon-img { position: relative; }
 .spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
 .spotlight-body { display: flex; flex-direction: column; position: relative; }
 .spotlight-wrap > svg { mix-blend-mode: plus-lighter; }
-.spotlight-tint { position: absolute; inset: -40px; pointer-events: none; filter: blur(56px);
-  background: radial-gradient(50% 60% at 25% 30%, var(--c0), transparent 75%), radial-gradient(50% 60% at 75% 70%, var(--c1), transparent 75%); }
+/* ambient mode: the pill lets a little of the real ambient light and game behind it
+   through, blurred a long way, so it only takes on a touch of their colour */
+.spotlight.glow { background: rgb(28 29 35 / 0.86); backdrop-filter: blur(60px) saturate(1.4); }
 /* the icon and the words share one grey, size and weight, so they read as one */
 .spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
 .spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }

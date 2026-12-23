@@ -22,7 +22,7 @@ const lastRow = { topLeft: ROW_RADIUS, topRight: ROW_RADIUS, bottomRight: LAST_R
 // Quick search over the game: a plain pill, "Search for games" with the icon on the
 // left, and a short list that opens under it as you type. Enter plays the chosen
 // game; Cmd or Ctrl and Enter (or Enter with no match) goes to the full search page.
-export default function Spotlight({ current, glow, tint, onPick, onSearchPage, onClose }) {
+export default function Spotlight({ current, glow, onPick, onSearchPage, onClose }) {
   const data = useGames();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
@@ -76,13 +76,7 @@ export default function Spotlight({ current, glow, tint, onPick, onSearchPage, o
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
         {/* a bright hairline just outside the pill, added to whatever's behind it (plus-lighter),
             so the pill's edge stays clear over dark and busy games alike */}
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.07} ring={{ color: '#ffffff', opacity: 0.22 }} role="dialog" aria-label="Search games">
-          {/* ambient mode: the game's colours, blurred a long way and faint, so the pill only
-              takes on a little of the game's colour */}
-          {glow && tint && (
-            <motion.div className="spotlight-tint" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 0.13 }} transition={{ duration: 0.4 }}
-              style={{ '--c0': tint[0], '--c1': tint[1] || tint[0] }} />
-          )}
+        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}${glow ? ' glow' : ''}`} ring={{ color: '#ffffff', opacity: 0.2 }} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field" style={{ height: FIELD }}>
               <Icon icon={SearchIcon} size={18} stroke={2} />
