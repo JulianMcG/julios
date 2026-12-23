@@ -191,7 +191,7 @@ export function Sure({ name, note, tip, empty, button = 'Clear', onSure }) {
   return (
     <div className="p-row">
       <Words name={name} note={note} tip={tip} />
-      <Button radius={ROW_BTN} className={`row${sure ? ' sure' : ''}`} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
+      <Button radius={ROW_BTN} className={`in-row${sure ? ' sure' : ''}`} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
     </div>
   );
 }
@@ -444,7 +444,7 @@ function Username({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Username" note={done ? 'Saved' : undefined} tip={tip} />
-        {!checked && <Button radius={ROW_BTN} className="row" disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
+        {!checked && <Button radius={ROW_BTN} className="in-row" disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
       </div>
       {open && (
         <NameForm now={name} button="Save" placeholder="New username" focus onName={async (next) => {
@@ -484,7 +484,7 @@ function Password({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Password" note={note?.done} />
-        <Button radius={ROW_BTN} className="row" onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
+        <Button radius={ROW_BTN} className="in-row" onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
       </div>
       {open && (
         <form onSubmit={submit} noValidate className="j-form">
@@ -498,7 +498,7 @@ function Password({ name }) {
       {(google || canGoogle) && (
         <div className="p-row">
           <Words name={google ? 'Google connected' : 'Google'} note={oops} tip={google ? undefined : 'A way back in if you forget your password'} />
-          {!google && <Button radius={ROW_BTN} className="row" onClick={() => withGoogle(true)}>Connect</Button>}
+          {!google && <Button radius={ROW_BTN} className="in-row" onClick={() => withGoogle(true)}>Connect</Button>}
         </div>
       )}
     </div>
@@ -525,7 +525,7 @@ function DeleteAccount({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Delete account" note={open ? 'Your favorites, stats and username will be gone for good.' : undefined} />
-        <Button radius={ROW_BTN} className="row" onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
+        <Button radius={ROW_BTN} className="in-row" onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
       </div>
       {open && (
         <form onSubmit={submit} noValidate className="j-form">

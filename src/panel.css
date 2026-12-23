@@ -940,7 +940,7 @@
 .big-text .p-tip-bubble { zoom: var(--text-zoom, 1.14); }
 
 /* buttons in a settings row: as tall as a switch, and rounded to match the box (see Panel.jsx) */
-.p-row .p-btn.row { height: 32px; padding: 0 14px; font-size: 13.5px; }
+.p-row .p-btn.in-row { height: 32px; padding: 0 14px; font-size: 13.5px; }
 
 /* the Theme and Navigation pictures: a little Julio's in units of its own width (cqw) */
 .p-mini { position: absolute; inset: 0; display: block; overflow: hidden; container-type: inline-size; }
