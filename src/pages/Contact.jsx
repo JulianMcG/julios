@@ -13,7 +13,7 @@ import { useStore } from '../store.js';
 import { sendMessage } from '../inbox.js';
 
 const swap = { initial: { opacity: 0, y: 10, filter: 'blur(4px)' }, animate: { opacity: 1, y: 0, filter: 'blur(0px)' }, exit: { opacity: 0, y: -10, filter: 'blur(4px)' }, transition: { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] } };
-const TOPICS = [['idea', 'An idea'], ['bug', 'Something’s broken'], ['game', 'About a game'], ['other', 'Something else']];
+const TOPICS = [['idea', 'An idea'], ['bug', 'A bug'], ['game', 'A game'], ['other', 'Something else']];
 const ASK = { idea: 'What should Julio’s have?', bug: 'What happened, and where?', game: 'Which game, and what about it?', other: 'What’s on your mind?' };
 const MAX = 3000;
 const DRAFT = 'julios:contact-draft';     // (kept while the tab is open, so a trip to the Terms doesn't lose it)

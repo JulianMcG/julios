@@ -827,7 +827,7 @@ img.icon-img { position: relative; }
 .c-form { margin-top: 36px; }
 .c-form .p-group:first-child { margin-top: 0; }
 .c-pick { display: flex; width: 100%; }
-.c-pick button { flex: 1; }
+.c-pick button { flex: 1; white-space: nowrap; }
 .legal .c-pick button { height: 36px; padding: 0 10px; }
 .c-text { display: block; width: 100%; min-height: 150px; margin: 0; padding: 14px 0 12px; border: 0; outline: none; resize: none; overflow: hidden;
   background: none; font-size: 16px; line-height: 1.5; color: var(--text); }
