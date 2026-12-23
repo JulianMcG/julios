@@ -36,7 +36,7 @@ const EDIT = [
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 const BOX = 20;       // a settings box's corners
-const BLUR_STEPS = [0.5, 1, 2, 3.5, 5];   // the blur behind the panel, step by step toward it
+const BLUR_STEPS = [1, 2, 4, 7, 12];   // the blur behind the panel, step by step toward it
 const ROW_BTN = 16;   // a row's buttons are pills (32 tall)
 
 export function duration(secs) {
@@ -276,7 +276,7 @@ function Sheet({ onClose, start = null }) {
           stop its children's blur from seeing the page). */}
       <div className={`panel-blur ${side}`} aria-hidden="true">
         {BLUR_STEPS.map((b, i) => (
-          <motion.span key={i} style={{ '--b': `${b}px`, '--from': `${12 + i * 15}%`, '--to': `${40 + i * 15}%` }}
+          <motion.span key={i} style={{ '--b': `${b}px`, '--from': `${i * 12}%`, '--to': `${30 + i * 12}%` }}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
         ))}
       </div>
