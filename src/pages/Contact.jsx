@@ -1,16 +1,14 @@
 // /contact: a message to Julian, without anyone needing an email of their own. It's
-// the third page beside the Terms and the Privacy Policy, and it's made of the site's
-// own pieces: the welcome card's drifting wall of games on top, the nav's gliding
-// pill for what it's about, and the panel's boxes of rows for the message itself.
+// the third page beside the Terms and the Privacy Policy, made of the site's own
+// pieces: the nav's gliding pill for what it's about, and the panel's boxes of rows.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Flag02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-import { Avatar, Icon, Squircle } from '../components/ui.jsx';
-import { Button, Group, WALL, Words } from '../components/Panel.jsx';
+import { Avatar, Icon } from '../components/ui.jsx';
+import { Button, Group, Words } from '../components/Panel.jsx';
+import Head from './LegalHead.jsx';
 import { GlidePills } from '../components/PillGlide.jsx';
-import { Thumb } from '../components/GameCard.jsx';
 import { toast } from '../components/Toast.jsx';
-import { useGames } from '../data.js';
 import { useStore } from '../store.js';
 import { sendMessage } from '../inbox.js';
 
@@ -21,25 +19,6 @@ const MAX = 3000;
 const DRAFT = 'julios:contact-draft';     // (kept while the tab is open, so a trip to the Terms doesn't lose it)
 
 const readDraft = () => { try { return JSON.parse(sessionStorage.getItem(DRAFT)) || {}; } catch { return {}; } };
-
-// the welcome card's wall of games, drifting by behind the title
-function Sky() {
-  const data = useGames();
-  return (
-    <Squircle radius={28} className="c-sky" aria-hidden="true">
-      <div className="j-wall">
-        {WALL.map((row, i) => {
-          const games = row.map((x) => data?.bySlug[x]).filter((g) => g?.icon);
-          return (
-            <div key={i} className="j-row" style={{ animationDuration: `${52 + (i % 4) * 8}s`, animationDirection: i % 2 ? 'reverse' : 'normal' }}>
-              {[...games, ...games, ...games, ...games].map((g, k) => <span key={k} className="j-game"><Thumb game={g} size={84} /></span>)}
-            </div>
-          );
-        })}
-      </div>
-    </Squircle>
-  );
-}
 
 export default function Contact() {
   const user = useStore((s) => s.user);
@@ -83,9 +62,7 @@ export default function Contact() {
 
   return (
     <div className="c-page">
-      <Sky />
-      <h1 className="page-title c-title">Contact us</h1>
-      <p className="p-sum legal-sum c-sum">Found a bug, have an idea, or made a game that’s on here? <b>Every message gets read.</b></p>
+      <Head title="Contact us" sum={<>Found a bug, have an idea, or made a game that’s on here? <b>Every message gets read.</b></>} />
       <AnimatePresence mode="wait" initial={false}>
         {sent ? (
           <motion.div key="sent" className="empty-state c-sent" {...swap}>

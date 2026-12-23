@@ -1,10 +1,12 @@
-// /terms and /privacy: the rules, and what Julio's keeps about you. Plain pages
-// built from the panel's own pieces: its summary line, its boxes of rows, and its
-// sliding pill to switch between the two.
-import { Squircle } from '../components/ui.jsx';
+// /terms, /privacy and /contact: the rules, what Julio's keeps about you, and a way to
+// write in. One centered column each, built from the panel's own pieces: its boxes of
+// rows, and the nav's gliding pill to switch between the three.
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Icon, Squircle } from '../components/ui.jsx';
 import { Words } from '../components/Panel.jsx';
 import { navigate } from '../router.js';
 import Contact from './Contact.jsx';
+import Head from './LegalHead.jsx';
 import { GlidePills } from '../components/PillGlide.jsx';
 
 const UPDATED = 'December 23, 2026';
@@ -109,27 +111,30 @@ const DOCS = {
     ],
   },
 };
-const ORDER = ['terms', 'privacy', 'contact'];
-const TITLE = { contact: 'Contact us' };
+const ORDER = [['terms', 'Terms'], ['privacy', 'Privacy'], ['contact', 'Contact']];
 
 export default function Legal({ doc }) {
   const d = DOCS[doc];
-  const contact = doc === 'contact';
   return (
     <div className="page-inner legal">
-      <GlidePills layout="legal-pick" className="legal-pick" label="Legal" value={doc} onChange={(k) => { if (k !== doc) navigate(`/${k}`, { replace: true }); }}
-        options={ORDER.map((k) => [k, DOCS[k]?.title || TITLE[k]])} />
-      {contact ? <Contact /> : <>
-        <h1 className="page-title">{d.title}</h1>
-        <p className="muted legal-date">Updated {UPDATED}</p>
-        <p className="p-sum legal-sum">{d.sum}</p>
-        {d.sections.map(([h, body]) => (
-          <section key={h} className="legal-sec">
-            <h2>{h}</h2>
-            {body}
-          </section>
-        ))}
-      </>}
+      <div className="legal-col">
+        <GlidePills layout="legal-pick" className="legal-pick" label="Terms, privacy and contact" value={doc} onChange={(k) => { if (k !== doc) { window.scrollTo(0, 0); navigate(`/${k}`, { replace: true }); } }} options={ORDER} />
+        {doc === 'contact' ? <Contact /> : <>
+          <Head title={d.title} sum={d.sum}><p className="muted legal-date">Updated {UPDATED}</p></Head>
+          {d.sections.map(([h, body]) => (
+            <section key={h} className="legal-sec">
+              <h2>{h}</h2>
+              {body}
+            </section>
+          ))}
+          <Squircle radius={20} className="p-box legal-ask">
+            <button type="button" className="p-row p-go" onClick={() => { window.scrollTo(0, 0); navigate('/contact', { replace: true }); }}>
+              <Words name="Still have a question?" note="Send us a message, no email needed" />
+              <Icon icon={ArrowRight01Icon} size={18} />
+            </button>
+          </Squircle>
+        </>}
+      </div>
     </div>
   );
 }
