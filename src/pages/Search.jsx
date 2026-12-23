@@ -1,6 +1,7 @@
 import { useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { take } from '../searchHandoff.js';
 import { pickedFromSearch, useHistory, useSearched } from '../searched.js';
+import { useTrending } from '../trending.js';
 import { useLight } from '../theme.js';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { SearchIcon } from '../components/Nav.jsx';
@@ -71,7 +72,13 @@ export default function Search({ data, q: initial }) {
     openGame(first.slug, thumb?.getBoundingClientRect());
   };
   const history = useHistory(data);
-  const searched = useSearched(data, on);
+  // everyone's searches first; until there are enough, trending games fill the rest
+  const searchedOnly = useSearched(data, on);
+  const trendingNow = useTrending(data, !on);
+  const searched = useMemo(() => {
+    const seen = new Set();
+    return [...searchedOnly, ...trendingNow].filter((g) => !seen.has(g.slug) && seen.add(g.slug)).slice(0, 24);
+  }, [searchedOnly, trendingNow]);
   // a game opened from the results counts as found through search, and goes into your
   // search history
   const fromResults = (e) => {
@@ -122,8 +129,9 @@ export default function Search({ data, q: initial }) {
       ) : (
         <>
           <Row title="Search history" games={history} />
-          {/* everyone's searches from the last day (then the week), refreshed every minute */}
-          <Row title="What other users are searching for" games={searched} empty="Nothing yet. Games people open from a search show up here." />
+          {/* everyone's searches from the last day (then the week), refreshed every minute,
+              topped up with trending games while there are few */}
+          <Row title="What other users are searching for" games={searched} />
         </>
       )}
     </div>
