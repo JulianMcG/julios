@@ -133,11 +133,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     const open = ghost.dir === 'open';
     el.getAnimations().forEach((x) => x.cancel());
-    el.animate(
-      // a white pill goes early, before the names on it have turned white too
-      open ? [{ transform: 'none', opacity: 1 }, ...(light ? [{ opacity: 0, offset: 0.4 }] : []), { transform: moved, opacity: 0 }] : [{ transform: moved, opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: open ? OPEN_MS : CLOSE_MS, easing: open ? EASE_SOFT : EASE, fill: 'forwards' },
-    );
+    el.animate(open ? [{ transform: 'none' }, { transform: moved }] : [{ transform: moved }, { transform: 'none' }],
+      { duration: open ? OPEN_MS : CLOSE_MS, easing: open ? EASE_SOFT : EASE, fill: 'forwards' });
+    // (its fade runs on the same timing as every other colour change, see handOff)
+    el.animate(open ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
+      { duration: open ? OPEN_MS : CLOSE_MS, easing: 'ease', fill: 'forwards' });
   }, [ghost]);
   const iframe = useRef(null);
   const [box, setBox] = useState(() => targetRect(false, side));
@@ -212,22 +212,20 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const opts = { duration: opening ? OPEN_MS : CLOSE_MS, easing: opening ? EASE_SOFT : EASE, fill: opening ? 'none' : 'forwards' };
     const bar = barRef.current;
     const n = navRects();
+    // every colour and fade here runs on this one timing, so on a light page they all
+    // change together (the page, the bar's words and pill, the logo, the controls)
+    const fade = { duration: opening ? OPEN_MS : CLOSE_MS, easing: 'ease', fill: opts.fill };
     // the page fades away behind the game instead of vanishing at once
-    // (on a light page a dark veil passes through a flat grey, so there the page also
-    // softens into a blur and the veil darkens early: light melts into the dark player)
-    const veil = light
-      ? [{ opacity: 0, backdropFilter: 'blur(0px)' }, { opacity: 0.88, backdropFilter: 'blur(14px)', offset: 0.42 }, { opacity: 1, backdropFilter: 'blur(24px)' }]
-      : [{ opacity: 0 }, { opacity: 1 }];
-    bgRef.current?.animate(opening ? veil : [...veil].reverse().map((k) => (k.offset ? { ...k, offset: 1 - k.offset } : k)),
-      { duration: opening ? OPEN_MS : CLOSE_MS, easing: light ? 'cubic-bezier(0.3, 0.7, 0.3, 1)' : 'ease', fill: opening ? 'none' : 'forwards' });
+    bgRef.current?.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], fade);
     // (the whole wrap, not just the pill: the pill's outline is drawn beside it)
     const ctl = moreRef.current;
     if (ctl) {
-      const shown = { opacity: 1, transform: 'none' }, hidden = { opacity: 0, transform: 'scale(0.9)' };
+      const shown = { transform: 'none' }, hidden = { transform: 'scale(0.9)' };
       ctl.animate(opening ? [hidden, shown] : [shown, hidden], { ...opts, duration: opening ? OPEN_MS : CLOSE_MS * 0.7 });
+      ctl.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], fade);
     }
     if (!bar || !n) {
-      if (bar) bar.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], opts);
+      if (bar) bar.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], fade);
       return;
     }
     // measure from a clean state (a previous run may still be moving these)
@@ -237,7 +235,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const pairs = [[bar.querySelector('.nav-logo'), n.logo], [bar.querySelector('.profile-btn'), n.pfp], [bar.querySelector('.bell-btn'), n.bell]];
     bar.querySelectorAll('[data-nav-id]').forEach((el) => {
       const r = n.items[el.dataset.navId];
-      if (!r) el.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], opts);
+      if (!r) el.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], fade);
       else pairs.push([el, r]);
     });
     pairs.forEach(([el, r]) => {
@@ -249,7 +247,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     // step with the page behind: it only shows when the page is light
     const melt = (el, prop, page, own) => {
       if (!el || page === own) return;
-      el.animate(opening ? [{ [prop]: page }, { [prop]: own }] : [{ [prop]: own }, { [prop]: page }], { ...opts, easing: 'ease' });
+      el.animate(opening ? [{ [prop]: page }, { [prop]: own }] : [{ [prop]: own }, { [prop]: page }], fade);
     };
     const paint = (el, prop) => getComputedStyle(el)[prop];
     const pageNav = document.querySelector('.nav');
