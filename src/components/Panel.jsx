@@ -729,6 +729,9 @@ function Privacy({ st, onClose }) {
         <Toggle name="Show when I’m online" on={st.showOnline} onChange={(showOnline) => setState({ showOnline })} />
         <Toggle name="Show what I’m playing" note="And my top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
       </Group>
+      <Group title="Help">
+        <Go name="Contact us" note="Bugs, ideas, or anything else" to="/contact" onClose={onClose} />
+      </Group>
       <Group title="Legal">
         <Go name="Terms of Service" to="/terms" onClose={onClose} />
         <Go name="Privacy Policy" note="What we keep, and what we don’t" to="/privacy" onClose={onClose} />

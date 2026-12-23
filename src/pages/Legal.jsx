@@ -5,8 +5,9 @@ import { motion } from 'motion/react';
 import { Squircle } from '../components/ui.jsx';
 import { Words } from '../components/Panel.jsx';
 import { navigate } from '../router.js';
+import Contact from './Contact.jsx';
 
-const UPDATED = 'December 19, 2026';
+const UPDATED = 'December 23, 2026';
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 
 // a box of rows, like the panel's settings
@@ -41,7 +42,7 @@ const DOCS = {
       </>],
       ['The games', <>
         <p>The games on Julio’s are made by other people and companies, and they own them. We can’t promise every game works, stays up, or suits everyone, and some load things from their own sites, which have their own rules.</p>
-        <p>If a game is broken or shouldn’t be here, use <b>Report a problem</b> in the game’s menu. If you made a game on Julio’s and want it changed or taken down, tell us and we’ll sort it out.</p>
+        <p>If a game is broken or shouldn’t be here, use <b>Report a problem</b> in the game’s menu. If you made a game on Julio’s and want it changed or taken down, <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('/contact'); }}>tell us</a> and we’ll sort it out.</p>
       </>],
       ['Julio’s Emulator', <>
         <p>Julio’s Emulator plays game files that you add yourself. It doesn’t come with any games, and Julio’s doesn’t provide, host or share game files.</p>
@@ -82,6 +83,10 @@ const DOCS = {
         <p>Deleting a save in the Saves menu deletes it from your account too, and deleting your account deletes all of them. Only you can see your saves.</p>
         <p>To find a game’s box art, the emulator looks up its name in a public picture library on GitHub. The emulator itself loads from EmulatorJS, an open-source project, and some of its parts from jsDelivr. Like any site, these see your internet address when they send something to your browser.</p>
       </>],
+      ['When you write to us', <>
+        <p>When you use <b>Report a problem</b> or <b>Contact us</b>, we get an email with what you sent, which game it was about, your username if you’re signed in, your kind of browser, and your rough location (like the city). Your internet address isn’t kept with it.</p>
+        <p>You don’t have to give an email. If you add one so we can reply, we only use it to answer you. Messages are kept for up to 180 days, and the emails are sent through Resend.</p>
+      </>],
       ['Who can see what', <>
         <p>Anyone can see your username, picture and banner. Friends can also see when you’re online, what you’re playing and your top games, unless you turn that off in <b>Account</b>, in your menu. You choose whether anyone can add you.</p>
       </>],
@@ -100,34 +105,38 @@ const DOCS = {
         ]} />
       </>],
       ['Kids', <>
-        <p>If you’re under 13, ask a parent or guardian before making an account. If you think a child’s information is here and shouldn’t be, tell us and we’ll remove it.</p>
+        <p>If you’re under 13, ask a parent or guardian before making an account. If you think a child’s information is here and shouldn’t be, <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('/contact'); }}>tell us</a> and we’ll remove it.</p>
       </>],
     ],
   },
 };
-const ORDER = ['terms', 'privacy'];
+const ORDER = ['terms', 'privacy', 'contact'];
+const TITLE = { contact: 'Contact us' };
 
 export default function Legal({ doc }) {
   const d = DOCS[doc];
+  const contact = doc === 'contact';
   return (
     <div className="page-inner legal">
       <Squircle radius={22} className="p-pick legal-pick" role="group" aria-label="Legal">
         {ORDER.map((k) => (
           <button key={k} type="button" aria-pressed={k === doc} className={k === doc ? 'on' : ''} onClick={() => navigate(`/${k}`, { replace: true })}>
             {k === doc && <motion.span layoutId="legal-pick" className="nav-active" transition={spring}><Squircle radius={17} className="nav-active-fill" /></motion.span>}
-            <span className="lbl">{DOCS[k].title}</span>
+            <span className="lbl">{DOCS[k]?.title || TITLE[k]}</span>
           </button>
         ))}
       </Squircle>
-      <h1 className="page-title">{d.title}</h1>
-      <p className="muted legal-date">Updated {UPDATED}</p>
-      <p className="p-sum legal-sum">{d.sum}</p>
-      {d.sections.map(([h, body]) => (
-        <section key={h} className="legal-sec">
-          <h2>{h}</h2>
-          {body}
-        </section>
-      ))}
+      {contact ? <Contact /> : <>
+        <h1 className="page-title">{d.title}</h1>
+        <p className="muted legal-date">Updated {UPDATED}</p>
+        <p className="p-sum legal-sum">{d.sum}</p>
+        {d.sections.map(([h, body]) => (
+          <section key={h} className="legal-sec">
+            <h2>{h}</h2>
+            {body}
+          </section>
+        ))}
+      </>}
     </div>
   );
 }

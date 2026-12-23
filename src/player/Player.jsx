@@ -11,6 +11,7 @@ import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
 import { EMULATOR, markPlayed } from '../emulations.js';
+import { reportGame } from '../inbox.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
 // while animating, and reverses back into the thumbnail when closed.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -665,7 +666,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   // your own games: the screen filter is a switch in here
                   filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
                   onRestart={restart}
-                  onReport={() => actions.report(counts)}
+                  onReport={() => { actions.report(counts); reportGame(game); }}
                   // your own emulated games have a controls menu of their own
                   onControls={consoleGame ? () => setMenu('controls') : undefined}
                   // and a way to see the walkthrough again

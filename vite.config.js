@@ -21,7 +21,7 @@ const localCloud = (server) => (local ||= (async () => {
       else { await fs.mkdir(path.dirname(f), { recursive: true }); await fs.writeFile(f, data); }
     }
   }
-  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending, POST: h.played }, friends: { POST: h.friends }, picture: { GET: h.picture }, dev: { POST: h.dev } };
+  return { me: { GET: h.load, PUT: h.save }, account: { POST: h.account }, google: { GET: h.google }, trending: { GET: h.trending, POST: h.played }, friends: { POST: h.friends }, picture: { GET: h.picture }, dev: { POST: h.dev }, message: { POST: h.message } };
 })());
 
 // `npm run dev` runs the cloud functions in api/ too, like Vercel does
