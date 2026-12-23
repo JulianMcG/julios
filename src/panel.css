@@ -185,25 +185,37 @@
 
 /* ---------- The ... menu over a game (player/MoreMenu.jsx) ---------- */
 /* 16 outside, 6 in: what's inside is 10 */
-.m-menu { width: 256px; padding: 6px; background: var(--surface); }
-.m-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.m-tile { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; line-height: 14px; color: var(--text-2); transition: color 0.15s; }
-.m-tile:hover, .m-tile.on { color: var(--text); }
-.m-tile.on svg { color: #ff5c72; }
-.m-item { width: 100%; height: 40px; display: flex; align-items: center; gap: 11px; padding: 0 10px; font-size: 14.5px; text-align: left; color: var(--text); transition: background 0.15s; }
+.m-menu { width: 264px; padding: 6px; background: var(--surface); }
+/* the game at the top: its icon sits 8px in from the row's edges, so the row's
+   highlight is concentric with it */
+.m-game { display: flex; align-items: center; gap: 2px; }
+.m-game-info { flex: 1; min-width: 0; height: 52px; display: flex; align-items: center; gap: 11px; padding: 0 8px; text-align: left; transition: background 0.15s; }
+.m-game-info:hover { background: rgb(var(--ink) / 0.07); }
+.m-game-info .thumb-wrap { flex: none; }
+.m-game-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.m-game-name { font-size: 14.5px; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.m-game-kinds { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.m-fav { flex: none; width: 40px; height: 40px; margin-right: 6px; display: grid; place-items: center; border-radius: 50%; color: var(--text-2); transition: background 0.15s, color 0.15s; }
+.m-fav:hover { background: rgb(var(--ink) / 0.07); color: var(--text); }
+.m-fav.on, .m-fav.on:hover { color: #ff5c72; }
+.m-item { width: 100%; height: 36px; display: flex; align-items: center; gap: 11px; padding: 0 10px; font-size: 14px; text-align: left; color: var(--text); transition: background 0.15s; }
 .m-item:hover { background: rgb(var(--ink) / 0.07); }
 .m-item > svg { flex: none; color: var(--text-2); }
-.m-item .p-switch { margin-left: auto; }
+.m-item .p-switch, .m-item .m-more { margin-left: auto; }
+.m-item .m-more { color: var(--muted); }
 .m-item > .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+/* reporting is there when it's needed, but quieter than the rest */
+.m-quiet { color: var(--text-2); }
+.m-quiet:hover { color: var(--text); }
 .m-title-only, .m-title-only:hover { background: none; cursor: default; }
-.m-line { height: 1px; margin: 6px 10px; background: rgb(var(--ink) / 0.08); }
+.m-line { height: 1px; margin: 5px 10px; background: rgb(var(--ink) / 0.06); }
 .p-switch.small { width: 46px; height: 22px; }
 .p-switch.small .p-knob { width: 27px; height: 17px; top: 2.5px; left: 2.5px; }
 .p-switch.small.on .p-knob { transform: translateX(14px); }
 .m-page { max-height: 260px; overflow-y: auto; scrollbar-width: none; padding: 6px 10px 8px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
 .m-page p { margin: 8px 0 0; }
 .m-kinds { font-size: 13px; color: var(--muted); }
-.m-menu :focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 10px; }
+.m-menu :focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 12px; }
 
 /* the heart filling in */
 .m-heart { position: relative; display: grid; place-items: center; }

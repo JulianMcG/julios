@@ -45,11 +45,17 @@ export default function Search({ data, q: initial }) {
     const base = getComputedStyle(w).transform;
     const start = base === 'none' ? '' : base;
     const dx = f.left - r.left, dy = f.top - r.top, sx = f.width / r.width, sy = f.height / r.height;
-    w.animate(
+    // over everything while it flies, the game and the bar closing included
+    w.style.position = 'relative';
+    w.style.zIndex = '100';
+    const fly = w.animate(
       [{ transform: `${start} translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, transformOrigin: '0 0' },
        { transform: start || 'none', transformOrigin: '0 0' }],
       { duration: 460, easing: 'cubic-bezier(0.3, 1.25, 0.45, 1)' },
     );
+    const land = () => { w.style.position = ''; w.style.zIndex = ''; };
+    fly.onfinish = land;
+    fly.oncancel = land;
     w.querySelector('.chips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' });
   }, [on]);
 
