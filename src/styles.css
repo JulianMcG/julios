@@ -661,12 +661,13 @@ img.icon-img { position: relative; }
    the panel every frame it moves */
 .spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
 /* a plain pill in the nav's own colours; the results open under the field, inside it */
-.spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
+.spotlight { display: flex; flex-direction: column; position: relative; }
 .spotlight-body { display: flex; flex-direction: column; position: relative; }
 .spotlight-wrap > svg { mix-blend-mode: plus-lighter; }
-/* ambient mode: the pill lets a little of the real ambient light and game behind it
-   through, blurred a long way, so it only takes on a touch of their colour */
-.spotlight.glow { background: rgb(28 29 35 / 0.86); backdrop-filter: blur(60px) saturate(1.4); }
+/* empty, the pill is glass: what's behind it (the game, its ambient light) shows through,
+   blurred. Once you type and results open, it turns fully solid so they're easy to read */
+.spotlight { background: color-mix(in srgb, var(--surface) 55%, transparent); backdrop-filter: blur(40px) saturate(1.8); transition: background-color 0.16s ease; }
+.spotlight.open { background: var(--surface); }
 /* the icon and the words share one grey, size and weight, so they read as one */
 .spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
 .spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }
