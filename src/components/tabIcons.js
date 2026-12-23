@@ -12,16 +12,20 @@ const fill = (icon, keep = () => true) => icon.filter(([, a], i) => keep(a, i)).
 // (`solid`: the keys of closed shapes cut out whole, like a head, not just traced)
 const cut = (icon, pick, width = 1.7, solid = []) => icon.filter(([, a], i) => pick(a, i)).map(([tag, a]) => [tag, { ...a, key: `cut${a.key}`, style: { stroke: BG, strokeWidth: width, ...(solid.includes(a.key) ? { fill: BG } : null) } }]);
 
-// ---- ID card: Hugeicons' own, with a line closing the person's shoulders along the bottom
-// so it matches the filled one. Selected, the card fills and its little person
-// is cut out whole, its shoulders (an open curve) closed along the bottom into one shape. ----
+// ---- ID card: Hugeicons' card and lines, with the You tab's person (user-02) at half size
+// in place of its own, so the two tabs share one person. Selected, the card fills and
+// that person is cut out whole, as the You tab's filled person is. ----
+const ME = [
+  ['circle', { key: 'p0', cx: '9', cy: '9.1', r: '1.85' }],
+  ['path', { key: 'p1', d: 'M9 13.3C6.5 13.3 5 14.4 5 15.6C5 16.1 5.448 16.6 6 16.6H12C12.552 16.6 13 16.1 13 15.6C13 14.4 11.5 13.3 9 13.3Z' }],
+];
+const CARD = IdCardIcon.filter(([, a]) => ['0', '1', '4'].includes(a.key));
+const idCard = [...CARD, ...ME.map(([tag, a]) => [tag, { ...a, stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }])];
 const idCardOn = [
   ...fill(IdCardIcon, (a) => a.key === '4'),
-  // the lines cut out, and the person cut out whole: head and body, at the outline's own size
-  ...cut(IdCardIcon, (a) => a.key !== '4', 1.7, ['3']).map(([tag, a]) => [tag, a.key === 'cut2' ? { ...a, d: `${a.d}Z`, style: { ...a.style, fill: BG, strokeWidth: LINE } } : a.key === 'cut3' ? { ...a, style: { ...a.style, strokeWidth: LINE } } : a]),
+  ...cut(IdCardIcon, (a) => a.key === '0' || a.key === '1'),
+  ...ME.map(([tag, a]) => [tag, { ...a, key: `cut${a.key}`, style: { stroke: BG, fill: BG, strokeWidth: LINE } }]),
 ];
-
-const idCard = IdCardIcon.map(([tag, a]) => [tag, a.key === '2' ? { ...a, d: `${a.d}Z` } : a]);
 
 // ---- Friends: all three filled. The two behind are drawn whole, then a ring in the
 // highlight's colour around the one in front keeps a gap between them. ----

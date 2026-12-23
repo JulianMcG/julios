@@ -15,6 +15,17 @@ export const PlayerContext = createContext({ openGame: () => {} });
 // themselves instead of a flat background. One that hasn't loaded yet shows its
 // colours first (a still picture: there can be hundreds waiting off screen).
 const seen = new Set();     // icons that have already loaded this visit
+// Load icons ahead of time (for pictures that should appear already drawn): once one is
+// decoded it counts as seen, so it shows straight away with no entrance.
+export function warmIcons(urls) {
+  for (const url of urls) {
+    if (!url || seen.has(url)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    img.decode().then(() => seen.add(url), () => {});
+  }
+}
 // The entrance only plays for an icon you actually waited on: one that came from the
 // browser's cache, or quickly, just appears. How long it took is the browser's own
 // record of fetching that picture (there are hundreds, so keep room for all of them).
@@ -116,13 +127,13 @@ function FreshTab({ game, kind }) {
   );
 }
 
-export function Thumb({ game, size, tag }) {
+export function Thumb({ game, size, tag, eager }) {
   const radius = size ? iconRadius(size) : 12;
   return (
     // the wrapper holds the icon and its 10% stroke together, so they lift as one
     <span className="thumb-wrap" style={size ? { width: size, height: size } : null}>
       <Squircle radius={radius} className="thumb" border="currentColor" style={size ? { width: size, height: size } : null} data-thumb={game.slug}>
-        {game.icon ? <IconImg game={game} lazy /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
+        {game.icon ? <IconImg game={game} lazy={!eager} /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
         {tag}
         <span className="thumb-glare" aria-hidden="true" />
       </Squircle>

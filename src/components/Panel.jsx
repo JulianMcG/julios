@@ -10,7 +10,7 @@ import { even, navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
-import { Thumb } from './GameCard.jsx';
+import { Thumb, warmIcons } from './GameCard.jsx';
 import { switchNav } from '../navMove.js';
 import { TEXT_ZOOM, textLevel, useLight } from '../theme.js';
 import { useGames } from '../data.js';
@@ -204,6 +204,14 @@ export default function Panel({ open, onClose, start }) {
 
 function Sheet({ onClose, start = null }) {
   const st = useStore((s) => s);
+  // the Look tab's pictures: their game icons load as the panel opens, so the pictures
+  // are already drawn by the time the tab is picked
+  const games = useGames();
+  useEffect(() => {
+    if (!games) return;
+    warmIcons(STAGE_ROWS.flatMap(([, x]) => x).map((x) => games.bySlug[x]?.icon));
+    warmIcons([AMBIENT_GAMES.map((x) => games.bySlug[x]).find((g) => g?.banner)?.banner]);
+  }, [games]);
   const [tab, setTab] = useState(start ? 1 : 0);
   const [friend, setFriend] = useState(start);     // whose page is open
   const { friends, incoming, outgoing } = useFriends();
@@ -681,7 +689,7 @@ function MiniPage({ look, left, className = '' }) {
               <span className="row-head"><h2>{title}</h2></span>
               <span className="row-scroll">
                 {slugs.map((x) => data?.bySlug[x]).filter((g) => g?.icon).map((g) => (
-                  <span key={g.slug} className="card"><Thumb game={g} /><span className="card-name">{g.name}</span></span>
+                  <span key={g.slug} className="card"><Thumb game={g} eager /><span className="card-name">{g.name}</span></span>
                 ))}
               </span>
             </span>
