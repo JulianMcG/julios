@@ -1,7 +1,7 @@
 // `start`: the friend whose page it opens on.
 // Your panel: slides in from the side your picture is on. The nav's own tab pill
 // along the top, and one plain page of settings under it at a time.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
@@ -19,7 +19,7 @@ import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 import { PREVIEW, startDemo } from '../demo.js';
-import { PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
+import { GlidePills, PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
 import { TAB_ICONS } from './tabIcons.js';
 
 const TABS = [
@@ -75,14 +75,7 @@ function Pick({ id, name, note, value, options, onChange }) {
   return (
     <div className="p-row">
       <Words name={name} note={note} />
-      <Squircle as="span" radius={18} className="p-pick" role="group" aria-label={name}>
-        {options.map(([v, l]) => (
-          <button key={String(v)} type="button" aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
-            {v === value && <motion.span layoutId={`pick-${id}`} className="nav-active" transition={spring}><Squircle radius={14} className="nav-active-fill" /></motion.span>}
-            <span className="lbl">{l}</span>
-          </button>
-        ))}
-      </Squircle>
+      <GlidePills layout={`pick-${id}`} label={name} value={value} options={options} onChange={onChange} radius={18} fill={14} />
     </div>
   );
 }
@@ -514,10 +507,50 @@ function Drawing({ look, left, mark, className }) {
     </svg>
   );
 }
+// A drawing of a game being played: the bar, and the game under it. With ambient mode on,
+// the game's colors spill out softly around it, as they do on Julio's.
+function Glowing({ look, left, glow }) {
+  const c = INK[look];
+  const id = useId().replace(/:/g, '');
+  const f = left ? { x: 20, y: 5, w: 95, h: 70 } : { x: 6, y: 20, w: 108, h: 55 };
+  const game = (
+    <>
+      <rect x={f.x} y={f.y} width={f.w} height={f.h} fill={`url(#${id}s)`} />
+      <polygon points={`${f.x},${f.y + f.h} ${f.x},${f.y + f.h * 0.74} ${f.x + f.w},${f.y + f.h * 0.4} ${f.x + f.w},${f.y + f.h}`} fill="#2fb563" />
+      <circle cx={f.x + f.w * 0.44} cy={f.y + f.h * 0.52} r="3.6" fill="#ff5d5d" />
+    </>
+  );
+  return (
+    <svg viewBox="0 0 120 80" aria-hidden="true">
+      <defs>
+        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7fd3ff" /><stop offset="1" stopColor="#3577e8" /></linearGradient>
+        <filter id={`${id}b`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" /></filter>
+        <clipPath id={`${id}c`}><rect x={f.x} y={f.y} width={f.w} height={f.h} rx="4" /></clipPath>
+      </defs>
+      <rect width="120" height="80" fill={c.page} />
+      {glow && <g filter={`url(#${id}b)`} opacity={look === 'dark' ? 0.8 : 0.6}>{game}</g>}
+      {left ? (
+        <>
+          <rect x="6.5" y="6" width="5" height="7" rx="1.5" fill={c.text} />
+          <rect x="4" y="18" width="10" height="31" rx="5" fill={glow ? 'rgb(255 255 255 / 0.18)' : c.nav} />
+          <circle cx="9" cy="71" r="4" fill={glow ? 'rgb(255 255 255 / 0.3)' : c.on} />
+        </>
+      ) : (
+        <>
+          <rect x="8" y="8" width="17" height="6" rx="2" fill={c.text} />
+          <rect x="39" y="6" width="42" height="10" rx="5" fill={glow ? 'rgb(255 255 255 / 0.18)' : c.nav} />
+          <circle cx="108" cy="11" r="4" fill={glow ? 'rgb(255 255 255 / 0.3)' : c.on} />
+        </>
+      )}
+      <g clipPath={`url(#${id}c)`}>{game}</g>
+    </svg>
+  );
+}
 function Shot({ art, half }) {
+  const Art = art.as || Drawing;
   return (
     <Squircle as="span" radius={13} className="p-shot">
-      <Drawing {...art} />
+      <Art {...art} />
       {half && <Drawing {...half} className="half" />}
     </Squircle>
   );
@@ -528,7 +561,7 @@ function Shots({ title, value, options, onChange }) {
       <h3>{title}</h3>
       <div className="p-shots">
         {options.map(([v, l, art, half]) => (
-          <button key={v} type="button" aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+          <button key={String(v)} type="button" aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
             <Squircle as="span" radius={18} className="p-shot-ring"><Squircle as="span" radius={16} className="p-shot-gap"><Shot art={art} half={half} /></Squircle></Squircle>
             <span>{l}</span>
           </button>
@@ -546,11 +579,10 @@ function Look({ st }) {
     <>
       <Shots title="Theme" value={st.theme} onChange={(theme) => setState({ theme })}
         options={[['dark', 'Dark', { look: 'dark', left }], ['light', 'Light', { look: 'light', left }], ['auto', 'Auto', { look: 'dark', left }, { look: 'light', left }]]} />
-      <Shots title="Menu" value={at} onChange={switchNav}
+      <Shots title="Navigation" value={at} onChange={switchNav}
         options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
-      <Group title="Games">
-        <Toggle name="Ambient mode" note="A soft glow around the game" on={st.ambient} onChange={actions.toggleAmbient} />
-      </Group>
+      <Shots title="Ambient mode" value={!!st.ambient} onChange={(ambient) => setState({ ambient })}
+        options={[[false, 'Off', { as: Glowing, look, left }], [true, 'On', { as: Glowing, look, left, glow: true }]]} />
     </>
   );
 }
@@ -728,7 +760,7 @@ function Privacy({ st, onClose }) {
         <Group>
           {!off && <Username name={st.user.username} />}
           {!off && <Password name={st.user.username} />}
-          <Sure name={st.user.username} note={stuck ? 'Couldn’t sign out. Check your internet.' : demo ? 'Demo account, on this preview only' : 'Signed in'} button="Sign out" onSure={async () => {
+          <Sure name="Signed in" note={stuck ? 'Couldn’t sign out. Check your internet.' : demo ? 'Demo account, on this preview only' : undefined} button="Sign out" onSure={async () => {
             if (none) actions.signOut();
             else if (!await leave()) { setStuck(true); return; }
             if (!window.location.pathname.startsWith('/play/')) navigate('/explore');
@@ -736,23 +768,56 @@ function Privacy({ st, onClose }) {
         </Group>
       )}
       <Group title="Your activity">
-        <Toggle name="Save what I play" note="Used for your stats and recommendations" on={st.remember} onChange={(remember) => setState({ remember })} />
-        <Sure name="Play history" note="Also clears your stats" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
+        <Toggle name="Save what I play" note="For your stats and picks" on={st.remember} onChange={(remember) => setState({ remember })} />
+        <Sure name="Play history" note="Clears your stats too" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
         <Sure name="Favorites" empty={!st.favorites.length} onSure={() => setState({ favorites: [] })} />
       </Group>
       <Group title="Friends">
         <Pick id="add" name="Who can add me" value={st.whoAdds} onChange={(whoAdds) => setState({ whoAdds })} options={[['all', 'Anyone'], ['none', 'No one']]} />
         <Toggle name="Show when I’m online" on={st.showOnline} onChange={(showOnline) => setState({ showOnline })} />
-        <Toggle name="Show what I’m playing" note="And my top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
-      </Group>
-      <Group title="Help">
-        <Go name="Contact us" note="Bugs, ideas, or anything else" to="/contact" onClose={onClose} />
-      </Group>
-      <Group title="Legal">
-        <Go name="Terms of Service" to="/terms" onClose={onClose} />
-        <Go name="Privacy Policy" note="What we keep, and what we don’t" to="/privacy" onClose={onClose} />
+        <Toggle name="Show what I’m playing" note="Plus your top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
       </Group>
       {st.user && !off && <Group><DeleteAccount name={st.user.username} /></Group>}
+      <nav className="p-links" aria-label="Help and legal">
+        {[['Contact us', '/contact'], ['Terms', '/terms'], ['Privacy', '/privacy']].map(([name, to]) => (
+          <button key={to} type="button" onClick={() => { onClose(); window.scrollTo(0, 0); navigate(to); }}>{name}</button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+// Text size, the way a phone shows it: a bit of Julio's at the size you pick, over a slider
+// from a small A to a big one. The page's own big-text style sizes the sample.
+function TextSize({ big, onChange }) {
+  const track = useRef(null);
+  const pick = (e) => {
+    const r = track.current.getBoundingClientRect();
+    const want = e.clientX > r.left + r.width / 2;
+    if (want !== big) onChange(want);
+  };
+  const key = (e) => {
+    if (['ArrowRight', 'ArrowUp'].includes(e.key)) { e.preventDefault(); onChange(true); }
+    if (['ArrowLeft', 'ArrowDown'].includes(e.key)) { e.preventDefault(); onChange(false); }
+  };
+  return (
+    <>
+      <div className="p-size-show" aria-hidden="true">
+        <span className="p-words"><span>Games, menus and settings</span><small>will use this size on Julio’s.</small></span>
+      </div>
+      <div className="p-size">
+        <span className="p-size-a" aria-hidden="true">A</span>
+        <div ref={track} className="p-size-track" role="slider" tabIndex={0} aria-label="Text size" aria-valuemin={0} aria-valuemax={1} aria-valuenow={big ? 1 : 0} aria-valuetext={big ? 'Large' : 'Normal'}
+          onKeyDown={key}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e); }}
+          onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) pick(e); }}>
+          <span className="p-size-line" />
+          <span className="p-size-tick" style={{ left: 0 }} />
+          <span className="p-size-tick" style={{ left: '100%' }} />
+          <motion.span className="p-size-knob" initial={false} animate={{ left: big ? '100%' : '0%' }} transition={spring} />
+        </div>
+        <span className="p-size-a big" aria-hidden="true">A</span>
+      </div>
     </>
   );
 }
@@ -760,11 +825,11 @@ function Privacy({ st, onClose }) {
 function Comfort({ st }) {
   return (
     <>
-      <Group title="Text">
-        <Pick id="text" name="Text size" value={st.bigText} onChange={(bigText) => setState({ bigText })} options={[[false, 'Normal'], [true, 'Large']]} />
-        <Toggle name="Higher contrast" on={st.contrast} onChange={(contrast) => setState({ contrast })} />
+      <Group title="Text size">
+        <TextSize big={!!st.bigText} onChange={(bigText) => setState({ bigText })} />
       </Group>
-      <Group title="Motion">
+      <Group>
+        <Toggle name="Higher contrast" on={st.contrast} onChange={(contrast) => setState({ contrast })} />
         <Toggle name="Reduce motion" on={st.calm} onChange={(calm) => setState({ calm })} />
       </Group>
     </>

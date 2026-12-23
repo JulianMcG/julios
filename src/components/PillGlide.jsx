@@ -140,13 +140,15 @@ export function PillFill({ glide, axis = 'x', radius = 21, className = 'nav-acti
 // A row of choices in a pill (the panel's p-pick) with the nav bar's tap-and-glide.
 // `options`: [[value, label]]. `layout`: the sliding highlight's layoutId.
 export function GlidePills({ layout, options, value, onChange, radius = 22, fill = 17, className = '', label }) {
-  const glide = usePillGlide({ axis: 'x', active: value, onPick: (v) => onChange(v) });
-  const shown = glide.held ?? value;
+  // (choices can be true and false: the bar knows them by name, and gives back the value)
+  const of = (id) => options.find(([v]) => String(v) === id)?.[0];
+  const glide = usePillGlide({ axis: 'x', active: String(value), onPick: (id) => onChange(of(id)) });
+  const shown = glide.held ?? String(value);
   return (
     <Squircle ref={glide.ref} radius={radius} className={`p-pick glide-pills ${className}`} role="group" aria-label={label} {...glide.handlers}>
       {options.map(([v, name]) => (
-        <button key={v} type="button" data-nav-id={v} aria-pressed={v === value} className={shown === v ? 'on' : ''} onClick={() => onChange(v)}>
-          {shown === v && <motion.span layoutId={layout} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}><PillFill glide={glide} radius={fill} /></motion.span>}
+        <button key={String(v)} type="button" data-nav-id={String(v)} aria-pressed={v === value} className={shown === String(v) ? 'on' : ''} onClick={() => onChange(v)}>
+          {shown === String(v) && <motion.span layoutId={layout} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}><PillFill glide={glide} radius={fill} /></motion.span>}
           <span className="lbl">{name}</span>
         </button>
       ))}

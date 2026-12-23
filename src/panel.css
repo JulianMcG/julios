@@ -847,3 +847,22 @@
 .n-empty p { margin-top: 2px; font-size: 13.5px; }
 /* the panel's tab icons are re-clipped every frame while the highlight moves (useIconMask) */
 .glide-icon, .glide-icon > svg { will-change: clip-path; }
+
+/* Account's help and legal links: quiet, at the very bottom */
+.p-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; margin: 26px 0 4px; }
+.p-links button { font-size: 13.5px; color: var(--muted); transition: color 0.15s; }
+.p-links button:hover { color: var(--text); }
+.big-text .p-links button { zoom: 1.14; }
+
+/* Comfort's text size: a sample, then a slider from a small A to a big one */
+.p-size-show { padding: 16px 0 14px; border-bottom: 1px solid rgb(var(--ink) / 0.07); }
+.p-size-show .p-words { top: 0; }
+.p-size-show .p-words > span { font-size: 17px; }
+.p-size-show .p-words small { font-size: 15px; }
+.p-size { display: flex; align-items: center; gap: 16px; height: 60px; }
+.p-size-a { flex: none; width: 20px; text-align: center; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.p-size-a.big { font-size: 22px; }
+.p-size-track { position: relative; flex: 1; height: 32px; margin: 0 12px; cursor: pointer; touch-action: none; }
+.p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ink) / 0.12); }
+.p-size-tick { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; border-radius: 1px; background: rgb(var(--ink) / 0.25); }
+.p-size-knob { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.08); }
