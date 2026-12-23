@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
 import { getState, useStore } from '../store.js';
 import { useLight } from '../theme.js';
@@ -81,7 +81,10 @@ function Featured({ data }) {
   const dragged = useRef(false);
   const start = useRef(null);          // where a drag began
 
-  useMotionValueEvent(at, 'change', (v) => { if (!gliding.current) setI(mod(Math.round(v), n)); });
+  // (only tells React when the middle card actually changes, not on every frame of a glide)
+  const shownI = useRef(0);
+  shownI.current = i;
+  useMotionValueEvent(at, 'change', (v) => { if (gliding.current) return; const c = mod(Math.round(v), n); if (c !== shownI.current) { shownI.current = c; setI(c); } });
   useEffect(() => () => clearTimeout(idle.current), []);
 
   const glide = (to, spring = FLOW_SPRING) => {
@@ -124,6 +127,12 @@ function Featured({ data }) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [n, flatStep]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // (steady handlers, so a card only redraws when its own props change)
+  const latest = useRef(null);
+  latest.current = { settle, openGame };
+  const pick = useCallback((by) => { latest.current.settle(Math.round(at.get()) + by); }, [at]);
+  const play = useCallback((slug, el) => latest.current.openGame(slug, el?.getBoundingClientRect()), []);
+
   if (!n) return null;
   return (
     <section ref={box} className={`flow${moving ? ' moving' : ''}`} aria-roledescription="carousel" aria-label="Featured today"
@@ -156,8 +165,7 @@ function Featured({ data }) {
       >
         {cards.map((g, k) => (
           <FlowCard key={`${g.slug}-${Math.floor(k / picks.length)}`} game={g} k={k} n={n} at={at} flat={flat} W={W} flatStep={flatStep}
-            centre={k === i} onPick={(by) => { const to = Math.round(at.get()) + by; settle(to); }}
-            onPlay={(el) => openGame(g.slug, el?.getBoundingClientRect())} />
+            centre={k === i} onPick={pick} onPlay={play} />
         ))}
       </motion.div>
       <div className="flow-dots">
@@ -179,7 +187,7 @@ function Featured({ data }) {
 
 // One card, placed by how far it is from the middle of the row (…, -1 left, 1
 // right, …) and by how straightened out the row is.
-function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay }) {
+const FlowCard = memo(function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay }) {
   const place = (v) => mod(k - v + n / 2, n) - n / 2;
   const use = (fn) => useTransform([at, flat], ([v, f]) => fn(place(v), f));   // eslint-disable-line react-hooks/rules-of-hooks
   const side = (p) => Math.min(1, Math.abs(p));
@@ -195,19 +203,19 @@ function FlowCard({ game, k, n, at, flat, W, flatStep, centre, onPick, onPlay })
   const visibility = useTransform(opacity, (o) => (o < 0.01 ? 'hidden' : 'visible'));
   return (
     <motion.div className={`flow-card${centre ? ' on' : ''}`} aria-hidden={!centre}
-      style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility, '--words': words }}
+      style={{ width: W, marginLeft: -W / 2, x, rotateY, scale, scaleX, opacity, zIndex, visibility }}
       onClick={centre ? undefined : () => onPick(Math.round(place(Math.round(at.get()))))}>
-      <FlowPanel game={game} live={centre} onPlay={onPlay} />
+      <FlowPanel game={game} live={centre} onPlay={onPlay} words={words} />
       <Squircle as={motion.div} radius={14} className="flow-dim" style={{ opacity: dim }} />
     </motion.div>
   );
-}
+});
 
 // The game's picture fills the card: its banner, or its icon blown up. In the bottom-left
 // corner: "Featured today", a line about it, then its icon, its name with its genres
 // under it, and Play. Behind the words, only on the selected card, a light progressive
 // fade rises from the corner, its strength from the picture itself.
-function FlowPanel({ game: g, onPlay, live }) {
+const FlowPanel = memo(function FlowPanel({ game: g, onPlay, live, words }) {
   const panel = useRef(null);
   const [c0, c1] = g.color || ['#25262d', '#1a1a20'];
   const { dark, ...fade } = useFade(g.banner || g.icon, g.color);
@@ -220,7 +228,9 @@ function FlowPanel({ game: g, onPlay, live }) {
       style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c0} 100%)`, ...fade }}>
       <img src={g.banner || g.icon} alt="" className="flow-bg" decoding="async" draggable={false} />
       <div className="fc-fade" aria-hidden="true" />
-      <div className="fc-copy">
+      {/* (the words fade on their own layer as the card moves aside: an opacity straight on
+          it, not a CSS variable, which made the whole card restyle on every frame) */}
+      <motion.div className="fc-copy" style={{ opacity: words }}>
         <div className="fc-kicker lbl">Featured today</div>
         {desc && <p className="fc-desc">{desc}</p>}
         <div className={`fc-row${genres ? "" : " solo"}`}>
@@ -230,14 +240,14 @@ function FlowPanel({ game: g, onPlay, live }) {
             {genres && <div className="fc-genres">{genres}</div>}
           </div>
           <Squircle as="button" radius={20} className="btn-play fc-play" tabIndex={live ? 0 : -1}
-            onClick={(e) => { e.stopPropagation(); onPlay(panel.current); }}>
+            onClick={(e) => { e.stopPropagation(); onPlay(g.slug, panel.current); }}>
             <Icon icon={PlayIcon} size={16} stroke={0} fill="currentColor" /> <span className="lbl">Play</span>
           </Squircle>
         </div>
-      </div>
+      </motion.div>
     </Squircle>
   );
-}
+});
 
 // the first sentence or two, without the stray source links some descriptions carry
 function shortDesc(text = '') {

@@ -192,6 +192,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .flow-stage { position: relative; height: 316px; perspective: 1200px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overscroll-behavior-x: contain; margin-bottom: 18px; }
 .flow-card {
   position: absolute; top: 0; left: 50%; height: 100%; cursor: pointer; will-change: transform, opacity;
+  contain: layout style;   /* (a card's insides never make the page lay itself out again) */
 }
 /* greys out the side cards. These three only change opacity as the row moves: each
    is its own layer, so that's free, instead of redrawing the whole card every frame */
@@ -258,7 +259,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* The card's words, in the bottom-left corner: "Featured today", a line about the game,
    then its icon, its name with its genres under it, and Play */
 .fc { --ang: 20deg; --reach: 50%; }
-.fc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; opacity: var(--words, 1); will-change: opacity; }
+.fc-copy { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; will-change: opacity; }
 .flow-card:not(.on) .fc-copy { pointer-events: none; }
 .fc-kicker { font-size: 13px; color: rgba(255, 255, 255, 0.72); margin-bottom: 4px; }
 .fc-desc { margin: 0 0 14px; max-width: 40ch; font-size: 14px; line-height: 1.42; color: rgba(255, 255, 255, 0.86);
