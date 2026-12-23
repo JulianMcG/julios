@@ -667,7 +667,9 @@ img.icon-img { position: relative; }
 .spotlight { background: var(--surface); }
 :root:not([data-theme='light']) .search-wrap > svg { mix-blend-mode: plus-lighter; }
 /* before you type: Enter goes to the search page */
-.spotlight-tip { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgb(var(--ink) / 0.4); }
+.spotlight-tip { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgb(var(--ink) / 0.28); }
+/* the font's letters sit low, so the icon comes down to their middle */
+.spotlight-tip > svg { transform: translateY(2px); }
 /* the icon and the words share one grey, size and weight, so they read as one */
 /* the search page's field is the same pill: same height, icon, words and edge */
 .search-box { height: 56px; }
