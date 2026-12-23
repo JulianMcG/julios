@@ -663,6 +663,9 @@ img.icon-img { position: relative; }
 /* A plain pill in the nav's own colours; the results open under the field, inside it */
 .spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
 .spotlight-body { display: flex; flex-direction: column; }
+/* ambient mode: glass, like the bar's controls, with the game's light coming through */
+.spotlight.glow { background: rgb(30 31 37 / 0.5); backdrop-filter: blur(40px) saturate(1.8) brightness(1.2); }
+.spotlight.glow .spotlight-field input { -webkit-text-stroke: 0; }
 .spotlight .spotlight-field { height: 52px; gap: 12px; padding: 0 22px 0 20px; }
 .spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.85); }
 .spotlight .spotlight-field input { font-size: 17px; }

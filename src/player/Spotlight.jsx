@@ -11,7 +11,7 @@ const RADIUS = 26;   // half the field's height: a pill until results open under
 // Quick search over the game: a plain pill, "Search for games" with the icon on the
 // left, and a short list that opens under it as you type. Enter plays the chosen
 // game; Cmd or Ctrl and Enter (or Enter with no match) goes to the full search page.
-export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
+export default function Spotlight({ current, glow, onPick, onSearchPage, onClose }) {
   const data = useGames();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
@@ -62,7 +62,9 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
         transition={{ type: 'spring', stiffness: 700, damping: 38, opacity: { duration: 0.08 } }}
       >
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.07} role="dialog" aria-label="Search games">
+        {/* with the game's ambient light on, the pill takes the bar's glass look: the game's
+            colours, blurred, glow through it */}
+        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}${glow ? ' glow' : ''}`} border="#ffffff" borderOpacity={glow ? 0.1 : 0.07} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field">
               <Icon icon={SearchIcon} size={20} stroke={SEARCH_STROKE} />
