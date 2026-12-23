@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Thumb } from '../components/GameCard.jsx';
-import { Search01Icon } from '@hugeicons/core-free-icons';
 import { Icon, Squircle } from '../components/ui.jsx';
-import { label, search, useGames } from '../data.js';
+import { SEARCH_STROKE, SearchIcon } from '../components/Nav.jsx';
+import { search, useGames } from '../data.js';
 
 const MAX = 8;
-const RADIUS = 22;
-const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const RADIUS = 26;   // half the field's height: a pill until results open under it
 
-// Quick search over the game, laid out like a command bar: a plain field, a tight
-// list that opens under it as you type, and an action bar along the bottom with
-// the keys for each action. Picking a game switches to it; the other action goes
-// to the full search page.
+// Quick search over the game: a plain pill, "Search for games" with the icon on the
+// left, and a short list that opens under it as you type. Enter plays the chosen
+// game; Cmd or Ctrl and Enter (or Enter with no match) goes to the full search page.
 export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
   const data = useGames();
   const [q, setQ] = useState('');
@@ -67,12 +65,12 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
         <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.07} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field">
-              <Icon icon={Search01Icon} size={20} />
+              <Icon icon={SearchIcon} size={20} stroke={SEARCH_STROKE} />
               <input
                 ref={input}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search for games…"
+                placeholder="Search for games"
                 aria-label="Search for games"
                 spellCheck={false}
               />
@@ -90,7 +88,7 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                   <div className="spotlight-list" role="listbox" ref={list}>
                     {!results.length && <div className="spotlight-section lbl">No games found</div>}
                     {results.map((g, i) => (
-                      <Squircle as="button" radius={10}
+                      <Squircle as="button" radius={14}
                         key={g.slug}
                         type="button"
                         role="option"
@@ -99,13 +97,12 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                         onPointerMove={() => setSel(i)}
                         onClick={() => onPick(g.slug)}
                       >
-                        <Thumb game={g} size={30} />
+                        <Thumb game={g} size={26} />
                         <span className="spotlight-name lbl">{g.name}</span>
-                        <span className="spotlight-sub lbl">{g.categories.filter((c) => c !== 'trending').slice(0, 2).map(label).join(', ')}</span>
                       </Squircle>
                     ))}
                     {!results.length && (
-                      <Squircle as="button" radius={10} type="button" className="spotlight-item on" onClick={toPage}>
+                      <Squircle as="button" radius={14} type="button" className="spotlight-item on" onClick={toPage}>
                         <span className="spotlight-name lbl">Search everything for “{query}”</span>
                       </Squircle>
                     )}
@@ -114,23 +111,6 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
               )}
             </AnimatePresence>
 
-            {/* action bar: what the keys do */}
-            <div className="spotlight-bar">
-              <span className="spotlight-actions">
-                {picked && (
-                  <>
-                    <Squircle as="button" radius={7} type="button" className="spotlight-act primary" onClick={() => onPick(picked.slug)}>
-                      <span className="lbl">Play game</span><Squircle as="kbd" radius={5}>↵</Squircle>
-                    </Squircle>
-                    <span className="spotlight-div" />
-                  </>
-                )}
-                <Squircle as="button" radius={7} type="button" className="spotlight-act" onClick={toPage}>
-                  <span className="lbl">Search page</span>
-                  {picked ? <><Squircle as="kbd" radius={5}>{mac ? '⌘' : 'Ctrl'}</Squircle><Squircle as="kbd" radius={5}>↵</Squircle></> : <Squircle as="kbd" radius={5}>↵</Squircle>}
-                </Squircle>
-              </span>
-            </div>
           </div>
         </Squircle>
       </motion.div>

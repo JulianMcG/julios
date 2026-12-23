@@ -149,7 +149,7 @@
 .p-both { display: flex; justify-content: space-between; gap: 12px; }
 
 /* ---------- Comfort settings ---------- */
-.big-text :is(.card-name, .row-head h2, .nav-item:not(.side-tab) .nav-label, .see-all .lbl, .chip .lbl, .taste .lbl, .menu-item .lbl, .side-tab-name, .p-words, .p-group h3, .p-note, .p-pick .lbl, .p-soon p, .flow-desc, .flow-kicker, .spotlight-sub) { zoom: var(--text-zoom, 1.14); }
+.big-text :is(.card-name, .row-head h2, .nav-item:not(.side-tab) .nav-label, .see-all .lbl, .chip .lbl, .taste .lbl, .menu-item .lbl, .side-tab-name, .p-words, .p-group h3, .p-note, .p-pick .lbl, .p-soon p, .flow-desc, .flow-kicker) { zoom: var(--text-zoom, 1.14); }
 .big-text .side-tab-name { zoom: calc(1 + (var(--text-zoom, 1.14) - 1) * 0.36); }
 .calm .thumb-wrap { transform: none !important; }
 .calm .app *, .calm .panel * { transition-duration: 0.01ms !important; }
