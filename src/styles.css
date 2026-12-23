@@ -623,7 +623,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 /* the game covers the page: don't paint it */
 .player-settled .app, .player-settled .app * { visibility: hidden !important; }
 .ghost-pill { position: absolute; z-index: 3; pointer-events: none; box-sizing: border-box; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); will-change: opacity; }
-.ghost-active { position: absolute; border-radius: 999px; margin: -1px 0 0 -1px; background: var(--surface-2); }
+.ghost-active { position: absolute; border-radius: 999px; background: var(--surface-2); }
 .player-bar .nav-logo, .player-bar .profile-btn, .player-links button { will-change: transform; }
 
 /* icons with see-through parts: a blurred, faded copy of the icon fills behind them */

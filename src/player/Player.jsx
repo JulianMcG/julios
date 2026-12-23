@@ -575,7 +575,12 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
           style={{ top: ghost.pill.top, left: ghost.pill.left, width: ghost.pill.width, height: ghost.pill.height, opacity: ghost.dir === 'open' ? 1 : 0 }}
         >
           {ghost.active && (
-            <div className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
+            <div className="ghost-active" style={{
+              left: `${(ghost.active.left - ghost.pill.left - 1) / (ghost.pill.width - 2) * 100}%`,
+              top: `${(ghost.active.top - ghost.pill.top - 1) / (ghost.pill.height - 2) * 100}%`,
+              width: `${ghost.active.width / (ghost.pill.width - 2) * 100}%`,
+              height: `${ghost.active.height / (ghost.pill.height - 2) * 100}%`,
+            }} />
           )}
         </div>
       )}
