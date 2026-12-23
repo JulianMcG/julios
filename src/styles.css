@@ -873,6 +873,3 @@ img.icon-img { position: relative; }
 .s-empty p { font-size: 15px; }
 
 
-/* The nav pill's stroke (Lisse draws it as an SVG beside the pill) fades between light
-   and dark with the pill itself, such as when a game opens in light mode. */
-.nav-pill ~ svg * { transition: fill 0.6s ease, fill-opacity 0.6s ease, stroke 0.6s ease; }

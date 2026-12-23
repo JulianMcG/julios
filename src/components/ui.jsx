@@ -77,9 +77,34 @@ function useCorners(ref, corners, effects) {
       st.current = null;
     };
   }, [ref, !!effects]); // eslint-disable-line react-hooks/exhaustive-deps
-  // new corners or a new stroke colour: redraw at the size already measured
-  useLayoutEffect(() => { if (st.current) draw(st.current, true); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // new corners or a new stroke colour: redraw at the size already measured. A stroke that
+  // only changes colour, from one hex colour to another (as the nav pill's does when a
+  // game opens in light mode), fades over 0.6s like the pill's background does, rather
+  // than snapping: Lisse sets it as an SVG attribute, which CSS can't be relied on to fade.
+  const was = useRef(effects);
+  useLayoutEffect(() => {
+    const s = st.current;
+    const from = was.current?.innerBorder, to = effects?.innerBorder;
+    was.current = effects;
+    if (!s) return undefined;
+    const a = hex(from?.color), b = hex(to?.color);
+    if (!a || !b || a.join() === b.join() || from.width !== to.width || matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(s, true); return undefined; }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 600), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;   // ease in-out
+      const mix = a.map((v, i) => Math.round(v + (b[i] - v) * e));
+      const op = from.opacity + (to.opacity - from.opacity) * e;
+      opts.current = { corners: opts.current.corners, effects: { ...effects, innerBorder: { ...to, color: `rgb(${mix.join(',')})`, opacity: op } } };
+      draw(s, true);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else { opts.current = { corners: opts.current.corners, effects }; draw(s, true); }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+const hex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null);
 
 export function Icon({ icon, size = 20, stroke = 1.8, ...rest }) {
   return <HugeiconsIcon icon={icon} size={size} strokeWidth={stroke} color="currentColor" {...rest} />;
