@@ -875,6 +875,5 @@ img.icon-img { position: relative; }
 
 
 /* The game bar's sidebar pill while it stands in for the light page's (as a game opens
-   and closes): its highlight takes the page's grey, fading to and from the player's own. */
-.player-bar .side-tabs .nav-active-fill { transition: background 0.5s ease-in-out; }
+   and closes): its highlight takes the page's grey (the fade between is in handOff). */
 .player-bar.as-page .side-tabs .nav-active-fill { background: #e6e6eb; }

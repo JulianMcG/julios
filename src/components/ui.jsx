@@ -93,7 +93,7 @@ function useCorners(ref, corners, effects, fade = 0) {
     let raf = 0;
     const t0 = performance.now();
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / fade), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;   // ease in-out
+      const k = Math.min(1, (now - t0) / fade), e = cssEase(k);   // CSS's own 'ease', like the colours fading beside it
       const mix = a.map((v, i) => Math.round(v + (b[i] - v) * e));
       const op = from.opacity + (to.opacity - from.opacity) * e;
       opts.current = { corners: opts.current.corners, effects: { ...effects, innerBorder: { ...to, color: `rgb(${mix.join(',')})`, opacity: op } } };
@@ -104,6 +104,13 @@ function useCorners(ref, corners, effects, fade = 0) {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+// CSS's 'ease' curve, cubic-bezier(0.25, 0.1, 0.25, 1): the progress at time t (0 to 1)
+function cssEase(t) {
+  const bez = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 24; i++) { u = (lo + hi) / 2; if (bez(0.25, 0.25, u) < t) lo = u; else hi = u; }
+  return bez(0.1, 1, u);
 }
 const hex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null);
 

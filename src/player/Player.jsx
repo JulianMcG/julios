@@ -200,8 +200,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
-    // (a frame later, so the page's look is drawn first and then fades)
-    requestAnimationFrame(() => requestAnimationFrame(() => setAsPage(null)));
+    // (now, in the same frame as the colours handOff fades, so they all start together)
+    setAsPage(null);
     actions.played(counts);
     if (game.emulation && getState().remember !== false) markPlayed(game.slug);   // (not when they've turned history off)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,7 +273,9 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const sidePill = bar.querySelector('.side-tabs'), pagePill = pageNav.querySelector('.side-tabs');
     if (light && sidePill && pagePill) {
       melt(sidePill, 'backgroundColor', paint(pagePill, 'backgroundColor'), paint(sidePill, 'backgroundColor'));
-      // (its outline fades from the page's colour itself: see `asPage`)
+      // the highlight's grey, on the same clock (its outline, the highlight's opacity and
+      // the filled icon fade themselves: see `asPage`)
+      melt(sidePill.querySelector('.nav-active-fill'), 'backgroundColor', '#e6e6eb', getComputedStyle(bar).getPropertyValue('--surface-2').trim());
     }
     // in the sidebar the bar's pill sits exactly where the page's does, so it
     // simply stays (and turns back to the page colours); no stand-in needed

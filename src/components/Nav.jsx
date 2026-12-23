@@ -244,7 +244,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           aria-label={it.label}
         >
           {lit === it.id && (
-            <motion.span layoutId={highlightId} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38, opacity: { duration: fade / 1000, ease: 'easeInOut' } }}
+            <motion.span layoutId={highlightId} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38, opacity: { duration: fade / 1000, ease: [0.25, 0.1, 0.25, 1] } }}
               initial={false} animate={fade ? { opacity: out ? 0 : 1 } : undefined}
               onLayoutAnimationStart={() => { gliding.current = true; }}
               onLayoutAnimationComplete={() => { gliding.current = false; follow(200); }}>
@@ -254,7 +254,14 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           <span className="nav-label side-tab-label">
             <span className="side-tab-icon" style={{ display: 'grid' }}>
               <Icon icon={it.sideIcon || it.icon} size={it.sideSize || 21} stroke={even(1.8, it)} style={{ gridArea: '1 / 1' }} />
-              <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)', ...(fade ? { opacity: out ? 0 : 1, transition: `opacity ${fade}ms ease-in-out` } : null) }} aria-hidden="true" />
+              {fade ? (
+                // (the filled icon fades with the highlight, on the same clock and curve)
+                <motion.span style={{ gridArea: '1 / 1', display: 'grid', clipPath: 'inset(50%)' }} initial={false} animate={{ opacity: out ? 0 : 1 }} transition={{ duration: fade / 1000, ease: [0.25, 0.1, 0.25, 1] }} aria-hidden="true">
+                  <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} />
+                </motion.span>
+              ) : (
+                <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+              )}
             </span>
             <span className="side-tab-name">{it.label}</span>
           </span>
