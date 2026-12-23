@@ -12,19 +12,14 @@ const fill = (icon, keep = () => true) => icon.filter(([, a], i) => keep(a, i)).
 // (`solid`: the keys of closed shapes cut out whole, like a head, not just traced)
 const cut = (icon, pick, width = 1.7, solid = []) => icon.filter(([, a], i) => pick(a, i)).map(([tag, a]) => [tag, { ...a, key: `cut${a.key}`, style: { stroke: BG, strokeWidth: width, ...(solid.includes(a.key) ? { fill: BG } : null) } }]);
 
-// ---- ID card: the You icon (user-02) in place of its own little person ----
-// Shrunk into the card's left half. Its lines are scaled down with it, so they're drawn
-// thicker by the same amount (LINE / S) to come out as thick as the card's own.
-const S = 0.55;
-const AT = `translate(${9 - 12 * S} ${6.95 - 3 * S}) scale(${S})`;   // user-02's head top (12, 3) lands at (9, 6.95)
-const person = (key, style) => User02Icon.map(([tag, a]) => [tag, { ...a, key: `${key}${a.key}`, transform: AT, style }]);
-const card = IdCardIcon.filter(([, a]) => !['2', '3'].includes(a.key));   // the card and its two lines, without its person
-const idCard = [...card, ...person('p', { strokeWidth: LINE / S })];
+// ---- ID card: Hugeicons' own, with its little person's body filled in. Its shoulders
+// are an open curve; closed along the bottom, they fill as one shape. ----
+const body = (a) => ({ ...a, d: `${a.d}Z`, fill: 'currentColor' });
+const idCard = IdCardIcon.map(([tag, a]) => [tag, a.key === '2' ? body(a) : a]);
 const idCardOn = [
-  ...fill(card, (a) => a.key === '4'),
-  ...cut(card, (a) => a.key !== '4'),
-  // the person cut out whole: same outline, filled, so it's exactly the outline's size
-  ...person('c', { stroke: BG, fill: BG, strokeWidth: LINE / S }),
+  ...fill(IdCardIcon, (a) => a.key === '4'),
+  // the lines cut out, and the person cut out whole: head and body, at the outline's own size
+  ...cut(IdCardIcon, (a) => a.key !== '4', 1.7, ['3']).map(([tag, a]) => [tag, a.key === 'cut2' ? { ...a, d: `${a.d}Z`, style: { ...a.style, fill: BG, strokeWidth: LINE } } : a.key === 'cut3' ? { ...a, style: { ...a.style, strokeWidth: LINE } } : a]),
 ];
 
 // ---- Friends: all three filled. The two behind are drawn whole, then a ring in the
