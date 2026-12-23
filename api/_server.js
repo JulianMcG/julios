@@ -212,9 +212,8 @@ async function makeTable(q) {
 // ---- Report a problem and Contact us: each one is an email to Julian, by Resend
 // (RESEND_API_KEY). With no key yet they're still kept, in the inbox table. ----
 const MAIL_TO = () => process.env.MAIL_TO || 'julianmcg08@gmail.com';
-// (Resend's own test address can send only to the email its account was made with; once
-// julios.games is set up in Resend, MAIL_FROM can be something like hello@julios.games)
-const MAIL_FROM = () => process.env.MAIL_FROM || 'Julio’s <onboarding@resend.dev>';
+// (from julios.games, which is set up in Resend; MAIL_FROM can change it)
+const MAIL_FROM = () => process.env.MAIL_FROM || 'Julio’s <messages@julios.games>';
 const MAILS_A_DAY = 90;           // Resend's free plan sends 100 a day; the rest wait in the inbox
 const TOPICS = { idea: 'An idea', bug: 'Something’s broken', game: 'About a game', other: 'Something else' };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
