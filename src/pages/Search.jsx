@@ -1,10 +1,10 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { take } from '../searchHandoff.js';
 import { pickedFromSearch, useHistory, useSearched } from '../searched.js';
 import { useLight } from '../theme.js';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { SearchIcon } from '../components/Nav.jsx';
-import { Grid, Row } from '../components/GameCard.jsx';
+import { Grid, PlayerContext, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { label, search } from '../data.js';
 import { navigate } from '../router.js';
@@ -60,6 +60,16 @@ export default function Search({ data, q: initial }) {
     w.querySelector('.chips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' });
   }, [on]);
 
+  // Enter opens the first result, flying from its card like a click would
+  const { openGame } = useContext(PlayerContext);
+  const resultsEl = useRef(null);
+  const openFirst = () => {
+    const first = search(data, q)[0];
+    if (!first) return;
+    pickedFromSearch(first.slug);
+    const thumb = resultsEl.current?.querySelector(`[data-thumb="${CSS.escape(first.slug)}"]`);
+    openGame(first.slug, thumb?.getBoundingClientRect());
+  };
   const history = useHistory(data);
   const searched = useSearched(data, on);
   // a game opened from the results counts as found through search, and goes into your
@@ -83,6 +93,7 @@ export default function Search({ data, q: initial }) {
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { e.preventDefault(); openFirst(); } }}
             placeholder="Search for games"
             aria-label="Search for games"
             spellCheck={false}
@@ -101,7 +112,7 @@ export default function Search({ data, q: initial }) {
       </div>
       {shown.trim() ? (
         results.length ? (
-          <section className="row" onClickCapture={fromResults} onAuxClickCapture={fromResults}>
+          <section className="row" ref={resultsEl} onClickCapture={fromResults} onAuxClickCapture={fromResults}>
             <header className="row-head"><h2>{results.length} {results.length === 1 ? 'result' : 'results'}</h2></header>
             <Grid games={results} />
           </section>
