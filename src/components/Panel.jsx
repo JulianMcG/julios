@@ -36,6 +36,7 @@ const EDIT = [
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 const BOX = 20;       // a settings box's corners
+const BLUR_STEPS = [0.5, 1, 2, 3.5, 5];   // the blur behind the panel, step by step toward it
 const ROW_BTN = 16;   // a row's buttons are pills (32 tall)
 
 export function duration(secs) {
@@ -262,6 +263,15 @@ function Sheet({ onClose, start = null }) {
   return (
     <div className="panel-layer">
       <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
+      {/* a slight progressive blur over the page: strongest at the panel's edge, fading out
+          across the page. Each step is its own layer, faded on its own (a fading parent would
+          stop its children's blur from seeing the page). */}
+      <div className={`panel-blur ${side}`} aria-hidden="true">
+        {BLUR_STEPS.map((b, i) => (
+          <motion.span key={i} style={{ '--b': `${b}px`, '--from': `${12 + i * 15}%`, '--to': `${40 + i * 15}%` }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
+        ))}
+      </div>
       <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.17, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
         <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
           {guest ? <Welcome claim={claim} naming={!!st.user && !st.user.username} onClose={onClose} /> : <>
