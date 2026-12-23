@@ -602,8 +602,8 @@ function AmbientShow({ on, left }) {
 }
 // The Theme and Navigation pictures: Julio's itself, built from the site's own parts at
 // their real sizes (the nav pill or the sidebar, the logo, rows of game cards with their
-// icons, strokes and names) on a 760 × 507 page, then scaled down to fit the picture.
-const STAGE = 760;
+// icons, strokes and names) on a 520 × 347 page, then scaled down to fit the picture.
+const STAGE = 520;
 const STAGE_ROWS = [
   ['Picked for you', ['slope', 'geometry-dash', 'crossy-road', 'temple-run', 'retro-bowl']],
   ['Trending', ['minecraft', 'fruit-ninja', 'cut-the-rope', 'subway-surfers', '2048', 'stickman-hook']],
