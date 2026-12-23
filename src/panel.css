@@ -50,7 +50,7 @@
 .p-box { background: var(--surface); padding: 2px 0; }
 /* rows reach the box's edges, so the lines between them run right across; what's in them keeps 16px in */
 .p-box > :not(.p-pass), .p-pass > * { padding-left: 16px; padding-right: 16px; }
-.p-row { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 16px; padding-top: 8px; padding-bottom: 8px; text-align: left; }
+.p-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 16px; padding-top: 9px; padding-bottom: 9px; text-align: left; }
 .p-row + .p-row { border-top: 1px solid rgb(var(--ink) / 0.07); }
 .p-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 15.5px; line-height: 1.25; position: relative; top: -1px; }
 .p-words > * { overflow: hidden; text-overflow: ellipsis; }
@@ -75,8 +75,7 @@
 .p-knob-in { display: block; width: 100%; height: 100%; }
 .p-knob-in > span { display: block; width: 100%; height: 100%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
 .p-knob > span { display: block; width: 100%; height: 100%; background: #fff; }
-.p-switch.on { background: #0a84ff; }
-[data-theme='light'] .p-switch.on { background: #007aff; }
+.p-switch.on { background: #34c759; }
 .p-switch.on .p-knob { transform: translateX(19px); }
 .p-row .p-switch.on .p-knob { transform: none; }   /* (a panel switch's knob is moved by motion) */
 .p-pick { flex: none; display: flex; padding: 4px; background: rgb(var(--ink) / 0.06); }
@@ -102,7 +101,7 @@
 .p-shot-ring { padding: 2px; background: transparent; }
 .p-shot-gap { padding: 3px; background: var(--bg); }
 .on > .p-shot-ring { background: var(--text); }
-.p-shot { position: relative; overflow: hidden; aspect-ratio: 3 / 2; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.1); }
+.p-shot { position: relative; overflow: hidden; aspect-ratio: 3 / 2; }
 .p-shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .p-shot .half { clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%); }
 .p-banners .banner { height: 72px; }
@@ -165,8 +164,8 @@
 }
 .contrast .p-row + .p-row, .contrast .p-pass + .p-row, .contrast .p-size-show { border-color: rgb(var(--ink) / 0.4); }
 .contrast .p-switch { background: rgb(var(--ink) / 0.3); }
-.contrast .p-switch.on { background: #409cff; }
-.contrast[data-theme='light'] .p-switch.on { background: #0040dd; }
+.contrast .p-switch.on { background: #30d158; }
+.contrast[data-theme='light'] .p-switch.on { background: #248a3d; }
 .contrast .p-row .p-pick { background: rgb(var(--ink) / 0.14); }
 .contrast .p-row .p-pick .nav-active-fill { background: rgb(var(--ink) / 0.34); }
 .contrast[data-theme='light'] .p-row .p-pick .nav-active-fill { background: #fff; }
@@ -916,14 +915,15 @@
    The game sits where it would (--gx, --gy: past the bar), and its glow is laid behind it the
    player's way: the same box, stretched 1.18 × 1.4 from its middle, blurred, at 26%. */
 .p-look { container-type: inline-size; }
-.p-amb { padding: 2px 0 14px; --gx: 7px; --gy: 48px; --gw: 165%; }
+.p-box > .p-amb { padding: 0 8px 6px; }
+.p-amb { --gx: 7px; --gy: 48px; --gw: 165%; }
 .p-amb.left { --gx: 58px; --gy: 7px; --gw: 150%; }
-.p-amb-page { position: relative; display: block; height: calc(100cqw / 3 - 7px); min-height: 86px; overflow: hidden; background: #101115; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); isolation: isolate; color: #fff; }
+.p-amb-page { position: relative; display: block; height: calc(100cqw / 3 - 7px); min-height: 86px; overflow: hidden; background: #101115; isolation: isolate; color: #fff; }
 .p-amb-glow, .p-amb-game { position: absolute; left: var(--gx); top: var(--gy); width: var(--gw); aspect-ratio: 16 / 9; }
 .p-amb-glow { transform: scale(1.18, 1.4); opacity: 0; transition: opacity 0.6s ease; }
 .p-amb-glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(32px) saturate(1.5); }
 .p-amb.on .p-amb-glow { opacity: 0.26; }
-.p-amb-game { overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08); }
+.p-amb-game { overflow: hidden; background: #000; }
 .p-amb-game img { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
 .p-amb-bar { position: absolute; left: 18px; top: 0; height: 48px; display: flex; align-items: center; gap: 28px; white-space: nowrap; }
 .p-amb-links { display: flex; align-items: center; gap: 16px; font-size: 13px; color: rgb(255 255 255 / 0.6); }
@@ -940,3 +940,26 @@
   font-size: 13px; line-height: 1.35; color: var(--text); background: var(--surface-2); box-shadow: 0 8px 24px rgb(0 0 0 / 0.28); pointer-events: none; text-wrap: balance; }
 .contrast .p-tip-bubble { box-shadow: 0 0 0 1.5px var(--outline), 0 8px 24px rgb(0 0 0 / 0.28); }
 .big-text .p-tip-bubble { zoom: var(--text-zoom, 1.14); }
+
+/* buttons in a settings row: as tall as a switch, and rounded to match the box (see Panel.jsx) */
+.p-row .p-btn.row { height: 30px; padding: 0 13px; font-size: 13.5px; }
+
+/* the Theme and Navigation pictures: a little Julio's in units of its own width (cqw) */
+.p-mini { position: absolute; inset: 0; display: block; overflow: hidden; container-type: inline-size; }
+.p-mini.half { clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%); }
+.p-mini-top { position: absolute; left: 6cqw; right: 6cqw; top: 5cqw; height: 12cqw; display: flex; align-items: center; justify-content: space-between; }
+.p-mini-top img { height: 7.5cqw !important; width: auto !important; }
+.p-mini-pill { display: flex; padding: 1.2cqw; border-radius: 99px; font-size: 4.4cqw; line-height: 1; white-space: nowrap; color: var(--mini-soft); margin-right: 16cqw; }
+.p-mini-pill > span { padding: 2.2cqw 3.6cqw; border-radius: 99px; }
+.p-mini-body { position: absolute; left: 6cqw; top: 21cqw; right: -30cqw; display: flex; flex-direction: column; gap: 2.2cqw; }
+.p-mini.left .p-mini-body { left: 20cqw; top: 6cqw; }
+.p-mini-h { font-size: 4.4cqw; line-height: 1; }
+.p-mini-row { display: flex; gap: 2.6cqw; }
+.p-mini-row img { flex: none; width: 17cqw; height: 17cqw; border-radius: 4.2cqw; object-fit: cover; }
+.p-mini-side { position: absolute; left: 0; top: 0; bottom: 0; width: 16cqw; display: flex; flex-direction: column; align-items: center; gap: 4cqw; padding-top: 5cqw; }
+.p-mini-side .logo-mark { height: 9cqw !important; width: auto !important; }
+.p-mini-side .logo-mark img { height: 100% !important; width: auto !important; }
+.p-mini-tabs { display: flex; flex-direction: column; gap: 1cqw; padding: 1.2cqw; border-radius: 99px; color: var(--mini-soft); }
+.p-mini-tabs > span { display: grid; place-items: center; width: 8.5cqw; height: 8.5cqw; border-radius: 99px; }
+.p-mini-pill > .on, .p-mini-tabs > .on { color: var(--mini-text); }
+.p-mini-tabs svg { width: 4.8cqw; height: 4.8cqw; }

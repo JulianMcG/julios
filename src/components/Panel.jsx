@@ -35,6 +35,10 @@ const EDIT = [
   { id: 'banner', name: 'Banner' },
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
+// A box's corners and what sits inside them share a centre: a box is rounded 20, and a
+// button in its row sits about 15 in from its edge, so the button is rounded 20 - 15.
+const BOX = 20;
+const ROW_BTN = 6;
 
 export function duration(secs) {
   if (secs < 60) return secs > 0 ? 'Under 1 min' : '0 min';
@@ -46,7 +50,7 @@ export function duration(secs) {
 export const Group = ({ title, children }) => (
   <section className="p-group">
     {title && <h3>{title}</h3>}
-    <Squircle radius={20} className="p-box">{children}</Squircle>
+    <Squircle radius={BOX} className="p-box">{children}</Squircle>
   </section>
 );
 // A setting's name; `tip` explains it in a little grey (i) after the name (hover it, or tap
@@ -177,7 +181,7 @@ export function Sure({ name, note, tip, empty, button = 'Clear', onSure }) {
   return (
     <div className="p-row">
       <Words name={name} note={note} tip={tip} />
-      <Button className={sure ? 'sure' : ''} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
+      <Button radius={ROW_BTN} className={`row${sure ? ' sure' : ''}`} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
     </div>
   );
 }
@@ -430,7 +434,7 @@ function Username({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Username" note={done ? 'Saved' : undefined} tip={tip} />
-        {!checked && <Button disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
+        {!checked && <Button radius={ROW_BTN} className="row" disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
       </div>
       {open && (
         <NameForm now={name} button="Save" placeholder="New username" focus onName={async (next) => {
@@ -470,7 +474,7 @@ function Password({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Password" note={note?.done} />
-        <Button onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
+        <Button radius={ROW_BTN} className="row" onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
       </div>
       {open && (
         <form onSubmit={submit} noValidate className="j-form">
@@ -484,7 +488,7 @@ function Password({ name }) {
       {(google || canGoogle) && (
         <div className="p-row">
           <Words name={google ? 'Google connected' : 'Google'} note={oops} tip={google ? undefined : 'A way back in if you forget your password'} />
-          {!google && <Button onClick={() => withGoogle(true)}>Connect</Button>}
+          {!google && <Button radius={ROW_BTN} className="row" onClick={() => withGoogle(true)}>Connect</Button>}
         </div>
       )}
     </div>
@@ -511,7 +515,7 @@ function DeleteAccount({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Delete account" note={open ? 'Your favorites, stats and username will be gone for good.' : undefined} />
-        <Button onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
+        <Button radius={ROW_BTN} className="row" onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
       </div>
       {open && (
         <form onSubmit={submit} noValidate className="j-form">
@@ -555,40 +559,6 @@ function You({ st, onClose }) {
   );
 }
 
-// A drawing of the site: its nav, the featured card and a row of games.
-const INK = {
-  dark: { page: '#101115', nav: '#26272e', on: '#4a4b55', block: '#2c2d35', soft: '#1e1f25', text: '#f0f0f1' },
-  light: { page: '#f5f5f7', nav: '#ffffff', on: '#d3d3db', block: '#d6d6de', soft: '#e6e6ec', text: '#26272c' },
-};
-function Drawing({ look, left, mark, className }) {
-  const c = INK[look];
-  const x = left ? 20 : 8, y = left ? -12 : 0;      // the page sits further in, and higher, beside a side nav
-  return (
-    <svg viewBox="0 0 120 80" className={className} aria-hidden="true">
-      <rect width="120" height="80" fill={c.page} />
-      <rect x="-14" y={28 + y} width="36" height="26" rx="4" fill={c.soft} />
-      <rect x="98" y={28 + y} width="36" height="26" rx="4" fill={c.soft} />
-      <rect x="28" y={24 + y} width="64" height="34" rx="5" fill={c.block} />
-      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={x + i * 23} y={66 + y} width="19" height="19" rx="4.5" fill={c.block} />)}
-      {left ? (
-        <>
-          <rect width="16" height="80" fill={c.page} />
-          <rect x="6.5" y="6" width="5" height="7" rx="1.5" fill={c.text} />
-          <rect x="4" y="18" width="10" height="31" rx="5" fill={mark ? c.text : c.nav} />
-          <rect x="5.5" y="28.5" width="7" height="10" rx="3.5" fill={mark ? c.page : c.on} />
-          <circle cx="9" cy="71" r="4" fill={c.on} />
-        </>
-      ) : (
-        <>
-          <rect x="8" y="8" width="17" height="6" rx="2" fill={c.text} />
-          <rect x="39" y="6" width="42" height="10" rx="5" fill={mark ? c.text : c.nav} />
-          <rect x="53" y="7.5" width="14" height="7" rx="3.5" fill={mark ? c.page : c.on} />
-          <circle cx="108" cy="11" r="4" fill={c.on} />
-        </>
-      )}
-    </svg>
-  );
-}
 // Ambient mode as it looks: a close-up of a game's top left corner with the bar beside it
 // (along the top, or down the left with the sidebar). With it on, the glow is made the
 // player's way: the game's picture laid behind the game, stretched (1.18 wide, 1.4 tall),
@@ -600,7 +570,7 @@ function AmbientShow({ on, left }) {
   const pic = src && <img src={src} alt="" draggable={false} />;
   return (
     <div className={`p-amb${on ? ' on' : ''}${left ? ' left' : ''}`} aria-hidden="true">
-      <Squircle as="span" radius={14} className="p-amb-page" stroke={false}>
+      <Squircle as="span" radius={BOX - 8} className="p-amb-page" border="#ffffff" borderOpacity={0.1}>
         <span className="p-amb-glow">{pic}</span>
         {left ? (
           <span className="p-amb-side">
@@ -615,17 +585,55 @@ function AmbientShow({ on, left }) {
             <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={Search01Icon} size={15} /></span>
           </span>
         )}
-        <Squircle as="span" radius={10} className="p-amb-game" stroke={false}>{pic}</Squircle>
+        <Squircle as="span" radius={10} className="p-amb-game" border="#ffffff" borderOpacity={0.1}>{pic}</Squircle>
       </Squircle>
     </div>
   );
 }
-function Shot({ art, half }) {
-  const Art = art.as || Drawing;
+// A little Julio's, drawn from the real parts (the logo, the nav, game icons), for the Theme
+// and Navigation pictures. Sized in units of its own width, so it fits any column.
+const MINI_GAMES = ['slope', 'geometry-dash', 'crossy-road', 'temple-run', 'retro-bowl', 'fruit-ninja', 'minecraft', 'cut-the-rope'];
+const MINI_LOOK = {
+  dark: { page: '#101115', pill: '#1a1a20', on: '#313137', edge: '#202228', text: '#f0f0f1', soft: '#c4c5cc', muted: '#8d8e96', stroke: 'rgb(255 255 255 / 0.1)' },
+  light: { page: '#f5f5f7', pill: '#ffffff', on: '#e6e6eb', edge: '#e3e3e8', text: '#17181c', soft: '#44454d', muted: '#6b6c75', stroke: 'rgb(0 0 0 / 0.06)' },
+};
+function MiniPage({ look, left, className = '' }) {
+  const data = useGames();
+  const c = MINI_LOOK[look];
+  const games = MINI_GAMES.map((x) => data?.bySlug[x]).filter((g) => g?.icon);
+  const row = (from, n) => games.slice(from, from + n).map((g) => <img key={g.slug} src={g.icon} alt="" draggable={false} style={{ boxShadow: `inset 0 0 0 1px ${c.stroke}` }} />);
   return (
-    <Squircle as="span" radius={13} className="p-shot">
+    <span className={`p-mini${left ? ' left' : ''} ${className}`} style={{ background: c.page, color: c.text, '--mini-text': c.text, '--mini-soft': c.soft }}>
+      {left ? (
+        <span className="p-mini-side">
+          <LogoMark height={14} />
+          <span className="p-mini-tabs" style={{ background: c.pill, boxShadow: `inset 0 0 0 1px ${c.edge}` }}>
+            {navItems(true).map((it, i) => <span key={it.id} className={i ? '' : 'on'} style={i ? undefined : { background: c.on }}><Icon icon={it.sideIcon || it.icon} size={9} /></span>)}
+          </span>
+        </span>
+      ) : (
+        <span className="p-mini-top">
+          <Logo height={11} light={look === 'light'} />
+          <span className="p-mini-pill" style={{ background: c.pill, boxShadow: `inset 0 0 0 1px ${c.edge}` }}>
+            <span className="on" style={{ background: c.on }}>For You</span><span>Explore</span>
+          </span>
+        </span>
+      )}
+      <span className="p-mini-body">
+        <span className="p-mini-h">Picked for you</span>
+        <span className="p-mini-row">{row(0, 5)}</span>
+        <span className="p-mini-h">Trending</span>
+        <span className="p-mini-row">{row(3, 5)}</span>
+      </span>
+    </span>
+  );
+}
+function Shot({ art, half }) {
+  const Art = art.as || MiniPage;
+  return (
+    <Squircle as="span" radius={13} className="p-shot" border={useLight() ? '#000000' : '#ffffff'} borderOpacity={0.1}>
       <Art {...art} />
-      {half && <Drawing {...half} className="half" />}
+      {half && <Art {...half} className="half" />}
     </Squircle>
   );
 }
@@ -654,7 +662,7 @@ function Look({ st }) {
       <Shots title="Theme" value={st.theme} onChange={(theme) => setState({ theme })}
         options={[['dark', 'Dark', { look: 'dark', left }], ['light', 'Light', { look: 'light', left }], ['auto', 'Auto', { look: 'dark', left }, { look: 'light', left }]]} />
       <Shots title="Navigation" value={at} onChange={switchNav}
-        options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
+        options={[['top', 'Top', { look }], ['left', 'Left', { look, left: true }]]} />
       <Group title="Games">
         <Toggle name="Ambient mode" tip="The game’s colors glow softly around it while you play" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
         <AmbientShow on={!!st.ambient} left={left} />
