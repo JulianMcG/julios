@@ -1,10 +1,10 @@
 // `start`: the friend whose page it opens on.
 // Your panel: slides in from the side your picture is on. The nav's own tab pill
 // along the top, and one plain page of settings under it at a time.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
@@ -19,15 +19,16 @@ import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 import { PREVIEW, startDemo } from '../demo.js';
-import { PillFill, usePillGlide } from './PillGlide.jsx';
+import { PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
+import { TAB_ICONS } from './tabIcons.js';
 
 const TABS = [
-  { id: 'you', name: 'You', icon: UserIcon },
-  { id: 'friends', name: 'Friends', icon: UserMultipleIcon },
-  { id: 'look', name: 'Look', icon: PaintBoardIcon },
-  { id: 'privacy', name: 'Account', icon: SquareLock02Icon },
-  { id: 'access', name: 'Comfort', icon: UniversalAccessIcon },
-];
+  { id: 'you', name: 'You' },
+  { id: 'friends', name: 'Friends' },
+  { id: 'look', name: 'Look' },
+  { id: 'privacy', name: 'Account' },
+  { id: 'access', name: 'Comfort' },
+].map((t) => ({ ...t, ...TAB_ICONS[t.id] }));
 const EDIT = [
   { id: 'picture', name: 'Picture' },
   { id: 'banner', name: 'Banner' },
@@ -160,6 +161,9 @@ function Sheet({ onClose, start = null }) {
   // the nav bar's tap-and-glide: press a tab and it opens; hold and slide, and the highlight follows
   const glide = usePillGlide({ axis: 'x', active: id, onPick: (t) => { const i = tabs.findIndex((x) => x.id === t); if (i >= 0) pick(i); } });
   const shown = glide.held ?? id;
+  // and the left nav's icons: filled under the highlight, outlined outside it
+  const follow = useIconMask(glide.ref, { radius: editing ? 18 : 21, lean: glide.lean });
+  useLayoutEffect(() => { follow(); }, [shown, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const { claim } = useAccount();
   const guest = !st.user?.username || !!claim;      // no account, or an old one that needs a password
   const off = side === 'left' ? '-104%' : '104%';
@@ -199,8 +203,16 @@ function Sheet({ onClose, start = null }) {
           <Squircle key={editing ? 'edit' : 'all'} ref={glide.ref} radius={editing ? 22 : 26} className="p-tabs" role="tablist" aria-label="Sections" onKeyDown={tabKeys} {...glide.handlers}>
             {tabs.map((t, i) => (
               <button key={t.id} type="button" role="tab" id={`pt-${t.id}`} data-nav-id={t.id} aria-selected={i === at} tabIndex={i === at ? 0 : -1} className={`p-tab${shown === t.id ? ' on' : ''}`} onClick={() => pick(i)}>
-                {shown === t.id && <motion.span layoutId={editing ? 'edit-tab' : 'panel-tab'} className="nav-active" transition={spring}><PillFill glide={glide} radius={editing ? 18 : 21} /></motion.span>}
-                <span className="p-tab-in">{t.icon && <Icon icon={t.icon} size={21} />}<span>{t.name}</span></span>
+                {shown === t.id && <motion.span layoutId={editing ? 'edit-tab' : 'panel-tab'} className="nav-active" transition={spring} onLayoutAnimationComplete={() => follow(200)}><PillFill glide={glide} radius={editing ? 18 : 21} /></motion.span>}
+                <span className="p-tab-in">
+                  {t.icon && (
+                    <span className="glide-icon" style={{ display: 'grid' }}>
+                      <Icon icon={t.icon} size={21} style={{ gridArea: '1 / 1' }} />
+                      <Icon icon={t.on} size={21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+                    </span>
+                  )}
+                  <span>{t.name}</span>
+                </span>
               </button>
             ))}
           </Squircle>

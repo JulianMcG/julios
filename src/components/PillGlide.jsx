@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { motion, frame, cancelFrame, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { Squircle } from './ui.jsx';
 import { useStore } from '../store.js';
 
@@ -152,4 +152,52 @@ export function GlidePills({ layout, options, value, onChange, radius = 22, fill
       ))}
     </Squircle>
   );
+}
+
+// Each tab's icon drawn twice (its outline, then its selected look on top) inside a
+// `.glide-icon`. The selected look shows only where the icon sits under the sliding
+// highlight, and the outline only outside it, like a mask, so the icons change as the
+// highlight passes over them: the left nav's treatment. Call `follow()` whenever the
+// highlight may move; it re-clips every frame until the highlight has settled.
+export function useIconMask(ref, { radius = 21, lean } = {}) {
+  const masking = useRef(0);
+  const trace = () => {
+    const el = ref.current; if (!el) return;
+    const h = el.querySelector('.nav-active-fill')?.getBoundingClientRect();
+    el.querySelectorAll('.glide-icon').forEach((box) => {
+      const [base, top] = box.children;
+      if (!top) return;
+      if (!h || !h.width) { top.style.clipPath = 'inset(50%)'; base.style.clipPath = ''; return; }
+      const b = box.getBoundingClientRect();
+      const x = h.left - b.left, y = h.top - b.top, w = h.width, ht = h.height;
+      const r = Math.min(radius, w / 2, ht / 2);
+      const round = `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + ht - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + ht}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + ht - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+      top.style.clipPath = `path('${round}')`;
+      base.style.clipPath = `path(evenodd, 'M-100 -100H${b.width + 100}V${b.height + 100}H-100Z${round}')`;
+    });
+  };
+  // (each trace runs in motion's own frame, just after it has moved the highlight, so the
+  // fill never trails it)
+  const follow = (ms = 1000) => {
+    trace();
+    if (masking.current) cancelFrame(masking.current);
+    const end = performance.now() + ms;
+    let last = '', still = 0;
+    const step = () => {
+      trace();
+      const h = ref.current?.querySelector('.nav-active-fill')?.getBoundingClientRect();
+      const at = h ? `${h.left.toFixed(1)},${h.top.toFixed(1)},${h.width.toFixed(1)},${h.height.toFixed(1)}` : '';
+      still = at === last ? still + 1 : 0;
+      last = at;
+      masking.current = performance.now() < end || still < 6 ? frame.postRender(step) : 0;
+    };
+    masking.current = frame.postRender(step);
+  };
+  useEffect(() => (lean ? lean.on('change', () => follow(400)) : undefined), [lean]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const again = () => follow(400);
+    window.addEventListener('resize', again);
+    return () => { window.removeEventListener('resize', again); if (masking.current) cancelFrame(masking.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return follow;
 }

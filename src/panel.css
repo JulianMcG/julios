@@ -845,3 +845,5 @@
 .n-empty .empty-art { margin-bottom: 10px; }
 .n-empty h3 { font-size: 15px; }
 .n-empty p { margin-top: 2px; font-size: 13.5px; }
+/* the panel's tab icons are re-clipped every frame while the highlight moves (useIconMask) */
+.glide-icon, .glide-icon > svg { will-change: clip-path; }
