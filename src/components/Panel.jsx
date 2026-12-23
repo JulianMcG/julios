@@ -288,7 +288,9 @@ function Sheet({ onClose, start = null }) {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
         ))}
       </div>
-      <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.17, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
+      {/* (a whole transform rather than x, so the browser runs the slide itself, off the main
+          thread: the panel's first render can't stall it into a jump) */}
+      <motion.div className={`panel-slide ${side}`} initial={{ transform: `translateX(${off})` }} animate={{ transform: 'translateX(0%)' }} exit={{ transform: `translateX(${off})`, transition: { duration: 0.17, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
         <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
           {guest ? <Welcome claim={claim} naming={!!st.user && !st.user.username} onClose={onClose} /> : <>
           {/* (yours stays where it was, underneath a friend's) */}
