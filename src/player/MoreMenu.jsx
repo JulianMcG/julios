@@ -3,7 +3,8 @@
 // most used first: playing it, sharing and help, how it looks, and last, reporting a
 // problem. Info and Controls open as a page of their own, with a way back. Pause and
 // mute join the first group for games that can be paused and muted from here.
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft01Icon, ArrowRight01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
@@ -42,13 +43,13 @@ function Heart({ on }) {
 
 // the menu's corners are 18 and it's padded 6, so its rows' corners are 12
 const ROW_RADIUS = 12;
-function Item({ icon, name, children, ...rest }) {
+const Item = forwardRef(function Item({ icon, name, children, ...rest }, ref) {
   return (
-    <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
+    <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
       <Icon icon={icon} size={16} stroke={2} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
-}
+});
 const Switch = ({ on }) => (
   <Squircle as="span" radius={11} className={`p-switch small${on ? ' on' : ''}`} aria-hidden="true">
     <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
@@ -58,6 +59,18 @@ const Switch = ({ on }) => (
 export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onTour, startPage = null }) {
   const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
+  // Controls opens beside the menu as you point at it, like a submenu. Moving off it
+  // onto another row closes it after a short pause, so a slanted path from the row to
+  // the submenu (which crosses the rows below) doesn't lose it on the way.
+  const [sub, setSub] = useState(false);
+  const [subTop, setSubTop] = useState(0);
+  const ctlRow = useRef(null);
+  const closing = useRef(0);
+  const keep = () => clearTimeout(closing.current);
+  const showSub = () => { keep(); if (ctlRow.current) setSubTop(ctlRow.current.offsetTop); setSub(true); };
+  const hideSub = (wait = 240) => { keep(); closing.current = setTimeout(() => setSub(false), wait); };
+  useEffect(() => keep, []);
+  const hasSub = !onControls;   // your own emulated games have a controls menu of their own
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
@@ -67,12 +80,14 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
   return (
     <motion.div
       className="menu-wrap more-menu"
-      initial={{ opacity: 0, scale: 0.95, y: side ? 5 : -5 }}
+      initial={{ opacity: 0, scale: 0.97, y: side ? 3 : -3 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
-      transition={{ type: 'spring', stiffness: 560, damping: 38 }}
+      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }}
+      transition={{ duration: 0.13, ease: [0.2, 0.8, 0.2, 1] }}
+      onPointerLeave={() => hideSub(200)}
     >
-      <Squircle radius={18} className="m-menu" border="#2a2b31">
+      <Squircle radius={18} className="m-menu" border="#2a2b31"
+        onPointerOver={(e) => { if (sub && ctlRow.current && !ctlRow.current.contains(e.target)) hideSub(); }}>
         {page ? (
           <>
             {startPage && page === startPage ? (
@@ -113,7 +128,9 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
-            <Item icon={KeyboardIcon} name="Controls" onClick={() => (onControls ? onControls() : setPage('controls'))}>
+            <Item icon={KeyboardIcon} name="Controls" ref={ctlRow} className={`m-item${sub ? ' open' : ''}`} aria-haspopup={hasSub ? 'menu' : undefined} aria-expanded={hasSub ? sub : undefined}
+              onPointerEnter={hasSub ? showSub : undefined}
+              onClick={() => (onControls ? onControls() : sub ? setSub(false) : showSub())}>
               <Icon icon={ArrowRight01Icon} size={14} stroke={2} className="m-more" />
             </Item>
             <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
@@ -132,6 +149,18 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
           </>
         )}
       </Squircle>
+      <AnimatePresence>
+        {sub && !page && (
+          <motion.div className={`m-sub${side ? ' right' : ' left'}`} style={{ top: subTop - 6 }}
+            initial={{ opacity: 0, x: side ? -4 : 4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}
+            transition={{ duration: 0.12, ease: [0.2, 0.8, 0.2, 1] }}
+            onPointerEnter={keep} onPointerLeave={() => hideSub(200)} role="menu" aria-label="Controls">
+            <Squircle radius={18} className="m-menu m-sub-menu" border="#2a2b31">
+              {CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>}
+            </Squircle>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
