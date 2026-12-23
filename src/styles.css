@@ -660,14 +660,11 @@ img.icon-img { position: relative; }
 /* the shadow is its own layer: a filter on the wrapper would redraw
    the panel every frame it moves */
 .spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
-/* ambient mode: the game's two colours, blurred, glowing out round the pill */
-.spotlight-aura { position: absolute; inset: -34px -48px; pointer-events: none; filter: blur(30px);
-  background: radial-gradient(60% 70% at 22% 50%, var(--c0), transparent 72%), radial-gradient(60% 70% at 78% 50%, var(--c1), transparent 72%); }
 /* a plain pill in the nav's own colours; the results open under the field, inside it */
 .spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
 .spotlight-body { display: flex; flex-direction: column; }
 /* the icon and the words share one grey, size and weight, so they read as one */
-.spotlight .spotlight-field { height: 50px; gap: 11px; padding: 0 20px 0 18px; }
+.spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
 .spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }
 .spotlight .spotlight-field input { font-size: 16px; }
 .spotlight .spotlight-field input::placeholder { color: rgb(var(--ink) / 0.5); }
@@ -678,7 +675,7 @@ img.icon-img { position: relative; }
 }
 .spotlight-section { padding: 10px 12px 6px; font-size: 12px; color: rgb(var(--ink) / 0.4); }
 .spotlight-item {
-  display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 11px; flex: none;
+  display: flex; align-items: center; gap: 12px; height: var(--row); padding: 0 12px 0 var(--pad); flex: none;
   text-align: left; color: var(--text); font-size: 15px;
 }
 .spotlight-item.on { background: rgb(var(--ink) / 0.07); }

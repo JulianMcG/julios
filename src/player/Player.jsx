@@ -695,8 +695,6 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         {spot && (
           <Spotlight
             current={game.slug}
-            glow={glow}
-            tint={game.color}
             onClose={() => setSpot(false)}
             onPick={(slug) => { setSpot(false); onSwitch(slug); }}
             onSearchPage={(q) => { setSpot(false); onNavigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : '/search'); }}
