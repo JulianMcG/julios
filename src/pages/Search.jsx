@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLight } from '../theme.js';
-import { Search01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
+import { SearchIcon } from '../components/Nav.jsx';
 import { Grid, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { inCategory, label, search } from '../data.js';
@@ -35,13 +36,15 @@ export default function Search({ data, q: initial }) {
   return (
     <div className="page-inner">
       <div className="search-wrap">
-        <Squircle radius={22} className="search-box" border={light ? '#000000' : '#ffffff'} borderOpacity={0.1}>
-          <Icon icon={Search01Icon} size={20} />
+        {/* the same pill as the search over a game: a Lisse pill with a faint hairline just
+            outside it (added to what's behind in dark mode, so the edge stays clear) */}
+        <Squircle radius={28} className="search-box" ring={{ color: light ? '#000000' : '#ffffff', opacity: light ? 0.08 : 0.1 }}>
+          <Icon icon={SearchIcon} size={18} stroke={2} />
           <input
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search for games…"
+            placeholder="Search for games"
             aria-label="Search for games"
             spellCheck={false}
           />

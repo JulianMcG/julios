@@ -664,15 +664,18 @@ img.icon-img { position: relative; }
 .spotlight { display: flex; flex-direction: column; position: relative; }
 .spotlight-body { display: flex; flex-direction: column; position: relative; }
 .spotlight-wrap > svg { mix-blend-mode: plus-lighter; }
-/* empty, the pill is glass: what's behind it (the game, its ambient light) shows through,
-   blurred. Once you type and results open, it turns fully solid so they're easy to read */
-.spotlight { background: color-mix(in srgb, var(--surface) 55%, transparent); backdrop-filter: blur(40px) saturate(1.8); transition: background-color 0.16s ease; }
-.spotlight.open { background: var(--surface); }
+.spotlight { background: var(--surface); }
+:root:not([data-theme='light']) .search-wrap > svg { mix-blend-mode: plus-lighter; }
+/* before you type: Enter goes to the search page */
+.spotlight-tip { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgb(var(--ink) / 0.4); }
 /* the icon and the words share one grey, size and weight, so they read as one */
-.spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
-.spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }
-.spotlight .spotlight-field input { font-size: 16px; }
-.spotlight .spotlight-field input::placeholder { color: rgb(var(--ink) / 0.5); }
+/* the search page's field is the same pill: same height, icon, words and edge */
+.search-box { height: 56px; }
+.search-box, .spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
+.search-box > svg, .spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }
+.search-box input, .spotlight .spotlight-field input { font-size: 16px; }
+.search-box input::placeholder, .spotlight .spotlight-field input::placeholder { color: rgb(var(--ink) / 0.5); }
+.search-box .clear > svg { color: rgb(var(--ink) / 0.5); }
 .spotlight-drop { overflow: hidden; }
 .spotlight-list {
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
