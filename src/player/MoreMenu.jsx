@@ -3,11 +3,11 @@
 // most used first: playing it, sharing and help, how it looks, and last, reporting a
 // problem. Info and Controls open as a page of their own, with a way back. Pause and
 // mute join the first group for games that can be paused and muted from here.
+// Controls shows the game's controls along the bottom again.
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, ArrowRight01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
@@ -56,58 +56,12 @@ const Switch = ({ on }) => (
   </Squircle>
 );
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onTour, startPage = null }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onShowControls, onTour, startPage = null }) {
   const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
-  // Controls opens beside the menu as you point at it, like a submenu on a Mac. It opens
-  // to the right, where its arrow points, unless there's no room there; then it opens to
-  // the left and the arrow turns to point that way. While it's open, moving toward it
-  // (inside the triangle from the pointer to the submenu's near edge) keeps it open even
-  // across the rows below; moving anywhere else closes it at once.
-  const [sub, setSub] = useState(false);
-  const [subTop, setSubTop] = useState(0);
-  const [toLeft, setToLeft] = useState(false);
-  const ctlRow = useRef(null);
-  const subEl = useRef(null);
-  const opening = useRef(0);
-  const closing = useRef(0);
-  const last = useRef(null);       // the pointer's last place on the Controls row
-  const stop = () => { clearTimeout(opening.current); clearTimeout(closing.current); closing.current = 0; };
-  const open = () => {
-    const row = ctlRow.current;
-    if (!row) return;
-    const r = row.getBoundingClientRect();
-    setToLeft(false);   // always to the right, where its arrow points
-    setSubTop(row.offsetTop);
-    setSub(true);
-  };
-  const enterRow = (e) => { last.current = { x: e.clientX, y: e.clientY }; stop(); if (!sub) opening.current = setTimeout(open, 60); };
-  const close = () => { stop(); setSub(false); };
-  useEffect(() => stop, []);
-  // is the pointer heading for the submenu? (inside the triangle from where it left the
-  // row to the submenu's near top and bottom corners)
-  const towardSub = (x, y) => {
-    const p = last.current, el = subEl.current;
-    if (!p || !el) return false;
-    const r = el.getBoundingClientRect();
-    const ex = toLeft ? r.right : r.left;
-    const a = [p.x, p.y], b = [ex, r.top - 8], c = [ex, r.bottom + 8];
-    const side = (p1, p2, q) => (q[0] - p2[0]) * (p1[1] - p2[1]) - (p1[0] - p2[0]) * (q[1] - p2[1]);
-    const q = [x, y], d1 = side(q, a, b), d2 = side(q, b, c), d3 = side(q, c, a);
-    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-  };
-  const onMove = (e) => {
-    if (!sub) return;
-    const t = e.target;
-    if (ctlRow.current?.contains(t)) { last.current = { x: e.clientX, y: e.clientY }; stop(); return; }
-    if (subEl.current?.contains(t)) { stop(); return; }
-    if (towardSub(e.clientX, e.clientY)) {
-      if (!closing.current) closing.current = setTimeout(close, 300);   // stalled on the way: give up
-    } else close();
-  };
-  const hasSub = !onControls;   // your own emulated games have a controls menu of their own
-  // a game with nothing written about its controls: the row is there, greyed out
-  const noControls = hasSub && !CONTROLS[game.slug] && !game.controlsNote;
+  // Controls shows the game's controls again along the bottom, as when it opened (your
+  // own emulated games open their controls menu instead); with none listed, it's greyed out
+  const noControls = !onControls && !onShowControls;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
@@ -121,8 +75,6 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }}
       transition={{ duration: 0.13, ease: [0.2, 0.8, 0.2, 1] }}
-      onPointerMove={onMove}
-      onPointerLeave={(e) => { if (!subEl.current?.contains(e.relatedTarget)) { clearTimeout(opening.current); if (sub) { stop(); closing.current = setTimeout(close, 300); } } }}
     >
       <Squircle radius={18} className="m-menu" border="#2a2b31">
         {page ? (
@@ -165,14 +117,9 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
-            <Item icon={KeyboardIcon} name="Controls" ref={ctlRow} className={`m-item${sub ? ' open' : ''}${noControls ? ' m-off' : ''}`}
-              aria-haspopup={hasSub && !noControls ? 'menu' : undefined} aria-expanded={hasSub && !noControls ? sub : undefined}
+            <Item icon={KeyboardIcon} name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
-              onPointerEnter={hasSub && !noControls ? enterRow : undefined}
-              onPointerLeave={hasSub ? () => clearTimeout(opening.current) : undefined}
-              onClick={() => { if (noControls) return; if (onControls) onControls(); else if (sub) close(); else { stop(); open(); } }}>
-              <Icon icon={toLeft && sub ? ArrowLeft01Icon : ArrowRight01Icon} size={14} stroke={2} className="m-more" />
-            </Item>
+              onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
             <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
@@ -189,20 +136,6 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
           </>
         )}
       </Squircle>
-      <AnimatePresence>
-        {sub && !page && (
-          <motion.div ref={subEl} className={`m-sub${toLeft ? ' left' : ' right'}`} style={{ top: subTop - 6 }}
-            initial={{ opacity: 0, x: toLeft ? 4 : -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.06 } }}
-            transition={{ duration: 0.1, ease: [0.2, 0.8, 0.2, 1] }}
-            onPointerEnter={stop} onPointerMove={(e) => { e.stopPropagation(); stop(); }}
-            onPointerLeave={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) { stop(); closing.current = setTimeout(close, 300); } }}
-            role="menu" aria-label="Controls">
-            <Squircle radius={18} className="m-menu m-sub-menu" border="#2a2b31">
-              {CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>}
-            </Squircle>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.div>
   );
 }

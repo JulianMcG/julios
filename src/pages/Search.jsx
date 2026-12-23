@@ -1,8 +1,8 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { take } from '../searchHandoff.js';
-import { clearHistory, forget, pickedFromSearch, remember, useHistory, useSearched } from '../searched.js';
+import { pickedFromSearch, useHistory, useSearched } from '../searched.js';
 import { useLight } from '../theme.js';
-import { Cancel01Icon, Clock01Icon } from '@hugeicons/core-free-icons';
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { SearchIcon } from '../components/Nav.jsx';
 import { Grid, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
@@ -60,15 +60,14 @@ export default function Search({ data, q: initial }) {
     w.querySelector('.chips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' });
   }, [on]);
 
-  const history = useHistory();
+  const history = useHistory(data);
   const searched = useSearched(data, on);
-  // a game opened from the results counts as found through search, and the words go
-  // into your search history
+  // a game opened from the results counts as found through search, and goes into your
+  // search history
   const fromResults = (e) => {
     const a = e.target.closest?.('a[href^="/play/"]');
     if (!a) return;
     pickedFromSearch(decodeURIComponent(a.getAttribute('href').slice(6)));
-    remember(q);
   };
 
   const light = useLight();
@@ -84,7 +83,6 @@ export default function Search({ data, q: initial }) {
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') remember(q); }}
             placeholder="Search for games"
             aria-label="Search for games"
             spellCheck={false}
@@ -112,22 +110,7 @@ export default function Search({ data, q: initial }) {
         )
       ) : (
         <>
-          {history.length > 0 && (
-            <section className="row s-history">
-              <header className="row-head">
-                <h2>Search history</h2>
-                <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={clearHistory}><span className="lbl">Clear</span></Squircle>
-              </header>
-              <div className="chips">
-                {history.map((t) => (
-                  <Squircle as="span" radius={15} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} key={t} className="chip h-chip">
-                    <button type="button" className="h-go" onClick={() => { setQ(t); input.current?.focus(); }}><Icon icon={Clock01Icon} size={14} stroke={2} /><span className="lbl">{t}</span></button>
-                    <button type="button" className="h-x" onClick={() => forget(t)} aria-label={`Remove ${t} from search history`}><Icon icon={Cancel01Icon} size={12} stroke={2} /></button>
-                  </Squircle>
-                ))}
-              </div>
-            </section>
-          )}
+          <Row title="Search history" games={history} />
           {/* everyone's searches from the last day (then the week), refreshed every minute */}
           <Row title="What other users are searching for" games={searched} empty="Nothing yet. Games people open from a search show up here." />
         </>

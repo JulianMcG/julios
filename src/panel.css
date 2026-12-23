@@ -202,14 +202,6 @@
 /* the highlight lands at once under the pointer and fades only as it leaves, so the
    menu keeps up with the hand */
 .m-item:hover, .m-item.open { background: rgb(var(--ink) / 0.07); transition: none; }
-/* Controls, beside the menu */
-/* the 6px between the menu and the submenu belongs to the submenu (its padding), so
-   crossing it never counts as leaving both */
-.m-sub { position: absolute; z-index: 1; }
-.m-sub.right { left: 100%; padding-left: 6px; }
-.m-sub.left { right: 100%; padding-right: 6px; }
-.m-sub-menu { width: max-content; min-width: 200px; max-width: 300px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
-.m-sub-menu p { margin: 0; }
 .m-item > svg { flex: none; color: var(--text-2); }
 .m-item .p-switch, .m-item .m-more { margin-left: auto; }
 .m-item .m-more { color: var(--muted); }

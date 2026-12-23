@@ -172,6 +172,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const [glow, setGlow] = useState(false);       // is the ambient light on? the bar matches it
   const moreRef = useRef(null);
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
+  const [cardRun, setCardRun] = useState(0);     // (each showing again starts its own few seconds)
   const told = useRef(false);
   const canControl = !game.external;
   // what plays, time and favourites count toward (one of your own games in Julio's Emulator counts as the emulator)
@@ -219,7 +220,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     if (!card) return undefined;
     const t = setTimeout(() => setCard(false), 6000);
     return () => clearTimeout(t);
-  }, [card]);
+  }, [card, cardRun]);
 
   // Glide the logo, links and avatar between the page nav and the bar, fade the
   // nav pill out (or back in) where it was, and fade the controls.
@@ -679,6 +680,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   onReport={() => { actions.report(counts); reportGame(game); }}
                   // your own emulated games have a controls menu of their own
                   onControls={consoleGame ? () => setMenu('controls') : undefined}
+                  // the controls along the bottom again, as when the game opened
+                  onShowControls={!consoleGame && keys ? () => { setMenu(false); setCardRun((n) => n + 1); setCard(true); } : undefined}
                   // and a way to see the walkthrough again
                   onTour={game.emulation ? () => { setMenu(false); setTour(true); } : undefined}
                   // pause and mute move into this menu only when the sidebar has no room for them
@@ -754,6 +757,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         <AnimatePresence>
           {card && !paused && phase === 'open' && (
             <motion.div
+              key={cardRun}
               className="k-bar-wrap"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
