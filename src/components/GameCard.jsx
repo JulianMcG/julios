@@ -199,7 +199,7 @@ export const GameCard = memo(function GameCard({ game }) {
 // `startOver`: when this changes, the row goes back to its first game. (When one
 // is added at the front the browser keeps hold of the card that was first, which
 // leaves the new one scrolled out of sight.)
-export function Row({ title, adornment, games, seeAll, empty, startOver }) {
+export function Row({ title, adornment, games, seeAll, action, empty, startOver }) {
   const light = useLight();
   const scroller = useRef(null);
   useLayoutEffect(() => {
@@ -216,6 +216,9 @@ export function Row({ title, adornment, games, seeAll, empty, startOver }) {
       <header className="row-head">
         {/* (the adornment hangs off the last letter, wherever the title wraps) */}
         <h2>{adornment ? <span className="title-text">{title}<span className="title-end">{'\u2060'}{adornment}</span></span> : title}</h2>
+        {action && (
+          <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={action.onClick}><span className="lbl">{action.label}</span></Squircle>
+        )}
         {seeAll && (
           <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={() => navigate(seeAll)}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></Squircle>
         )}

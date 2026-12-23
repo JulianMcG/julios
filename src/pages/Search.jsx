@@ -1,11 +1,13 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { take } from '../searchHandoff.js';
+import { clearRecent, pickedFromSearch, useRecent, useSearched } from '../searched.js';
+import { useTrending } from '../trending.js';
 import { useLight } from '../theme.js';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { SearchIcon } from '../components/Nav.jsx';
 import { Grid, Row } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
-import { inCategory, label, search } from '../data.js';
+import { label, search } from '../data.js';
 import { navigate } from '../router.js';
 import { usePageShown } from '../pageShown.js';
 import Empty from '../components/Empty.jsx';
@@ -59,6 +61,15 @@ export default function Search({ data, q: initial }) {
     w.querySelector('.chips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' });
   }, [on]);
 
+  const recent = useRecent(data);
+  const searched = useSearched(data, on);
+  const popular = useTrending(data, !on);
+  // a game opened from the results counts as found through search
+  const fromResults = (e) => {
+    const a = e.target.closest?.('a[href^="/play/"]');
+    if (a) pickedFromSearch(decodeURIComponent(a.getAttribute('href').slice(6)));
+  };
+
   const light = useLight();
   const chips = ['io', 'driving', 'sports', 'puzzle', 'horror', 'fighting'].filter((c) => data.categories.includes(c));
 
@@ -90,7 +101,7 @@ export default function Search({ data, q: initial }) {
       </div>
       {shown.trim() ? (
         results.length ? (
-          <section className="row">
+          <section className="row" onClickCapture={fromResults} onAuxClickCapture={fromResults}>
             <header className="row-head"><h2>{results.length} {results.length === 1 ? 'result' : 'results'}</h2></header>
             <Grid games={results} />
           </section>
@@ -98,7 +109,14 @@ export default function Search({ data, q: initial }) {
           <Empty art="no-results" size={200} title="No results" className="s-empty">No games match “{shown.trim()}”.</Empty>
         )
       ) : (
-        <Row title="What Other Users Are Searching For" games={inCategory(data, 'trending').slice(0, 24)} seeAll="/explore/trending" />
+        <>
+          <Row title="Recent searches" games={recent} action={{ label: 'Clear', onClick: clearRecent }} />
+          {/* everyone's searches from the last day or so, live; until there are enough,
+              what's being played most right now */}
+          {searched.length >= 6
+            ? <Row title="What people are searching for" games={searched} />
+            : <Row title="Popular right now" games={popular} seeAll="/explore/trending" />}
+        </>
       )}
     </div>
   );

@@ -65,6 +65,7 @@ const DOCS = {
       ['Without an account', <>
         <p>Your favorites, play history, stats and settings are saved in your own browser, and stay on your device.</p>
         <p>To work out what’s trending, we count which games are played and for how long, along with a random code your browser makes up. It isn’t tied to your name, an account or your internet address.</p>
+        <p>To show what people are searching for, we count which game you open from a search, with that same code. The words you type are never sent to us, and these counts are deleted after about a week. Your recent searches are saved only in your browser.</p>
       </>],
       ['With an account', <>
         <p>Signing in keeps a copy of all that in the cloud, so it follows you to other devices. We also keep:</p>
@@ -75,6 +76,7 @@ const DOCS = {
           ['Your friends', 'Requests, who you’ve blocked, and your notifications'],
           ['Whether you’re online, and what you’re playing', 'So friends can see it, if you let them'],
           ['Your Julio’s Emulator saves', 'Never the games themselves'],
+          ['Which games you open from a search', 'Never the words you type, and only for about a week, to show what people are searching for'],
         ]} />
         <p>If you continue with Google, it’s only used to confirm who you are. We never see your Google password.</p>
       </>],

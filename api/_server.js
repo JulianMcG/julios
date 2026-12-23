@@ -191,6 +191,13 @@ async function makeTable(q) {
     guest text not null, day text not null, slug text not null, secs integer not null,
     primary key (guest, day, slug)
   )`;
+  // which games people opened from a search, for the search page's 'What people are
+  // searching for': who is an account's id or a guest's random browser id, never an
+  // address, and the words they typed are never sent at all
+  await q`create table if not exists search_picks (
+    who text not null, day text not null, slug text not null, at timestamptz not null default now(),
+    primary key (who, day, slug)
+  )`;
   // Julio's Emulator saves: the game files themselves never come here, only the saves, filed
   // under a fingerprint of the game file so the same game on another computer finds them.
   // kind 'sram': the game's own save (one per game); 'state': a save from the saves menu
@@ -712,6 +719,28 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       }
     },
 
+    // GET: the games most people opened from a search in the last day (then the last
+    // week, to fill a quiet day). Only games come out, never who picked them.
+    searched: async () => {
+      try {
+        const q = getSql();
+        const ask = () => q`
+          select slug from search_picks where at > now() - interval '7 days'
+          group by slug
+          order by count(distinct who) filter (where at > now() - interval '1 day') desc, count(distinct who) desc, max(at) desc
+          limit 30`;
+        let rows = [];
+        try { rows = await ask(); } catch (e) {
+          if (e.code !== '42P01') throw e;
+          try { await makeTable(q); rows = await ask(); } catch (x) { console.warn(x); }
+        }
+        return Response.json({ games: rows.map((r) => r.slug) }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=60' } });
+      } catch (e) {
+        console.error(e);
+        return reply({ error: 'Something went wrong.' }, 500);
+      }
+    },
+
     explore: async () => {
       const span = week();
       try {
@@ -729,6 +758,18 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         return reply({ error: 'Something went wrong.' }, 500);
       }
     },
+
+    // POST: someone opened a game from a search: { guest, slug }. One count per person,
+    // game and day, and one address can only send so often.
+    pick: guard(async (q, me, { guest, slug: game }, req) => {
+      if (!slug(game) || (!me && (typeof guest !== 'string' || !/^[a-f0-9]{32}$/.test(guest)))) return reply({ error: 'Bad request.' }, 400);
+      if (await tries(q, `searched ${ipOf(req)}`) > 120) return reply(SLOW_DOWN, 429);
+      const day = new Date().toISOString().slice(0, 10);
+      await q`insert into search_picks (who, day, slug) values (${me ? `user ${me}` : `guest ${guest}`}, ${day}, ${game})
+        on conflict (who, day, slug) do update set at = now()`;
+      if (Math.random() < 0.02) await q`delete from search_picks where at < now() - interval '8 days'`;
+      return reply({});
+    }, true, 2000),
 
     // What someone who isn't signed in played today: { guest, day, games: { slug: secs } }.
     // Each game only ever goes up, and one address can only send so often.
