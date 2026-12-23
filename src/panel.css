@@ -931,13 +931,16 @@
 .p-tip { display: inline-grid; place-items: center; vertical-align: -2px; margin-left: 8px; color: var(--muted); cursor: help; transition: color 0.15s; }
 .p-tip:hover { color: var(--text-2); }
 .p-tip-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.p-tip-bubble { position: fixed; z-index: 2000; width: max-content; max-width: 230px; transform: translate(-50%, calc(-100% - 8px)); padding: 7px 11px; border-radius: 11px;
-  font-size: 13px; line-height: 1.35; color: var(--text); background: var(--surface-2); box-shadow: 0 8px 24px rgb(0 0 0 / 0.28); pointer-events: none; text-wrap: balance; }
-.contrast .p-tip-bubble { box-shadow: 0 0 0 1.5px var(--outline), 0 8px 24px rgb(0 0 0 / 0.28); }
+/* the tip: a little card like Julio's menus, rising from just above the (i) */
+.p-tip-pop { position: fixed; z-index: 2000; display: block; translate: -50% calc(-100% - 8px); transform-origin: 50% 100%; pointer-events: none; }
+.p-tip-bubble { display: block; width: max-content; max-width: 240px; padding: 9px 13px; font-size: 13.5px; line-height: 1.35; color: var(--text-2); background: var(--surface); text-wrap: balance; }
+/* (the shadow on the holder: the card's own corners clip anything drawn outside them) */
+.p-tip-pop { filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.32)); }
+[data-theme='light'] .p-tip-pop { filter: drop-shadow(0 8px 20px rgb(20 21 26 / 0.14)); }
 .big-text .p-tip-bubble { zoom: var(--text-zoom, 1.14); }
 
 /* buttons in a settings row: as tall as a switch, and rounded to match the box (see Panel.jsx) */
-.p-row .p-btn.row { height: 30px; padding: 0 13px; font-size: 13.5px; }
+.p-row .p-btn.row { height: 32px; padding: 0 14px; font-size: 13.5px; }
 
 /* the Theme and Navigation pictures: a little Julio's in units of its own width (cqw) */
 .p-mini { position: absolute; inset: 0; display: block; overflow: hidden; container-type: inline-size; }

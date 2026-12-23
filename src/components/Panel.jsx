@@ -35,10 +35,8 @@ const EDIT = [
   { id: 'banner', name: 'Banner' },
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
-// A box's corners and what sits inside them share a centre: a box is rounded 20, and a
-// button in its row sits about 15 in from its edge, so the button is rounded 20 - 15.
-const BOX = 20;
-const ROW_BTN = 6;
+const BOX = 20;       // a settings box's corners
+const ROW_BTN = 16;   // a row's buttons are pills (32 tall)
 
 export function duration(secs) {
   if (secs < 60) return secs > 0 ? 'Under 1 min' : '0 min';
@@ -59,6 +57,7 @@ export const Words = ({ name, note, tip }) => (
   <span className="p-words"><span>{name}{tip && <Tip text={tip} />}</span>{note && <small>{note}</small>}</span>
 );
 export function Tip({ text }) {
+  const light = useLight();
   const ref = useRef(null);
   const [at, setAt] = useState(null);
   const timer = useRef(0);
@@ -81,7 +80,18 @@ export function Tip({ text }) {
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (at) setAt(null); else show(true); }}>
       <Icon icon={InformationCircleIcon} size={15} />
       <span className="p-tip-say">{text}</span>
-      {at && createPortal(<span role="tooltip" className="p-tip-bubble" style={{ left: at.x, top: at.y }}>{text}</span>, document.body)}
+      {createPortal(
+        <AnimatePresence>
+          {at && (
+            <motion.span key="tip" role="tooltip" className="p-tip-pop" style={{ left: at.x, top: at.y }}
+              initial={{ opacity: 0, scale: 0.94, y: 4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
+              transition={{ type: 'spring', stiffness: 560, damping: 38 }}>
+              <Squircle as="span" radius={14} className="p-tip-bubble" border={light ? '#e3e3e8' : '#2a2b31'}>{text}</Squircle>
+            </motion.span>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </span>
   );
 }
