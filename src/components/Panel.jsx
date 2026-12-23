@@ -600,40 +600,37 @@ function AmbientShow({ on, left }) {
     </div>
   );
 }
-// A little Julio's, drawn from the real parts (the logo, the nav, game icons), for the Theme
-// and Navigation pictures. Sized in units of its own width, so it fits any column.
+// A close-up of Julio's top left corner, made of the real parts: the logo and the nav (the
+// pill along the top, or the sidebar), and the first few game icons under or beside it, big
+// enough to read. Sized in units of its own width (cqw), so it fits any column.
 const MINI_GAMES = ['slope', 'geometry-dash', 'crossy-road', 'temple-run', 'retro-bowl', 'fruit-ninja', 'minecraft', 'cut-the-rope'];
 const MINI_LOOK = {
-  dark: { page: '#101115', pill: '#1a1a20', on: '#313137', edge: '#202228', text: '#f0f0f1', soft: '#c4c5cc', muted: '#8d8e96', stroke: 'rgb(255 255 255 / 0.1)' },
-  light: { page: '#f5f5f7', pill: '#ffffff', on: '#e6e6eb', edge: '#e3e3e8', text: '#17181c', soft: '#44454d', muted: '#6b6c75', stroke: 'rgb(0 0 0 / 0.06)' },
+  dark: { page: '#101115', pill: '#1a1a20', on: '#313137', edge: '#202228', text: '#f0f0f1', soft: '#c4c5cc', stroke: 'rgb(255 255 255 / 0.1)' },
+  light: { page: '#f5f5f7', pill: '#ffffff', on: '#e6e6eb', edge: '#e3e3e8', text: '#17181c', soft: '#44454d', stroke: 'rgb(0 0 0 / 0.06)' },
 };
 function MiniPage({ look, left, className = '' }) {
   const data = useGames();
   const c = MINI_LOOK[look];
-  const games = MINI_GAMES.map((x) => data?.bySlug[x]).filter((g) => g?.icon);
-  const row = (from, n) => games.slice(from, from + n).map((g) => <img key={g.slug} src={g.icon} alt="" draggable={false} style={{ boxShadow: `inset 0 0 0 1px ${c.stroke}` }} />);
+  const games = MINI_GAMES.map((x) => data?.bySlug[x]).filter((g) => g?.icon).slice(0, 8);
   return (
-    <span className={`p-mini${left ? ' left' : ''} ${className}`} style={{ background: c.page, color: c.text, '--mini-text': c.text, '--mini-soft': c.soft }}>
+    <span className={`p-mini${left ? ' left' : ''} ${className}`} style={{ background: c.page, color: c.text, '--mini-text': c.text, '--mini-soft': c.soft, '--mini-on': c.on }}>
       {left ? (
         <span className="p-mini-side">
-          <LogoMark height={14} />
+          <LogoMark height={20} />
           <span className="p-mini-tabs" style={{ background: c.pill, boxShadow: `inset 0 0 0 1px ${c.edge}` }}>
-            {navItems(true).map((it, i) => <span key={it.id} className={i ? '' : 'on'} style={i ? undefined : { background: c.on }}><Icon icon={it.sideIcon || it.icon} size={9} /></span>)}
+            {navItems(true).map((it, i) => <span key={it.id} className={i ? '' : 'on'}><Icon icon={it.sideIcon || it.icon} size={12} /></span>)}
           </span>
         </span>
       ) : (
-        <span className="p-mini-top">
-          <Logo height={11} light={look === 'light'} />
+        <>
+          <span className="p-mini-logo"><Logo height={14} light={look === 'light'} /></span>
           <span className="p-mini-pill" style={{ background: c.pill, boxShadow: `inset 0 0 0 1px ${c.edge}` }}>
-            <span className="on" style={{ background: c.on }}>For You</span><span>Explore</span>
+            <span className="on">For You</span><span>Explore</span>
           </span>
-        </span>
+        </>
       )}
-      <span className="p-mini-body">
-        <span className="p-mini-h">Picked for you</span>
-        <span className="p-mini-row">{row(0, 5)}</span>
-        <span className="p-mini-h">Trending</span>
-        <span className="p-mini-row">{row(3, 5)}</span>
+      <span className="p-mini-games">
+        {games.map((g) => <img key={g.slug} src={g.icon} alt="" draggable={false} style={{ boxShadow: `inset 0 0 0 1px ${c.stroke}` }} />)}
       </span>
     </span>
   );
