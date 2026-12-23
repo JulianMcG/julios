@@ -12,15 +12,16 @@ const fill = (icon, keep = () => true) => icon.filter(([, a], i) => keep(a, i)).
 // (`solid`: the keys of closed shapes cut out whole, like a head, not just traced)
 const cut = (icon, pick, width = 1.7, solid = []) => icon.filter(([, a], i) => pick(a, i)).map(([tag, a]) => [tag, { ...a, key: `cut${a.key}`, style: { stroke: BG, strokeWidth: width, ...(solid.includes(a.key) ? { fill: BG } : null) } }]);
 
-// ---- ID card: Hugeicons' own as it is. Selected, the card fills and its little person is
-// cut out in the outline's own stance: a round head and arc-shaped shoulders (the outline's
-// arc, drawn thick), so the two read as one icon, just filled. ----
+// ---- ID card: Hugeicons' own, with a line closing the person's shoulders along the bottom
+// so it matches the filled one. Selected, the card fills and its little person
+// is cut out whole, its shoulders (an open curve) closed along the bottom into one shape. ----
 const idCardOn = [
   ...fill(IdCardIcon, (a) => a.key === '4'),
-  ...cut(IdCardIcon, (a) => a.key === '0' || a.key === '1'),
-  ...IdCardIcon.filter(([, a]) => a.key === '2').map(([tag, a]) => [tag, { ...a, key: 'cut2', style: { stroke: BG, strokeWidth: 3, fill: 'none' } }]),
-  ['circle', { key: 'cut3', cx: '8.95', cy: '9.4', r: '2.4', style: { fill: BG, stroke: 'none' } }],
+  // the lines cut out, and the person cut out whole: head and body, at the outline's own size
+  ...cut(IdCardIcon, (a) => a.key !== '4', 1.7, ['3']).map(([tag, a]) => [tag, a.key === 'cut2' ? { ...a, d: `${a.d}Z`, style: { ...a.style, fill: BG, strokeWidth: LINE } } : a.key === 'cut3' ? { ...a, style: { ...a.style, strokeWidth: LINE } } : a]),
 ];
+
+const idCard = IdCardIcon.map(([tag, a]) => [tag, a.key === '2' ? { ...a, d: `${a.d}Z` } : a]);
 
 // ---- Friends: all three filled. The two behind are drawn whole, then a ring in the
 // highlight's colour around the one in front keeps a gap between them. ----
@@ -42,6 +43,6 @@ export const TAB_ICONS = {
   you: { icon: User02Icon, on: fill(User02Icon) },
   friends: { icon: UserGroup02Icon, on: friendsOn },
   look: { icon: PaletteIcon, on: [...fill(PaletteIcon, (a) => a.key === '0'), ...cut(PaletteIcon, (a) => a.key !== '0', 2.2)] },
-  privacy: { icon: IdCardIcon, on: idCardOn },
+  privacy: { icon: idCard, on: idCardOn },
   access: { icon: UniversalAccessCircleIcon, on: [...fill(UniversalAccessCircleIcon, (a) => a.key === '0'), ...cut(UniversalAccessCircleIcon, (a) => a.key !== '0')] },
 };
