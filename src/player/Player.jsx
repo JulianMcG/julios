@@ -118,29 +118,43 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const ghostRef = useRef(null);
 
   // The pill travels with the links to their place in the bar, fading as it goes
-  // (and comes back, fading in, on close).
+  // (and comes back, fading in, on close). It is redrawn each frame around where the
+  // links really are, so it can't drift off them mid-way; and it changes its real
+  // size, not a scale, so its 1px outline stays a clean 1px line all the way.
   useLayoutEffect(() => {
     const el = ghostRef.current;
-    if (!ghost?.pill || !el) return;
-    const links = ghost.links || [];
-    // (it changes its real size, not a scale, so its 1px outline stays 1px and round all
-    // the way: a scaled outline thickened on one side and broke up at the ends)
-    const p = ghost.pill;
-    const at = { left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` };
-    let to = at;
-    if (links.length && !ghost.side) {
-      const pad = 5;
-      const l = Math.min(...links.map((r) => r.left)) - pad - 16, t = Math.min(...links.map((r) => r.top)) - pad;
-      const r = Math.max(...links.map((x) => x.right)) + pad + 16, btm = Math.max(...links.map((x) => x.bottom)) + pad;
-      to = { left: `${l}px`, top: `${t}px`, width: `${r - l}px`, height: `${btm - t}px` };
-    }
+    if (!ghost?.pill || !el) return undefined;
     const open = ghost.dir === 'open';
+    const timing = { duration: open ? OPEN_MS : CLOSE_MS, fill: 'forwards' };
     el.getAnimations().forEach((x) => x.cancel());
-    el.animate(open ? [at, to] : [to, at],
-      { duration: open ? OPEN_MS : CLOSE_MS, easing: open ? EASE_SOFT : EASE, fill: 'forwards' });
     // (its fade runs on the same timing as every other colour change, see handOff)
-    el.animate(open ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-      { duration: open ? OPEN_MS : CLOSE_MS, easing: 'ease', fill: 'forwards' });
+    el.animate(open ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { ...timing, easing: 'ease' });
+    const els = ghost.linkEls || [];
+    if (!els.length || ghost.side) return undefined;
+    const union = (rs) => ({
+      left: Math.min(...rs.map((r) => r.left)), top: Math.min(...rs.map((r) => r.top)),
+      right: Math.max(...rs.map((r) => r.right)), bottom: Math.max(...rs.map((r) => r.bottom)),
+    });
+    // how far the pill reaches past the links on the page, and in the bar
+    const p = ghost.pill, pu = union(ghost.pageLinks), bu = union(ghost.links);
+    const padPage = { l: pu.left - p.left, t: pu.top - p.top, r: p.left + p.width - pu.right, b: p.top + p.height - pu.bottom };
+    const padBar = { l: 21, t: 5, r: 21, b: 5 };
+    // the links' own motion clock, so the pill's reach changes in step with them
+    const clock = el.animate([{}, {}], { ...timing, easing: open ? EASE_SOFT : EASE });
+    let raf = 0;
+    const draw = () => {
+      const k = clock.effect.getComputedTiming().progress ?? 1;
+      const t = open ? k : 1 - k;   // 0 on the page, 1 in the bar
+      const pad = (side) => padPage[side] + (padBar[side] - padPage[side]) * t;
+      const u = t >= 1 ? bu : union(els.map((e) => e.getBoundingClientRect()));
+      const left = u.left - pad('l'), top = u.top - pad('t');
+      el.style.left = `${left}px`; el.style.top = `${top}px`;
+      el.style.width = `${u.right + pad('r') - left}px`; el.style.height = `${u.bottom + pad('b') - top}px`;
+      if (clock.playState === 'running') raf = requestAnimationFrame(draw);
+    };
+    draw();
+    clock.finished.then(draw).catch(() => {});
+    return () => cancelAnimationFrame(raf);
   }, [ghost]);
   const iframe = useRef(null);
   const [box, setBox] = useState(() => targetRect(false, side));
@@ -234,7 +248,14 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     // measure from a clean state (a previous run may still be moving these)
     bar.querySelectorAll('.nav-logo, .profile-btn, .bell-btn, [data-nav-id]').forEach((el) => el.getAnimations().forEach((x) => x.cancel()));
     // where the links end up in the bar (measured before anything moves them)
-    const linkRects = [...bar.querySelectorAll('[data-nav-id]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    const linked = [...bar.querySelectorAll('[data-nav-id]')].filter((el) => n.items[el.dataset.navId] && el.getBoundingClientRect().width > 0);
+    const linkRects = linked.map((el) => el.getBoundingClientRect());
+    // each link as it starts out: its bar size, centred where the page's link is
+    const linkStarts = linked.map((el, i) => {
+      const b = linkRects[i], r = n.items[el.dataset.navId];
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return { left: cx - b.width / 2, right: cx + b.width / 2, top: cy - b.height / 2, bottom: cy + b.height / 2 };
+    });
     const pairs = [[bar.querySelector('.nav-logo'), n.logo], [bar.querySelector('.profile-btn'), n.pfp], [bar.querySelector('.bell-btn'), n.bell]];
     bar.querySelectorAll('[data-nav-id]').forEach((el) => {
       const r = n.items[el.dataset.navId];
@@ -270,7 +291,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     // in the sidebar the bar's pill sits exactly where the page's does, so it
     // simply stays (and turns back to the page colours); no stand-in needed
-    if (!n.left) setGhost({ pill: n.pill, active: n.active, links: linkRects, dir, side: n.left });
+    if (!n.left) setGhost({ pill: n.pill, active: n.active, links: linkRects, linkEls: linked, pageLinks: linkStarts, dir, side: n.left });
   }
 
   // the nav moved between the top and the side: the bar swings round, and the game
