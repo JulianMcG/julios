@@ -662,7 +662,10 @@ img.icon-img { position: relative; }
 .spotlight-shadow { position: absolute; inset: 0; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
 /* a plain pill in the nav's own colours; the results open under the field, inside it */
 .spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
-.spotlight-body { display: flex; flex-direction: column; }
+.spotlight-body { display: flex; flex-direction: column; position: relative; }
+.spotlight-wrap > svg { mix-blend-mode: plus-lighter; }
+.spotlight-tint { position: absolute; inset: -40px; pointer-events: none; filter: blur(48px); opacity: 0.16;
+  background: radial-gradient(50% 60% at 25% 30%, var(--c0), transparent 75%), radial-gradient(50% 60% at 75% 70%, var(--c1), transparent 75%); }
 /* the icon and the words share one grey, size and weight, so they read as one */
 .spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
 .spotlight .spotlight-field > svg { color: rgb(var(--ink) / 0.5); }
@@ -671,7 +674,7 @@ img.icon-img { position: relative; }
 .spotlight-drop { overflow: hidden; }
 .spotlight-list {
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  border-top: 1px solid rgb(var(--ink) / 0.07); max-height: min(400px, calc(78vh - 130px)); overflow-y: auto; scrollbar-width: none;
+  border-top: 1px solid rgb(var(--ink) / 0.04); max-height: min(400px, calc(78vh - 130px)); overflow-y: auto; scrollbar-width: none;
 }
 .spotlight-section { padding: 10px 12px 6px; font-size: 12px; color: rgb(var(--ink) / 0.4); }
 .spotlight-item {
@@ -680,6 +683,7 @@ img.icon-img { position: relative; }
 }
 .spotlight-item.on { background: rgb(var(--ink) / 0.07); }
 .spotlight-item .thumb-wrap { flex: none; }
+.spotlight-enter { flex: none; color: rgb(var(--ink) / 0.45); }
 .spotlight-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Sidebar tabs (icons; names appear under them on a lingering hover) ---------- */

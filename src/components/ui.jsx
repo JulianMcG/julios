@@ -14,13 +14,15 @@ import { VERIFIED } from '../names.js';
 // With Higher contrast on, every squircle gets an outline, like iOS's Increase Contrast:
 // the colour of the text around it (white on dark, black on light), a little see-through.
 // (`stroke={false}` leaves one bare; the game icons keep their own hairline, made stronger.)
-export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border: own, borderOpacity: ownOpacity = 1, stroke = true, fade = 0, as: Tag = 'div', ...rest }, outer) {
+export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border: own, borderOpacity: ownOpacity = 1, ring, stroke = true, fade = 0, as: Tag = 'div', ...rest }, outer) {
   const ref = useRef(null);
   const hc = useStore((s) => s.contrast) && stroke;
   const border = hc && own !== 'currentColor' ? 'currentColor' : own;
   const borderOpacity = hc && own !== 'currentColor' ? 0.55 : ownOpacity;
   const corners = typeof radius === 'number' ? { radius, smoothing } : Object.fromEntries(Object.entries(radius).map(([k, n]) => [k, { radius: n, smoothing }]));
-  useCorners(ref, corners, border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined, fade);
+  // `ring`: a second hairline just outside the shape ({ color, opacity, width })
+  const fx = border || ring ? { ...(border && { innerBorder: { width: 1, color: border, opacity: borderOpacity } }), ...(ring && { outerBorder: { width: 1, ...ring } }) } : undefined;
+  useCorners(ref, corners, fx, fade);
   const outerRef = useRef(outer);
   outerRef.current = outer;
   const setRef = useCallback((el) => {

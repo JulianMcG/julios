@@ -15,15 +15,18 @@ const ROW = 44;             // a row's height
 const PAD = (ROW - THUMB) / 2;               // the icon sits the same distance from a row's top, bottom and left
 const ROW_RADIUS = iconRadius(THUMB) + PAD;  // so a row's highlight is concentric with its icon
 const LAST_RADIUS = RADIUS - INSET;          // and the last row's bottom corners with the pill
+// the return key, drawn like the other icons: shown on a game picked with the arrow keys
+const EnterIcon = [['path', { key: '0', d: 'M19 5V10C19 12.2091 17.2091 14 15 14H5M9 10L5 14L9 18', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }]];
 const lastRow = { topLeft: ROW_RADIUS, topRight: ROW_RADIUS, bottomRight: LAST_RADIUS, bottomLeft: LAST_RADIUS };
 
 // Quick search over the game: a plain pill, "Search for games" with the icon on the
 // left, and a short list that opens under it as you type. Enter plays the chosen
 // game; Cmd or Ctrl and Enter (or Enter with no match) goes to the full search page.
-export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
+export default function Spotlight({ current, glow, tint, onPick, onSearchPage, onClose }) {
   const data = useGames();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const [byKeys, setByKeys] = useState(false);   // the last pick came from the arrow keys
   const input = useRef(null);
   const list = useRef(null);
 
@@ -47,8 +50,8 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
     e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
     if (e.target !== input.current) return;      // (Enter on a button presses that button)
-    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, results.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setByKeys(true); setSel((s) => Math.min(s + 1, results.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setByKeys(true); setSel((s) => Math.max(s - 1, 0)); }
     else if (e.key === 'Enter') {
       e.preventDefault();
       if (e.metaKey || e.ctrlKey || !picked) toPage();
@@ -71,7 +74,15 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
         transition={{ type: 'spring', stiffness: 700, damping: 38, opacity: { duration: 0.08 } }}
       >
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.08} role="dialog" aria-label="Search games">
+        {/* a bright hairline just outside the pill, added to whatever's behind it (plus-lighter),
+            so the pill's edge stays clear over dark and busy games alike */}
+        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} border="#ffffff" borderOpacity={0.07} ring={{ color: '#ffffff', opacity: 0.22 }} role="dialog" aria-label="Search games">
+          {/* ambient mode: the game's colours, blurred a long way and faint, so the pill only
+              takes on a little of the game's colour */}
+          {glow && tint && (
+            <motion.div className="spotlight-tint" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}
+              style={{ '--c0': tint[0], '--c1': tint[1] || tint[0] }} />
+          )}
           <div className="spotlight-body">
             <div className="spotlight-field" style={{ height: FIELD }}>
               <Icon icon={SearchIcon} size={18} stroke={2} />
@@ -103,11 +114,12 @@ export default function Spotlight({ current, onPick, onSearchPage, onClose }) {
                         role="option"
                         aria-selected={i === sel}
                         className={`spotlight-item${i === sel ? ' on' : ''}`}
-                        onPointerMove={() => setSel(i)}
+                        onPointerMove={() => { setSel(i); setByKeys(false); }}
                         onClick={() => onPick(g.slug)}
                       >
                         <Thumb game={g} size={THUMB} />
                         <span className="spotlight-name lbl">{g.name}</span>
+                        {byKeys && i === sel && <Icon icon={EnterIcon} size={16} stroke={1.8} className="spotlight-enter" aria-label="Enter" />}
                       </Squircle>
                     ))}
                     {!results.length && (
