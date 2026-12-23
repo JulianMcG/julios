@@ -11,3 +11,8 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 );
+
+// TEMP (test copy only): ?slowmo plays every animation 15 times slower
+if (new URLSearchParams(window.location.search).has('slowmo')) {
+  setInterval(() => document.getAnimations().forEach((a) => { if (a.playbackRate !== 1 / 15) a.playbackRate = 1 / 15; }), 5);
+}

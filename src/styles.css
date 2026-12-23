@@ -622,8 +622,8 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .player-open .nav { visibility: hidden; }
 /* the game covers the page: don't paint it */
 .player-settled .app, .player-settled .app * { visibility: hidden !important; }
-.ghost-pill { position: absolute; z-index: 3; pointer-events: none; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); transform-origin: 0 0; will-change: transform, opacity; }
-.ghost-active { position: absolute; background: var(--surface-2); }
+.ghost-pill { position: absolute; z-index: 3; pointer-events: none; box-sizing: border-box; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); will-change: opacity; }
+.ghost-active { position: absolute; border-radius: 999px; margin: -1px 0 0 -1px; background: var(--surface-2); }
 .player-bar .nav-logo, .player-bar .profile-btn, .player-links button { will-change: transform; }
 
 /* icons with see-through parts: a blurred, faded copy of the icon fills behind them */
@@ -798,7 +798,7 @@ img.icon-img { position: relative; }
 /* a game opening from the light page: its logo and nav pill start out the page's colours */
 .player-bar .nav-logo { position: relative; }
 .logo-page { position: absolute; left: 0; top: 4px; opacity: 0; pointer-events: none; }
-.ghost-pill.light { background: #fff; box-shadow: inset 0 0 0 1px #e3e3e8; }
+.ghost-pill.light { background: #fff; border-color: #e3e3e8; }
 .ghost-pill.light .ghost-active { background: #e6e6eb; }
 [data-nav-moving] .player-bar > svg { opacity: 0; }
 

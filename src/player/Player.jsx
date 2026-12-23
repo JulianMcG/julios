@@ -123,17 +123,20 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const el = ghostRef.current;
     if (!ghost?.pill || !el) return;
     const links = ghost.links || [];
-    let moved = 'none';
+    // (it changes its real size, not a scale, so its 1px outline stays 1px and round all
+    // the way: a scaled outline thickened on one side and broke up at the ends)
+    const p = ghost.pill;
+    const at = { left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` };
+    let to = at;
     if (links.length && !ghost.side) {
       const pad = 5;
       const l = Math.min(...links.map((r) => r.left)) - pad - 16, t = Math.min(...links.map((r) => r.top)) - pad;
       const r = Math.max(...links.map((x) => x.right)) + pad + 16, btm = Math.max(...links.map((x) => x.bottom)) + pad;
-      const p = ghost.pill;
-      moved = `translate(${l - p.left}px, ${t - p.top}px) scale(${(r - l) / p.width}, ${(btm - t) / p.height})`;
+      to = { left: `${l}px`, top: `${t}px`, width: `${r - l}px`, height: `${btm - t}px` };
     }
     const open = ghost.dir === 'open';
     el.getAnimations().forEach((x) => x.cancel());
-    el.animate(open ? [{ transform: 'none' }, { transform: moved }] : [{ transform: moved }, { transform: 'none' }],
+    el.animate(open ? [at, to] : [to, at],
       { duration: open ? OPEN_MS : CLOSE_MS, easing: open ? EASE_SOFT : EASE, fill: 'forwards' });
     // (its fade runs on the same timing as every other colour change, see handOff)
     el.animate(open ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
@@ -566,16 +569,15 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       {/* bar */}
       {/* the nav pill, fading out where it was (and back in on close) */}
       {ghost?.pill && (
-        <Squircle
-          radius={26}
+        <div
           ref={ghostRef}
           className={`ghost-pill${light ? ' light' : ''}`}
           style={{ top: ghost.pill.top, left: ghost.pill.left, width: ghost.pill.width, height: ghost.pill.height, opacity: ghost.dir === 'open' ? 1 : 0 }}
         >
           {ghost.active && (
-            <Squircle radius={21} className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
+            <div className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
           )}
-        </Squircle>
+        </div>
       )}
 
       <motion.header
