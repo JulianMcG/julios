@@ -198,7 +198,7 @@
 .m-fav { flex: none; width: 40px; height: 40px; margin-right: 6px; display: grid; place-items: center; border-radius: 50%; color: var(--text-2); transition: background 0.15s, color 0.15s; }
 .m-fav:hover { background: rgb(var(--ink) / 0.07); color: var(--text); }
 .m-fav.on, .m-fav.on:hover { color: #ff5c72; }
-.m-item { width: 100%; height: 36px; display: flex; align-items: center; gap: 11px; padding: 0 10px; font-size: 14px; text-align: left; color: var(--text); transition: background 0.15s; }
+.m-item { width: 100%; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 11px; font-size: 14px; text-align: left; color: var(--text); transition: background 0.15s; }
 .m-item:hover { background: rgb(var(--ink) / 0.07); }
 .m-item > svg { flex: none; color: var(--text-2); }
 .m-item .p-switch, .m-item .m-more { margin-left: auto; }

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, ArrowRight01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, ArrowRight01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
@@ -25,7 +25,7 @@ function Heart({ on }) {
     <span className="m-heart">
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
         animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={20} fill={on ? 'currentColor' : 'none'} />
+        <Icon icon={FavouriteIcon} size={18} stroke={2} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
       {on && burst > 0 && (
         <span key={burst} aria-hidden="true">
@@ -45,7 +45,7 @@ const ROW_RADIUS = 12;
 function Item({ icon, name, children, ...rest }) {
   return (
     <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
-      <Icon icon={icon} size={18} /><span className="lbl">{name}</span>{children}
+      <Icon icon={icon} size={16} stroke={2} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
 }
@@ -76,10 +76,10 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={18} /><span className="lbl">{game.name}</span></div>
+              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={2} /><span className="lbl">{game.name}</span></div>
             ) : (
               <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={18} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+                <Icon icon={ArrowLeft01Icon} size={16} stroke={2} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
@@ -112,15 +112,14 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
               <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
-            <Item icon={RefreshIcon} name="Restart Game" onClick={onRestart} />
+            <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
             <Item icon={KeyboardIcon} name="Controls" onClick={() => (onControls ? onControls() : setPage('controls'))}>
-              <Icon icon={ArrowRight01Icon} size={16} className="m-more" />
+              <Icon icon={ArrowRight01Icon} size={14} stroke={2} className="m-more" />
             </Item>
             <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
-            <div className="m-line" />
-            <Item icon={Sun03Icon} name="Ambient Mode" role="switch" aria-checked={ambient} onClick={onAmbient}><Switch on={ambient} /></Item>
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
+            {filter && <div className="m-line" />}
             {filter && (
               <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen Filter' : `${filter.name} Look`} role="switch" aria-checked={filter.on}
                 aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
