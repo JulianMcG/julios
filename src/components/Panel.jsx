@@ -36,7 +36,7 @@ const EDIT = [
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
 const BOX = 20;       // a settings box's corners
-const BLUR_STEPS = [1, 2, 4, 7, 12];   // the blur behind the panel, step by step toward it
+const BLUR_STEPS = [1, 2, 3, 5, 8];   // the blur behind the panel, step by step toward it
 const ROW_BTN = 16;   // a row's buttons are pills (32 tall)
 
 export function duration(secs) {
