@@ -1,4 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { take } from '../searchHandoff.js';
 import { useLight } from '../theme.js';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { SearchIcon } from '../components/Nav.jsx';
@@ -30,15 +31,36 @@ export default function Search({ data, q: initial }) {
     return () => clearTimeout(t);
   }, [q, on]);
 
+  // opened with Enter from the search over a game: the bar flies from that pill into
+  // its place, with a little springy overshoot, and the chips fade in after it
+  const wrap = useRef(null);
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    if (!on) return;
+    const f = take();
+    const w = wrap.current, b = box.current;
+    if (!f || !w || !b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = b.getBoundingClientRect();
+    if (!r.width) return;
+    const base = getComputedStyle(w).transform;
+    const start = base === 'none' ? '' : base;
+    const dx = f.left - r.left, dy = f.top - r.top, sx = f.width / r.width, sy = f.height / r.height;
+    w.animate(
+      [{ transform: `${start} translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, transformOrigin: '0 0' },
+       { transform: start || 'none', transformOrigin: '0 0' }],
+      { duration: 460, easing: 'cubic-bezier(0.3, 1.25, 0.45, 1)' },
+    );
+    w.querySelector('.chips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' });
+  }, [on]);
+
   const light = useLight();
   const chips = ['io', 'driving', 'sports', 'puzzle', 'horror', 'fighting'].filter((c) => data.categories.includes(c));
 
   return (
     <div className="page-inner">
-      <div className="search-wrap">
-        {/* the same pill as the search over a game: a Lisse pill with a faint hairline just
-            outside it (added to what's behind in dark mode, so the edge stays clear) */}
-        <Squircle radius={28} className="search-box" ring={{ color: light ? '#000000' : '#ffffff', opacity: light ? 0.08 : 0.2 }}>
+      <div className="search-wrap" ref={wrap}>
+        {/* the same pill as the search over a game, with the page's usual faint edge */}
+        <Squircle ref={box} radius={28} className="search-box" border={light ? '#000000' : '#ffffff'} borderOpacity={0.1}>
           <Icon icon={SearchIcon} size={18} stroke={2} />
           <input
             ref={input}

@@ -4,6 +4,7 @@ import { Thumb, iconRadius } from '../components/GameCard.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { SearchIcon } from '../components/Nav.jsx';
 import { search, useGames } from '../data.js';
+import { handOff } from '../searchHandoff.js';
 
 const MAX = 8;
 
@@ -43,7 +44,13 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
     list.current?.querySelector('.spotlight-item.on')?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
 
-  const toPage = () => onSearchPage(q);
+  // the search page's bar flies in from where this pill is; this one goes at once
+  const pill = useRef(null);
+  const toPage = () => {
+    handOff(pill.current);
+    if (pill.current?.parentElement) pill.current.parentElement.style.visibility = 'hidden';
+    onSearchPage(q);
+  };
   const onKey = (e) => {
     // keep these keys to the search (Escape would otherwise close the game too)
     e.stopPropagation();
@@ -81,7 +88,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
         <div className="spotlight-shadow" style={{ borderRadius: RADIUS }} aria-hidden="true" />
         {/* a bright hairline just outside the pill, added to whatever's behind it (plus-lighter),
             so the pill's edge stays clear over dark and busy games alike */}
-        <Squircle radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} ring={{ color: '#ffffff', opacity: 0.2 }} role="dialog" aria-label="Search games">
+        <Squircle ref={pill} radius={RADIUS} className={`spotlight${open ? ' open' : ''}`} ring={{ color: '#ffffff', opacity: 0.2 }} role="dialog" aria-label="Search games">
           <div className="spotlight-body">
             <div className="spotlight-field" style={{ height: FIELD }}>
               <Icon icon={SearchIcon} size={18} stroke={2} />
