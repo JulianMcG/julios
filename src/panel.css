@@ -102,8 +102,6 @@
 .p-shot-gap { padding: 3px; background: var(--bg); }
 .on > .p-shot-ring { background: var(--text); }
 .p-shot { position: relative; overflow: hidden; aspect-ratio: 3 / 2; }
-.p-shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.p-shot .half { clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%); }
 .p-banners .banner { height: 72px; }
 .p-banner-up { padding: 5px; }
 .p-banner-up > span { height: 72px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14.5px; background: var(--surface); transition: background 0.15s; }
@@ -177,9 +175,6 @@
 .contrast .frame-inner { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55); }
 .contrast .p-links button { color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .contrast :focus-visible { outline-width: 3px; }
-/* an edge, so a drawing doesn't melt into a panel of the same colour */
-.p-shot { padding: 1px; background: rgb(var(--ink) / 0.16); box-shadow: none; }
-.p-shot svg { inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); border-radius: 12px; }
 
 /* ---------- The ... menu over a game (player/MoreMenu.jsx) ---------- */
 /* 16 outside, 6 in: what's inside is 10 */
@@ -933,7 +928,7 @@
 .p-row .p-knob > .p-knob-in { background: none; }
 
 /* the (i) after a setting's name, and the tip it shows */
-.p-tip { display: inline-grid; place-items: center; vertical-align: -2px; margin-left: 5px; color: var(--muted); cursor: help; transition: color 0.15s; }
+.p-tip { display: inline-grid; place-items: center; vertical-align: -2px; margin-left: 8px; color: var(--muted); cursor: help; transition: color 0.15s; }
 .p-tip:hover { color: var(--text-2); }
 .p-tip-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .p-tip-bubble { position: fixed; z-index: 2000; width: max-content; max-width: 230px; transform: translate(-50%, calc(-100% - 8px)); padding: 7px 11px; border-radius: 11px;
@@ -951,7 +946,7 @@
 .p-mini-top img { height: 7.5cqw !important; width: auto !important; }
 .p-mini-pill { display: flex; padding: 1.2cqw; border-radius: 99px; font-size: 4.4cqw; line-height: 1; white-space: nowrap; color: var(--mini-soft); margin-right: 16cqw; }
 .p-mini-pill > span { padding: 2.2cqw 3.6cqw; border-radius: 99px; }
-.p-mini-body { position: absolute; left: 6cqw; top: 21cqw; right: -30cqw; display: flex; flex-direction: column; gap: 2.2cqw; }
+.p-mini-body { position: absolute; left: 6cqw; top: 21cqw; right: -30cqw; display: flex; flex-direction: column; gap: 2.2cqw; text-align: left; }
 .p-mini.left .p-mini-body { left: 20cqw; top: 6cqw; }
 .p-mini-h { font-size: 4.4cqw; line-height: 1; }
 .p-mini-row { display: flex; gap: 2.6cqw; }
