@@ -80,7 +80,7 @@ export default function Spotlight({ current, glow, tint, onPick, onSearchPage, o
           {/* ambient mode: the game's colours, blurred a long way and faint, so the pill only
               takes on a little of the game's colour */}
           {glow && tint && (
-            <motion.div className="spotlight-tint" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}
+            <motion.div className="spotlight-tint" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 0.13 }} transition={{ duration: 0.4 }}
               style={{ '--c0': tint[0], '--c1': tint[1] || tint[0] }} />
           )}
           <div className="spotlight-body">

@@ -664,7 +664,7 @@ img.icon-img { position: relative; }
 .spotlight { display: flex; flex-direction: column; position: relative; background: var(--surface); }
 .spotlight-body { display: flex; flex-direction: column; position: relative; }
 .spotlight-wrap > svg { mix-blend-mode: plus-lighter; }
-.spotlight-tint { position: absolute; inset: -40px; pointer-events: none; filter: blur(48px); opacity: 0.16;
+.spotlight-tint { position: absolute; inset: -40px; pointer-events: none; filter: blur(56px);
   background: radial-gradient(50% 60% at 25% 30%, var(--c0), transparent 75%), radial-gradient(50% 60% at 75% 70%, var(--c1), transparent 75%); }
 /* the icon and the words share one grey, size and weight, so they read as one */
 .spotlight .spotlight-field { gap: 12px; padding: 0 22px 0 21px; }
