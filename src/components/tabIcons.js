@@ -24,7 +24,7 @@ const idCard = [...CARD, ...ME.map(([tag, a]) => [tag, { ...a, stroke: 'currentC
 const idCardOn = [
   ...fill(IdCardIcon, (a) => a.key === '4'),
   ...cut(IdCardIcon, (a) => a.key === '0' || a.key === '1'),
-  ...ME.map(([tag, a]) => [tag, { ...a, key: `cut${a.key}`, style: { stroke: BG, fill: BG, strokeWidth: LINE } }]),
+  ...ME.map(([tag, a]) => [tag, { ...a, key: `cut${a.key}`, style: { stroke: BG, fill: BG, strokeWidth: 1.2 } }]),
 ];
 
 // ---- Friends: all three filled. The two behind are drawn whole, then a ring in the
