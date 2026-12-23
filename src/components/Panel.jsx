@@ -4,9 +4,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
-import { InformationCircleIcon, Search01Icon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { InformationCircleIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Logo, LogoMark, Name, Squircle } from './ui.jsx';
-import { even, navItems } from './Nav.jsx';
+import { SEARCH_STROKE, SearchIcon, even, navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
@@ -625,7 +625,7 @@ function AmbientShow({ on, left }) {
         ) : (
           <span className="p-amb-bar">
             <Logo height={26} />
-            <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={Search01Icon} size={15} /></span>
+            <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={SearchIcon} size={15} stroke={SEARCH_STROKE} /></span>
           </span>
         )}
         <Squircle as="span" radius={10} className="p-amb-game" border="#ffffff" borderOpacity={0.1}>{pic}</Squircle>
@@ -687,7 +687,7 @@ function MiniPage({ look, left, className = '' }) {
               {items.map((it, i) => (
                 <span key={it.id} className={`nav-item${i ? '' : ' on'}${it.icon ? ' icon-only' : ''}`}>
                   {!i && <Fill />}
-                  <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} /> : it.label}</span>
+                  <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} stroke={SEARCH_STROKE} /> : it.label}</span>
                 </span>
               ))}
             </Squircle>

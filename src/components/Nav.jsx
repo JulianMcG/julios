@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, frame, cancelFrame } from 'motion/react';
-import { Search01Icon, CompassIcon } from '@hugeicons/core-free-icons';
+import { CompassIcon } from '@hugeicons/core-free-icons';
 import GradualBlur from './GradualBlur.jsx';
 // Favorites bubble (src/components/Favorites.jsx) is switched off for now.
 import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
@@ -42,11 +42,18 @@ const CompassFilled = [
 // every line the same thickness on screen whatever the size.
 export const even = (stroke, it) => stroke * 21 / (it.sideSize || 21);
 
+// Hugeicons' search-01 as one shape: its ring and handle in a single path, so where they
+// meet the line is drawn once (as two paths, a see-through colour, like the game bar's,
+// showed the overlap darker)
+export const SearchIcon = [['path', { key: '0', d: 'M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11ZM17 17L21 21', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }]];
+// beside the nav's words it's a little bolder, to match their weight
+export const SEARCH_STROKE = 2.1;
+
 export function navItems(user) {
   return [
     ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home07Line, sideOn: { icon: Home07Filled }, sideSize: 22.5 }] : []),
     { id: 'explore', label: 'Explore', path: '/explore', sideIcon: CompassIcon, sideOn: { icon: CompassFilled, stroke: 0 }, sideSize: 22.5 },
-    { id: 'search', label: 'Search', path: '/search', icon: Search01Icon, sideOn: { stroke: 2.4 }, sideSize: 20 },   // selected: bolder, not filled
+    { id: 'search', label: 'Search', path: '/search', icon: SearchIcon, sideOn: { stroke: 2.4 }, sideSize: 20 },   // selected: bolder, not filled
   ];
 }
 
@@ -322,7 +329,7 @@ export default function Nav({ active, position }) {
                   <PillFill glide={glide} />
                 </motion.span>
               )}
-              <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} /> : it.label}</span>
+              <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} stroke={SEARCH_STROKE} /> : it.label}</span>
             </button>
           ))}
         </Squircle>

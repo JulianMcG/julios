@@ -18,13 +18,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AnimatePresence, motion } from 'motion/react';
 import {
   PauseIcon, FullScreenIcon, MinimizeScreenIcon,
-  MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
+  MoreHorizontalIcon, MoreVerticalIcon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { visible } from '../visible.js';
-import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
+import { ProfileButton, SEARCH_STROKE, SearchIcon, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
@@ -616,7 +616,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         <nav className="player-links">
           {navItems(user).map((it) => (
             <button key={it.id} type="button" data-nav-id={it.id} onClick={() => (it.id === 'search' ? setSpot(true) : onNavigate(it.path))} aria-label={it.label}>
-              {it.icon ? <Icon icon={Search01Icon} size={21} /> : <span className="lbl">{it.label}</span>}
+              {it.icon ? <Icon icon={SearchIcon} size={21} stroke={SEARCH_STROKE} /> : <span className="lbl">{it.label}</span>}
             </button>
           ))}
         </nav>
