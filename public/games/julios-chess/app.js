@@ -5,7 +5,7 @@
 import { Chess } from './chess.js';
 import { pieceSvg, PIECE_NAMES } from './pieces.js';
 import { Engine, engineLog, whiteCp, winChance } from './engine.js';
-import { BOTS, botById, botMove } from './bots.js';
+import { BOTS, botById, botMove, levelOf } from './bots.js';
 import { judge, threatOf, openingOf } from './coach.js';
 import { line } from './lines.js';
 import { speak, voiceOn, setVoice, preload, audio } from './voice.js';
@@ -38,15 +38,142 @@ function lapply(n) {
     n.style.setProperty('--lp', lisse.generateClipPath(w, h - 4, { radius: Math.min(r, (h - 4) / 2), smoothing: 0.6 }));
     return;
   }
-  const r = n.dataset.r === 'pill' ? Math.min(w, h) / 2 : +n.dataset.r;
+  // (no data-r: the corner its stylesheet gives it)
+  const r = n.dataset.r === 'pill' ? Math.min(w, h) / 2 : n.dataset.r != null ? +n.dataset.r : parseFloat(getComputedStyle(n).borderTopLeftRadius) || 0;
+  if (!r) { n.style.clipPath = ''; return; }
   n.style.clipPath = lisse.generateClipPath(w, h, { radius: Math.min(r, w / 2, h / 2), smoothing: 0.6 });
 }
+// everything with a rounded corner in the stylesheet that isn't marked with data-r
+const LZ = '.mute, .crumb, .ib, .plate .turn, .evalbar, .brow, .switch i, .trow i, .lrow, .mr, .mc, .vd, .result, .trow, .woods button, .mi, .sw2, kbd';
+const LISSE = `[data-r], .btn, ${LZ}`;
 function smoothIn(root = document) {
-  const all = [...(root.matches?.('[data-r], .btn') ? [root] : []), ...root.querySelectorAll('[data-r], .btn')];
+  const all = [...(root.matches?.(LISSE) ? [root] : []), ...root.querySelectorAll(LISSE)];
   for (const n of all) { if (!n.__ls) { n.__ls = true; lro.observe(n); } lapply(n); }
 }
 import('./lisse/path.js').then((m) => { lisse = m; smoothIn(); }).catch(() => {});
-new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) smoothIn(n); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { smoothIn(n); if (n.matches('.seg') || n.querySelector('.seg')) segMount(n.parentElement || n); } }).observe(document.body, { childList: true, subtree: true });
+
+// ---- segmented pickers: one highlight that glides between the choices, like the top nav
+// on Julio's. Press a choice and it's picked at once; keep holding and slide, and the
+// highlight follows your finger (leaning toward it, a little lifted) and picks where you
+// let go. Slide well off the bar first and letting go there changes nothing more. The
+// highlight's corner is the bar's corner less the gap around it, so the two stay
+// concentric. Each bar is known by its data-seg name, so a bar drawn again picks up
+// where the old one was and glides on from there. ----
+const SEG = new Map();
+const SEG_AWAY = 48, SEG_LEAN = 0.3, SEG_LIFT = 1.06;
+const segItems = (bar) => [...bar.querySelectorAll(':scope > button')];
+const segOn = (bar) => segItems(bar).find((b) => b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-checked') === 'true');
+function segMount(root = app) {
+  root.querySelectorAll('.seg, .vglide').forEach((bar) => {
+    const name = bar.dataset.seg;
+    const s = SEG.get(name) || { x: 0, w: 0, vx: 0, vw: 0, raf: 0, init: false };
+    SEG.set(name, s);
+    if (s.bar !== bar) { s.bar = bar; s.held = null; s.lean = 0; s.down = null; }
+    let fill = bar.querySelector(':scope > .seg-fill');
+    if (!fill) {
+      const pad = parseFloat(getComputedStyle(bar).paddingLeft) || 0;
+      fill = el(`<i class="seg-fill" aria-hidden="true"><b data-r="${bar.dataset.fr || Math.max(2, +bar.dataset.r - pad)}"></b></i>`);
+      bar.prepend(fill);
+    }
+    s.fill = fill;
+    s.y = bar.classList.contains('vglide');
+    if (!bar.__seg) { bar.__seg = true; if (!s.y) segWire(bar, s); }
+    segAim(s, !s.init);
+    s.init = true;
+  });
+}
+// where the highlight should be: the choice under your finger, or the picked one
+function segAim(s, snap = false) {
+  const bar = s.bar, it = s.held || segOn(bar);
+  if (!it || !bar.isConnected) return;
+  const tx = s.y ? it.offsetTop : it.offsetLeft + (s.held ? s.lean : 0), tw = s.y ? it.offsetHeight : it.offsetWidth;
+  if (s.y) { s.fill.style.left = `${it.offsetLeft}px`; s.fill.style.width = `${it.offsetWidth}px`; s.fill.style.top = '0'; }
+  else { s.fill.style.top = `${it.offsetTop}px`; s.fill.style.height = `${it.offsetHeight}px`; }
+  s.fill.style.scale = s.down && s.held && !calm() ? String(SEG_LIFT) : '1';
+  segItems(bar).forEach((b) => b.classList.toggle('lit', b === it));
+  if (snap || calm()) { s.x = tx; s.w = tw; s.vx = s.vw = 0; segDraw(s); return; }
+  s.tx = tx; s.tw = tw;
+  if (!s.raf) { s.t = performance.now(); s.raf = requestAnimationFrame((t) => segStep(s, t)); }
+}
+// a spring like the site's (stiffness 500, damping 38), stepped in small slices
+function segStep(s, now) {
+  let dt = Math.min(0.05, (now - s.t) / 1000);
+  s.t = now;
+  while (dt > 0) {
+    const h = Math.min(dt, 1 / 240);
+    s.vx += (500 * (s.tx - s.x) - 38 * s.vx) * h; s.x += s.vx * h;
+    s.vw += (500 * (s.tw - s.w) - 38 * s.vw) * h; s.w += s.vw * h;
+    dt -= h;
+  }
+  const settled = Math.abs(s.tx - s.x) < 0.2 && Math.abs(s.vx) < 2 && Math.abs(s.tw - s.w) < 0.2 && Math.abs(s.vw) < 2;
+  if (settled) { s.x = s.tx; s.w = s.tw; s.vx = s.vw = 0; }
+  segDraw(s);
+  s.raf = settled ? 0 : requestAnimationFrame((t) => segStep(s, t));
+}
+function segDraw(s) {
+  if (s.y) { s.fill.style.translate = `0 ${s.x}px`; s.fill.style.height = `${s.w}px`; }
+  else { s.fill.style.translate = `${s.x}px 0`; s.fill.style.width = `${s.w}px`; }
+}
+const calm = () => document.body.classList.contains('calm');
+function segWire(bar, s) {
+  const spot = (e) => {
+    const r = bar.getBoundingClientRect();
+    const off = Math.max(r.top - e.clientY, e.clientY - r.bottom, r.left - e.clientX, e.clientX - r.right, 0);
+    if (off > SEG_AWAY) return null;
+    let best = null;
+    for (const b of segItems(bar)) {
+      const q = b.getBoundingClientRect(), d = e.clientX < q.left ? q.left - e.clientX : e.clientX > q.right ? e.clientX - q.right : 0;
+      if (!best || d < best.d) best = { b, d, q };
+    }
+    if (!best) return null;
+    // lean toward the finger, but never past the bar's ends
+    const want = (e.clientX - (best.q.left + best.q.right) / 2) * SEG_LEAN;
+    const room = [r.left + 2 - best.q.left, r.right - 2 - best.q.right];
+    return { b: best.b, lean: Math.min(Math.max(want, Math.min(room[0], 0)), Math.max(room[1], 0)) };
+  };
+  let skip = false;
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const p = spot(e);
+    if (!p || p.b.disabled) return;
+    s.down = e.pointerId; s.first = p.b; s.held = p.b; s.lean = p.lean;
+    try { bar.setPointerCapture(e.pointerId); } catch { /* a tap still works */ }
+    // picked on the press, not when you let go
+    skip = true;
+    if (!(p.b.getAttribute('aria-selected') === 'true' || p.b.getAttribute('aria-checked') === 'true')) p.b.click();
+    segAim(s);
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== s.down) return;
+    const p = spot(e);
+    if (!p) { s.held = null; s.lean = 0; } else { s.held = p.b; s.lean = p.lean; }
+    segAim(s);
+  });
+  const end = (pick) => (e) => {
+    if (e.pointerId !== s.down) return;
+    const h = s.held;
+    s.down = null; s.held = null; s.lean = 0;
+    if (pick && h && h !== s.first && !h.disabled) h.click();
+    segAim(s);
+  };
+  bar.addEventListener('pointerup', end(true));
+  bar.addEventListener('pointercancel', end(false));
+  bar.addEventListener('lostpointercapture', end(false));
+  // the press already picked: skip the click the mouse sends after it (keyboard clicks,
+  // which carry no pointer, go through)
+  bar.addEventListener('click', (e) => { if (skip && e.detail !== 0) { e.stopPropagation(); e.preventDefault(); } skip = false; }, true);
+  // arrow keys move along the bar
+  bar.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const all = segItems(bar).filter((b) => !b.disabled), i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const n = all[(i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length];
+    n.focus(); n.click();
+  });
+}
+addEventListener('resize', () => SEG.forEach((s) => s.bar?.isConnected && segAim(s, true)));
 
 // ---- sounds: small wooden taps made here (the Julio's player's mute reaches them) ----
 // ---- the games' pictures, for faces (friends' pictures are game icons or their own) ----
@@ -710,7 +837,7 @@ const plateBody = (side, name, extra = '') => `${face(side, 38)}<span class="pn"
 // ---------- the lobby ----------
 const SIDE_NAMES = { w: 'White', random: 'Random', b: 'Black' };
 const sideIcon = (c) => (c === 'random' ? `<span class="half">${pieceSvg('w', 'k')}${pieceSvg('b', 'k')}</span>` : pieceSvg(c, 'k'));
-const sides = (pick) => `<div class="sides" role="radiogroup" aria-label="Play as">${['w', 'random', 'b'].map((c) => `<button type="button" role="radio" data-side="${c}" aria-checked="${c === pick}" aria-label="${SIDE_NAMES[c]}" title="${SIDE_NAMES[c]}" data-r="10">${sideIcon(c)}</button>`).join('')}</div>`;
+const sides = (pick, name = 'sides') => `<div class="sides seg" data-seg="${name}" data-r="14" role="radiogroup" aria-label="Play as">${['w', 'random', 'b'].map((c) => `<button type="button" role="radio" data-side="${c}" aria-checked="${c === pick}" aria-label="${SIDE_NAMES[c]}" title="${SIDE_NAMES[c]}">${sideIcon(c)}</button>`).join('')}</div>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const movesIn = (g) => (g.moves.length ? `${plural(Math.ceil(g.moves.length / 2), 'move', 'moves')} in` : 'Just started');
 const yourTurn = (g) => g.state === 'on' && (g.moves.length % 2 === 0 ? 'w' : 'b') === g.you;
@@ -742,24 +869,45 @@ function renderHome({ greet = true } = {}) {
 function panelLobby() {
   const p = app.querySelector('.panel');
   if (!p) return;
-  const keepScroll = p.querySelector('.pb')?.scrollTop || 0;
   const waiting = home.games.filter(waitsOnYou).length;
   const tabs = [['play', 'Play', 0], ['games', 'Games', waiting], ['friends', 'Friends', 0]];
-  p.innerHTML = `<div class="ph"><div class="tabs" role="tablist">${tabs.map(([id, name, n]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${tab === id}" data-r="9">${name}${n ? `<span class="badge" data-r="pill">${n}</span>` : ''}</button>`).join('')}</div></div>
-    <div class="pb">${tab === 'play' ? botList() : tab === 'games' ? gamesList() : friendsList()}</div>
-    ${tab === 'play' ? `<div class="pf">${playFoot()}</div>` : ''}`;
+  const label = ([, name, n]) => `${name}${n ? `<span class="badge" data-r="pill">${n}</span>` : ''}`;
+  // the tab bar stays put (so its highlight can glide); only what's under it is drawn again
+  let bar = p.querySelector('.seg[data-seg="tabs"]');
+  if (!bar) {
+    p.innerHTML = `<div class="ph"><div class="tabs seg" data-seg="tabs" data-r="13" role="tablist">${tabs.map((t) => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${tab === t[0]}">${label(t)}</button>`).join('')}</div></div>
+      <div class="pb"></div><div class="pf"></div>`;
+    bar = p.querySelector('.seg[data-seg="tabs"]');
+  } else {
+    for (const t of tabs) {
+      const b = bar.querySelector(`[data-tab="${t[0]}"]`);
+      b.setAttribute('aria-selected', String(tab === t[0]));
+      if (b.innerHTML !== label(t)) b.innerHTML = label(t);
+    }
+  }
+  const pb = p.querySelector('.pb'), pf = p.querySelector('.pf');
+  const was = pb.dataset.tab, keepScroll = was === tab ? pb.scrollTop : 0;
+  pb.innerHTML = tab === 'play' ? botList() : tab === 'games' ? gamesList() : friendsList();
+  pf.innerHTML = tab === 'play' ? playFoot() : '';
+  pf.hidden = tab !== 'play';
+  // a new tab slides in from the side it's on
+  if (was && was !== tab) {
+    const order = tabs.map((t) => t[0]), dir = order.indexOf(tab) > order.indexOf(was) ? 'r' : 'l';
+    for (const n of [pb, pf]) { n.classList.remove('in-l', 'in-r'); void n.offsetWidth; n.classList.add(`in-${dir}`); }
+  } else if (!was) pb.classList.add('rise');
+  pb.dataset.tab = tab;
   smoothIn(p);
-  const pb = p.querySelector('.pb');
+  segMount(p);
   pb.scrollTop = keepScroll;
-  if (tab === 'play') pb.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
+  if (tab === 'play' && !was) pb.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 function botList() {
-  return `<div class="blist" role="radiogroup" aria-label="Who to play">${BOTS.map((b, i) => {
+  return `<div class="blist vglide" data-seg="bots" data-fr="12" role="radiogroup" aria-label="Who to play">${BOTS.map((b, i) => {
     const rec = recordLine(home.record[b.id]);
-    return `<button type="button" class="brow" role="radio" data-bot="${b.id}" aria-checked="${b.id === pickId}">
+    return `<button type="button" class="brow" role="radio" data-bot="${b.id}" aria-checked="${b.id === pickId}" data-r="12" style="--i:${i}">
       ${face({ bot: b.id }, 46)}
       <span class="bt"><span class="nm">${esc(b.name)}</span><span class="sub">${esc(b.about)}</span>${rec ? `<span class="rec">${rec}</span>` : ''}</span>
-      <span class="lv"><span class="pips" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map((k) => `<i${k <= i + 1 ? ' class="on"' : ''}></i>`).join('')}</span>${esc(b.level)}</span>
+      <span class="lv"><span class="pips" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map((k) => `<i${k <= i + 1 ? ' class="on"' : ''}></i>`).join('')}</span>${esc(levelOf(b))}</span>
     </button>`;
   }).join('')}</div>`;
 }
@@ -796,7 +944,7 @@ function friendRow(p) {
     <span class="dotwrap">${face(p, 40)}${p.online ? '<span class="dot"></span>' : ''}</span>
     <span class="lt"><span class="nm">${esc(p.name)}</span><span class="sub">${p.playing ? 'Playing Julio’s Chess' : p.online ? 'Online' : 'Offline'}</span></span>
     <span class="le"><button class="btn small" data-challenge="${esc(p.name)}"><span class="lbl">Challenge</span></button></span>
-    <div class="lmore"><span class="ol">Play as</span>${sides('random')}<button class="btn green" data-send="${esc(p.name)}"><span class="lbl">Send challenge</span></button><p class="err"></p></div>
+    <div class="lmore"><span class="ol">Play as</span>${sides('random', 'sides-friend')}<button class="btn green" data-send="${esc(p.name)}"><span class="lbl">Send challenge</span></button><p class="err"></p></div>
   </div>`;
 }
 function friendsList() {
@@ -818,14 +966,14 @@ function lobbyBoard(g = null) {
     board.setFlip(g.you === 'b');
     board.show(c, { last: last ? [last.slice(0, 2), last.slice(2, 4)] : null, animate: true });
     const them = g.you === 'w' ? g.black : g.white;
-    setPlate('top', plateBody(them, nameOf(them), g.bot ? `<span class="ps">${esc(botById(g.bot).level)}</span>` : ''));
+    setPlate('top', plateBody(them, nameOf(them), g.bot ? `<span class="ps">${esc(levelOf(botById(g.bot)))}</span>` : ''));
     setPlate('bottom', plateBody({ name: me.name || 'You' }, 'You', `<span class="ps">${esc(movesIn(g))}</span>`), 'me');
     return;
   }
   const side = pref('julios-chess-side', 'w'), b = botById(pickId);
   board.setFlip(side === 'b');
   board.show(new Chess(), { animate: true });
-  setPlate('top', plateBody({ bot: b.id }, b.name, `<span class="ps">${esc(b.level)}</span>`));
+  setPlate('top', plateBody({ bot: b.id }, b.name, `<span class="ps">${esc(levelOf(b))}</span>`));
   setPlate('bottom', plateBody({ name: me.name || 'You' }, me.name || 'You'), 'me');
 }
 function onRowHover(e) {
@@ -845,6 +993,7 @@ function pick(id) {
   const foot = app.querySelector('.pf');
   if (foot) { foot.innerHTML = playFoot(); smoothIn(foot); }
   lobbyBoard();
+  segMount();
   return true;
 }
 async function refreshHome() {
@@ -918,7 +1067,7 @@ function plates(shown) {
     const active = G.state === 'on' && viewPly == null && turnOf(G.moves.length) === color;
     const adv = color === 'w' ? diff : -diff;
     const thinking = active && !mine;
-    const sub = side.bot ? `<span class="ps">${esc(botById(side.bot).level)}</span>` : '';
+    const sub = side.bot ? `<span class="ps">${esc(levelOf(botById(side.bot)))}</span>` : '';
     const cap = `<span class="taken">${taken[color].map((k) => pieceSvg(k[0], k[1])).join('')}${adv > 0 ? `<span class="plus">+${adv}</span>` : ''}</span>`;
     const turn = active ? `<span class="turn">${thinking ? `<span class="think"><i></i><i></i><i></i></span><span class="lbl">${G.bot ? 'Thinking' : 'Their move'}</span>` : '<span class="lbl">Your move</span>'}</span>` : '';
     setPlate(where, `${face(side, 38)}<span class="pn"><span class="nm">${esc(mine ? 'You' : nameOf(side))}</span>${sub}${cap}</span>${turn}`, `${active ? 'active' : ''}${mine ? ' me' : ''}`);
@@ -1503,6 +1652,7 @@ async function onLobbyClick(e, t) {
   if (t.dataset.signin !== undefined) return signIn();
   if (t.dataset.side) {
     t.parentElement.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-checked', b === t));
+    segMount();
     if (t.closest('.pf')) { keep('julios-chess-side', t.dataset.side); lobbyBoard(); }
     sound('hover');
     return;
