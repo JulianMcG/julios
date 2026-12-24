@@ -274,155 +274,136 @@ function gameStatus(g) {
   if (turn === g.you) return '<span class="chip you" data-r="9">Your move</span>';
   return `<span class="chip" data-r="9">${g.bot ? 'Their move' : `${esc(nameOf(them))}’s move`}</span>`;
 }
-const sides = (pick) => `<div class="seg" role="group" aria-label="Your pieces">${['w', 'random', 'b'].map((c) => `<button type="button" data-side="${c}" aria-pressed="${c === pick}" data-r="12"><span class="sw ${c}"></span><span class="lbl">${{ w: 'White', random: 'Either', b: 'Black' }[c]}</span></button>`).join('')}</div>`;
+const SIDE_NAMES = { w: 'White', random: 'Random', b: 'Black' };
+const sideIcon = (c) => (c === 'random'
+  ? `<span class="half">${pieceSvg('w', 'k')}${pieceSvg('b', 'k')}</span>`
+  : pieceSvg(c, 'k'));
+const sides = (pick) => `<div class="sides" role="radiogroup" aria-label="Play as">${['w', 'random', 'b'].map((c) => `<button type="button" role="radio" data-side="${c}" aria-checked="${c === pick}" aria-label="${SIDE_NAMES[c]}" title="${SIDE_NAMES[c]}" data-r="12">${sideIcon(c)}</button>`).join('')}</div>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const movesIn = (g) => (g.moves.length ? `${plural(Math.ceil(g.moves.length / 2), 'move', 'moves')} in` : 'Just started');
-// a game you can go back to: a little board on a card
-function gameTile(g, i) {
+const CHEV = '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const yourTurn = (g) => g.state === 'on' && (g.moves.length % 2 === 0 ? 'w' : 'b') === g.you;
+let pickId = null, tab = 'play', preview = null;
+const pickedSide = () => { try { return localStorage.getItem('julios-chess-side') || 'w'; } catch { return 'w'; } };
+
+// one game in a list: its board, who it's against, where it stands
+function gameRow(g) {
   const them = g.you === 'w' ? g.black : g.white;
   const answer = g.state === 'asked' && g.asked !== g.you;
-  const turn = g.moves.length % 2 === 0 ? 'w' : 'b';
-  const yours = g.state === 'on' && turn === g.you;
-  return `<div class="tile sh" style="--i:${i}"><div class="tile-in${yours ? ' yours' : ''}" data-open="${esc(g.id)}" role="button" tabindex="0" data-r="20">
-    <span class="tboard" data-r="12">${miniBoard(g.moves, g.you)}</span>
-    <div class="tmeta">${face(them, 30)}<div><div class="nm">${esc(nameOf(them))}</div><div class="sub">${esc(g.bot ? movesIn(g) : `You have ${g.you === 'w' ? 'white' : 'black'}`)}</div></div></div>
-    <div class="tstatus">${answer ? `<span class="as"><button class="btn small strong" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button></span>` : gameStatus(g)}</div>
-  </div></div>`;
-}
-// how hard a bot is, as six pips
-const pips = (n) => `<span class="pips" aria-label="${n} of 6">${[1, 2, 3, 4, 5, 6].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
-function botArt(b) {
-  return b.julio ? `<img class="art-julio" src="${JULIO_FACE}" alt="">` : pieceSvg('w', b.piece);
-}
-// a bot, as a card to pick
-function botCard(b, i) {
-  const rec = home.record[b.id];
-  const won = rec?.won || 0;
-  return `<div class="card-wrap sh" style="--i:${i}"><button type="button" class="card${pickId === b.id ? ' picked' : ''}" data-bot="${b.id}" data-r="24" style="--c1:${b.color[0]};--c2:${b.color[1]}" aria-pressed="${pickId === b.id}">
-    <span class="glow"></span>
-    <span class="art" style="--d:${(i * 0.37).toFixed(2)}s">${botArt(b)}</span>
-    <span class="ctxt"><span class="nm">${esc(b.name)}</span>${pips(BOTS.indexOf(b) + 1)}<span class="lv">${esc(b.level)}</span></span>
-    ${won ? `<span class="beat" data-r="pill" title="Games you’ve won against ${esc(b.name)}">${won} ${won === 1 ? 'win' : 'wins'}</span>` : ''}
-  </button></div>`;
-}
-// a friend, as a card to pick
-function friendCard(p, i) {
-  return `<div class="card-wrap sh" style="--i:${i}"><button type="button" class="card friend${pickId === 'f:' + p.name ? ' picked' : ''}" data-friend="${esc(p.name)}" data-r="24" aria-pressed="${pickId === 'f:' + p.name}">
-    <span class="glow"></span>
-    <span class="art pic">${face(p, 74)}${p.online ? '<span class="dot"></span>' : ''}</span>
-    <span class="ctxt"><span class="nm">${esc(p.name)}</span><span class="lv">${p.playing ? 'Playing chess' : p.online ? 'Online' : 'Offline'}</span></span>
-  </button></div>`;
-}
-function friendsShelf() {
-  if (!cloud) return `<div class="note-card" data-r="20"><p>Sign in and Julio remembers your games. Then you can play your friends here, too.</p>${inJulios ? '<button class="btn strong" data-signin><span class="lbl">Sign in</span></button>' : ''}</div>`;
-  if (!home.friends.length) return `<div class="note-card" data-r="20"><p>Add friends on Julio’s and you can play them here.</p>${inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : ''}</div>`;
-  const sorted = [...home.friends].sort((a, b) => (b.playing - a.playing) || (b.online - a.online) || a.name.localeCompare(b.name));
-  return `<div class="deck">${sorted.map(friendCard).join('')}</div>`;
-}
-// the stage: you against whoever you picked, and the button to start
-function versus() {
-  const friend = pickId?.startsWith('f:') ? home.friends.find((p) => p.name === pickId.slice(2)) : null;
-  const b = friend ? null : botById(pickId);
-  const side = friend ? 'random' : (localStorage.getItem('julios-chess-side') || 'w');
-  const rec = friend ? recordLine(home.record.friends) : recordLine(home.record[b.id]);
-  const meSide = { name: me.name || 'You' };
-  return `<div class="vs" style="--c1:${b ? b.color[0] : '#9fd6b5'};--c2:${b ? b.color[1] : '#3f8f62'}">
-    <div class="fighter you">${face(meSide, 84)}<div class="fn">${esc(me.name || 'You')}</div></div>
-    <div class="vs-mark"><span>VS</span></div>
-    <div class="fighter them">
-      <div class="big-art" data-r="30">${friend ? face(friend, 84) : botArt(b)}</div>
-      <div class="fn">${esc(friend ? friend.name : b.name)}</div>
-    </div>
-    <div class="vs-about">${friend ? (friend.online ? 'Online now' : 'They’ll get your challenge next time they’re on') : esc(b.about)}${rec ? `<span class="rec">${rec}</span>` : ''}</div>
-    <div class="vs-go">
-      ${sides(side)}
-      ${friend ? `<button class="btn big strong go" data-send="${esc(friend.name)}"><span class="lbl">Send challenge</span></button>`
-        : `<button class="btn big green go" data-play="${b.id}"><span class="lbl">Play ${esc(b.name)}</span></button>`}
-    </div>
-    <p class="err"></p>
+  return `<div class="lrow" data-open="${esc(g.id)}" role="button" tabindex="0">
+    <span class="mini" data-r="8">${miniBoard(g.moves, g.you)}</span>
+    <div class="ltxt"><div class="nm">${esc(nameOf(them))}</div><div class="sub">${esc(g.bot ? `${botById(g.bot).level} · ${movesIn(g)}` : `You have ${g.you === 'w' ? 'white' : 'black'} · ${movesIn(g)}`)}</div></div>
+    <div class="lend">${answer ? `<button class="btn small strong" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button>` : `${gameStatus(g)}${CHEV}`}</div>
   </div>`;
 }
-// faint pieces drifting up behind everything
-function drift() {
-  const kinds = ['n', 'q', 'p', 'b', 'r', 'k', 'p', 'n', 'b', 'q'];
-  return `<div class="drift" aria-hidden="true">${kinds.map((k, i) => `<span style="--x:${(i * 10.3 + 4) % 100}%;--s:${46 + (i * 23) % 50}px;--t:${26 + (i * 7) % 22}s;--dl:-${(i * 5.1).toFixed(1)}s">${pieceSvg(i % 2 ? 'b' : 'w', k)}</span>`).join('')}</div>`;
+function friendRow(p) {
+  return `<div class="lrow friend" data-friend="${esc(p.name)}">
+    <span class="dotwrap">${face(p, 44)}${p.online ? '<span class="dot"></span>' : ''}</span>
+    <div class="ltxt"><div class="nm">${esc(p.name)}</div><div class="sub">${p.playing ? 'Playing Julio’s Chess' : p.online ? 'Online' : 'Offline'}</div></div>
+    <div class="lend"><button class="btn small" data-challenge="${esc(p.name)}"><span class="lbl">Challenge</span></button></div>
+    <div class="lmore"><span class="say">Play as</span>${sides('random')}<button class="btn strong" data-send="${esc(p.name)}"><span class="lbl">Send challenge</span></button><p class="err"></p></div>
+  </div>`;
 }
-let pickId = null;
+const list = (title, rows) => `<div class="group"><h3>${title}</h3><div class="list" data-r="18">${rows}</div></div>`;
+const empty = (text, btn = '') => `<div class="empty" data-r="18"><p>${text}</p>${btn}</div>`;
+
+// the Play tab: the board as it'll start, the opponent above it and you below; beside it,
+// Julio, and the panel where you pick who and which colour
+function playPane() {
+  const b = botById(pickId), side = pickedSide();
+  const rec = recordLine(home.record[b.id]);
+  return `<div class="pane-play">
+    <div class="board-col">
+      <div class="stack">
+        <div class="plate">${face({ bot: b.id }, 38)}<span class="nm">${esc(b.name)}</span><span class="lvl">${esc(b.level)}</span></div>
+        <div class="frame-wrap"><div class="frame" data-r="18"><div class="board-wrap"><div class="squares"></div><div class="pieces"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg><div class="fx"></div></div><div class="lab files"></div><div class="lab ranks"></div></div></div>
+        <div class="plate">${face({ name: me.name || 'You' }, 38)}<span class="nm">${esc(me.name || 'You')}</span></div>
+      </div>
+    </div>
+    <div class="side-col">
+      <div class="coach">${stand()}</div>
+      <div class="panel" data-r="20">
+        <div class="who">${face({ bot: b.id }, 56)}<div><div class="nm">${esc(b.name)}</div><div class="sub">${esc(b.level)}${rec ? ` · ${rec}` : ''}</div></div></div>
+        <p class="about">${esc(b.about)}</p>
+        <div class="bots" role="radiogroup" aria-label="Opponent">${BOTS.map((x) => `<button type="button" role="radio" class="bot" data-bot="${x.id}" aria-checked="${x.id === b.id}" title="${esc(`${x.name}, ${x.level}`)}">${face({ bot: x.id }, 48)}<span>${esc(x.name)}</span></button>`).join('')}</div>
+        <div class="playas"><span>Play as</span>${sides(side)}</div>
+        <button class="btn big green play" data-play="${b.id}"><span class="lbl">Play</span></button>
+        <p class="err"></p>
+      </div>
+    </div>
+  </div>`;
+}
+function gamesPane() {
+  const live = home.games.filter((g) => g.state !== 'over');
+  const done = home.games.filter((g) => g.state === 'over').slice(0, 10);
+  if (!live.length && !done.length) return empty('No games yet. Pick someone on Play and your games will show up here.', '<button class="btn strong" data-tab="play"><span class="lbl">Play a game</span></button>');
+  const mine = live.filter(yourTurn), rest = live.filter((g) => !yourTurn(g));
+  return (mine.length ? list('Your move', mine.map(gameRow).join('')) : '')
+    + (rest.length ? list('Their move', rest.map(gameRow).join('')) : '')
+    + (done.length ? list('Finished', done.map(gameRow).join('')) : '');
+}
+function friendsPane() {
+  if (!cloud) return empty('Sign in and Julio remembers your games. Then you can play your friends here, too.', inJulios ? '<button class="btn strong" data-signin><span class="lbl">Sign in</span></button>' : '');
+  if (!home.friends.length) return empty('Add friends on Julio’s and you can play them here.', inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : '');
+  const sorted = [...home.friends].sort((a, b) => (b.playing - a.playing) || (b.online - a.online) || a.name.localeCompare(b.name));
+  const rec = recordLine(home.record.friends);
+  return list(`Friends${rec ? `<span class="rec">${rec}</span>` : ''}`, sorted.map(friendRow).join(''));
+}
 function renderHome(keep) {
   view = 'home';
   clearTimeout(pollTimer);
-  try { pickId ||= localStorage.getItem('julios-chess-opp') || 'marlowe'; } catch { pickId ||= 'marlowe'; }
-  if (pickId.startsWith('f:') && !home.friends.some((p) => p.name === pickId.slice(2))) pickId = 'marlowe';
-  if (!pickId.startsWith('f:') && !BOTS.some((b) => b.id === pickId)) pickId = 'marlowe';
-  const live = home.games.filter((g) => g.state !== 'over');
-  const done = home.games.filter((g) => g.state === 'over').slice(0, 8);
-  const tot = Object.entries(home.record).filter(([k]) => k !== 'friends').reduce((a, [, r]) => ({ won: a.won + (r.won || 0), n: a.n + (r.won || 0) + (r.lost || 0) + (r.drawn || 0) }), { won: 0, n: 0 });
+  try { pickId ||= localStorage.getItem('julios-chess-opp'); } catch { /* fine */ }
+  if (!BOTS.some((b) => b.id === pickId)) pickId = 'marlowe';
+  const mine = home.games.filter(yourTurn).length;
+  const asked = home.games.filter((g) => g.state === 'asked' && g.asked !== g.you).length;
   const said = keep ?? null;
+  const tabs = [['play', 'Play', 0], ['games', 'Games', mine + asked], ['friends', 'Friends', 0]];
   const node = el(`<div class="home">
-    ${drift()}
-    <header class="top"><h1 class="wordmark">Julio’s <span>Chess</span></h1>
-      ${tot.n ? `<div class="stats"><span class="stat" data-r="pill"><b>${tot.won}</b> ${tot.won === 1 ? 'win' : 'wins'}</span><span class="stat" data-r="pill"><b>${tot.n}</b> ${tot.n === 1 ? 'game' : 'games'}</span></div>` : ''}
+    <header class="top">
+      <h1 class="wordmark">Julio’s <span>Chess</span></h1>
+      <nav class="tabs" role="tablist" data-r="14">${tabs.map(([id, name, n]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${tab === id}" data-r="10">${name}${n ? `<span class="badge" data-r="pill">${n}</span>` : ''}</button>`).join('')}</nav>
     </header>
-    <section class="arena">
-      <div class="stage"><div class="spot"></div>${stand()}</div>
-      <div class="vs-wrap sh"><div class="vs-panel" data-r="32">${versus()}</div></div>
-    </section>
-    <section class="shelf"><h2>Pick your opponent</h2><div class="deck bots">${BOTS.map(botCard).join('')}</div></section>
-    ${live.length ? `<section class="shelf"><h2>Your games <span class="count" data-r="pill">${live.length}</span></h2><div class="strip">${live.map(gameTile).join('')}</div></section>` : ''}
-    <section class="shelf"><h2>Friends</h2>${friendsShelf()}</section>
-    ${done.length ? `<section class="shelf"><h2>Finished</h2><div class="strip small">${done.map(gameTile).join('')}</div></section>` : ''}
+    <main class="pane" data-pane="${tab}">${tab === 'play' ? playPane() : tab === 'games' ? `<div class="pane-list">${gamesPane()}</div>` : `<div class="pane-list">${friendsPane()}</div>`}</main>
     <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0). The piece sounds are a recording from the Freesound community.</p>
   </div>`);
   app.replaceChildren(node);
   smoothIn(node);
-  wakeJulio(node);
-  tilt(node);
+  if (tab === 'play') {
+    wakeJulio(node);
+    preview = new Board(node.querySelector('.board-wrap'), { onMove() {} });
+    preview.setFlip(pickedSide() === 'b');
+    preview.show(new Chess(), { animate: false });
+    if (said) node.querySelector('.bubble .txt').textContent = said;
+    else {
+      const late = new Date().getHours() >= 23 || new Date().getHours() < 5;
+      say(greeted ? 'hello' : late ? 'helloLate' : 'hello', {}, { pri: 1, mood: greeted ? null : 'happy' });
+      greeted = true;
+    }
+    preload(['poke-0', 'poke-1', 'poke-2']);
+  } else { julio?.destroy(); julio = null; preview = null; }
   node.addEventListener('click', onHomeClick);
-  node.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tile-in')) { e.preventDefault(); e.target.click(); } });
-  if (said) node.querySelector('.bubble .txt').textContent = said;
-  else {
-    const late = new Date().getHours() >= 23 || new Date().getHours() < 5;
-    say(greeted ? 'hello' : late ? 'helloLate' : 'hello', {}, { pri: 1, mood: greeted ? null : 'happy' });
-    greeted = true;
-  }
-  preload(['poke-0', 'poke-1', 'poke-2']);
+  node.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.lrow[data-open]')) { e.preventDefault(); e.target.click(); } });
   clearInterval(homeTimer);
   if (cloud) homeTimer = setInterval(refreshHome, 8000);
 }
-// cards lean toward the pointer, and tick as you pass over them
-function tilt(root) {
-  if (document.body.classList.contains('calm')) return;
-  root.querySelectorAll('.card, .tile-in').forEach((c) => {
-    c.addEventListener('pointerenter', () => { if (c.classList.contains('card')) sound('hover'); });
-    c.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      c.style.setProperty('--ry', `${(x * 14).toFixed(2)}deg`); c.style.setProperty('--rx', `${(-y * 12).toFixed(2)}deg`);
-      c.style.setProperty('--mx', `${((x + 0.5) * 100).toFixed(1)}%`); c.style.setProperty('--my', `${((y + 0.5) * 100).toFixed(1)}%`);
-    });
-    c.addEventListener('pointerleave', () => { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
-  });
-}
-// put whoever you picked on the stage
+// a different opponent: the panel and the board's top plate change, nothing else
 function pick(id) {
   if (pickId === id) return false;
   pickId = id;
   try { localStorage.setItem('julios-chess-opp', id); } catch { /* fine */ }
-  app.querySelectorAll('.card').forEach((c) => {
-    const on = (c.dataset.bot || 'f:' + c.dataset.friend) === id;
-    c.classList.toggle('picked', on); c.setAttribute('aria-pressed', on);
-  });
-  const panel = app.querySelector('.vs-panel');
-  if (panel) {
-    panel.innerHTML = versus();
-    panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap');
-    smoothIn(panel);
-  }
-  sound('select');
+  const b = botById(id), rec = recordLine(home.record[b.id]);
+  const p = app.querySelector('.panel');
+  if (!p) return true;
+  p.querySelector('.who').innerHTML = `${face({ bot: b.id }, 56)}<div><div class="nm">${esc(b.name)}</div><div class="sub">${esc(b.level)}${rec ? ` · ${rec}` : ''}</div></div>`;
+  p.querySelector('.about').textContent = b.about;
+  p.querySelectorAll('.bot').forEach((x) => x.setAttribute('aria-checked', x.dataset.bot === id));
+  p.querySelector('[data-play]').dataset.play = id;
+  app.querySelector('.plate').innerHTML = `${face({ bot: b.id }, 38)}<span class="nm">${esc(b.name)}</span><span class="lvl">${esc(b.level)}</span>`;
+  smoothIn(app.querySelector('.pane'));
   return true;
 }
 async function refreshHome() {
-  if (view !== 'home' || document.hidden || app.querySelector('.vs-go [disabled]')) return;
+  if (view !== 'home' || document.hidden || app.querySelector('[data-play][disabled], [data-send][disabled], .lrow.open')) return;
   const before = JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]);
   await loadHome();
   if (view !== 'home') return;
@@ -437,25 +418,35 @@ function signIn() {
   try { window.parent.dispatchEvent(new Event('julios:game-sign-in')); } catch { /* not inside Julio's */ }
 }
 async function onHomeClick(e) {
-  const t = e.target.closest('[data-voice], [data-side], [data-play], [data-send], [data-yes], [data-no], [data-signin], [data-open], [data-bot], [data-friend]');
+  const t = e.target.closest('[data-tab], [data-voice], [data-side], [data-play], [data-send], [data-challenge], [data-yes], [data-no], [data-signin], [data-open], [data-bot]');
   if (!t) return;
+  if (t.dataset.tab) { if (tab !== t.dataset.tab) { tab = t.dataset.tab; sound('hover'); renderHome(app.querySelector('.bubble .txt')?.textContent || undefined); window.scrollTo(0, 0); } return; }
   if (t.dataset.voice !== undefined) return toggleVoice(t);
   if (t.dataset.signin !== undefined) return signIn();
   if (t.dataset.side) {
-    t.parentElement.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', b === t));
+    t.parentElement.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-checked', b === t));
+    if (t.closest('.panel')) {
+      try { localStorage.setItem('julios-chess-side', t.dataset.side); } catch { /* fine */ }
+      preview?.setFlip(t.dataset.side === 'b');
+    }
     sound('hover');
     return;
   }
-  const sideOf = () => app.querySelector('.vs [data-side][aria-pressed="true"]')?.dataset.side || 'random';
-  const err = (text) => { const p = app.querySelector('.vs .err'); if (p) p.textContent = text; };
+  const scope = t.closest('.panel, .lrow') || app;
+  const sideOf = () => scope.querySelector('[data-side][aria-checked="true"]')?.dataset.side || 'random';
+  const err = (text) => { const p = scope.querySelector('.err'); if (p) p.textContent = text; };
   if (t.dataset.play) {
     t.disabled = true;
     const b = botById(t.dataset.play), color = sideOf();
-    try { localStorage.setItem('julios-chess-side', color); } catch { /* fine */ }
-    app.querySelector('.home')?.classList.add('leaving');
     const r = await act('bot', { bot: b.id, color, coached: true });
-    if (r.error || !r.game) { t.disabled = false; app.querySelector('.home')?.classList.remove('leaving'); err(r.error || 'Couldn’t start a game. Try again.'); return; }
+    if (r.error || !r.game) { t.disabled = false; err(r.error || 'Couldn’t start a game. Try again.'); return; }
     return openGame(r.game, true);
+  }
+  if (t.dataset.challenge) {
+    const row = t.closest('.lrow'), was = row.classList.contains('open');
+    app.querySelectorAll('.lrow.open').forEach((r) => r.classList.remove('open'));
+    if (!was) { row.classList.add('open'); smoothIn(row); }
+    return;
   }
   if (t.dataset.send) {
     t.disabled = true;
@@ -475,23 +466,14 @@ async function onHomeClick(e) {
     if (g) openGame(g);
     return;
   }
-  if (t.dataset.bot) {
-    if (pick(t.dataset.bot)) {
-      const b = botById(t.dataset.bot);
-      julio?.lookAt(0.6);
-      say(`meet${b.name}`, {}, { pri: 1, mood: b.julio ? 'shock' : 'nod' });
-      preload(['start-0', 'start-1', 'start-2']);
-    }
-    // on a narrow screen the stage is above: bring it into view
-    if (innerWidth < 900) app.querySelector('.vs-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
-  }
-  if (t.dataset.friend) {
-    pick('f:' + t.dataset.friend);
-    if (innerWidth < 900) app.querySelector('.vs-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (t.dataset.bot && pick(t.dataset.bot)) {
+    const b = botById(t.dataset.bot);
+    sound('select');
+    julio?.lookAt(0.6);
+    say(`meet${b.name}`, {}, { pri: 1, mood: b.julio ? 'shock' : 'nod' });
+    preload(['start-0', 'start-1', 'start-2']);
   }
 }
-
 
 function toggleVoice(btn) {
   setVoice(!voiceOn());
