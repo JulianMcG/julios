@@ -95,13 +95,13 @@
   .pane { margin-top: 14px; }
   .pane-play { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 36px; }
   .pane-play .board-col { justify-content: flex-start; }
-  .pane-play .stack { width: min(100%, calc(100vh - 170px)); margin: 0 auto; }
+  .pane-play .stack { width: min(100%, calc(100vh - 205px)); min-width: 300px; margin: 0 auto; }
   .pane-play .plate .lvl { margin-left: auto; font-size: 13.5px; color: var(--text-2); }
   .pane-play .board-wrap { cursor: default; }
   .side-col { display: flex; flex-direction: column; gap: 14px; }
   .side-col .coach { padding: 0; }
-  .side-col .coach .bubble-wrap { margin-top: 0; margin-bottom: calc(-0.18 * min(250px, 30vh)); }
-  .side-col .coach .jbox { height: min(250px, 30vh); }
+  .side-col .coach .bubble-wrap { margin-top: 0; margin-bottom: calc(-0.18 * min(230px, 27vh)); }
+  .side-col .coach .jbox { height: min(230px, 27vh); }
   .panel { color: var(--ink); background: var(--noise), linear-gradient(#fbf5e8, var(--paper)); padding: 18px 18px 20px; box-shadow: 0 10px 24px rgb(0 0 0 / .3); }
   .who { display: flex; align-items: center; gap: 12px; }
   .who .face { width: 56px; height: 56px; }
