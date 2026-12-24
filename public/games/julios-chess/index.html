@@ -204,6 +204,11 @@
   .coach .jbox { height: min(420px, 50vh); margin: 0; flex: none; }
   .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   .controls .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; }
+  .controls .btn.icon.wide { flex: 0 0 72px; height: 52px; --r: 16px; }
+  .controls .btn.icon.wide + .btn:not(.icon) { height: 52px; --r: 16px; font-size: 16px; }
+  .btn.lit svg { animation: lit 1s ease-in-out infinite alternate; }
+  .btn.lit svg path:last-child { fill: rgb(255 255 255 / .6); }
+  @keyframes lit { to { transform: translateY(3px) scale(1.12); } }
   .controls .ask { flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 0 2px 2px; font-size: 15px; color: var(--text-2); }
   .controls .ask span { flex: 1; }
   .controls .ask .btn { flex: none; }

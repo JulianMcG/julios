@@ -13,7 +13,8 @@
 const W = 188, CAN_H = 374;
 const TOP = 120;                    // room above the can for him to rise and stretch into
 const PIVOT = 150;                  // the head layer's row at the can's rim: he bends from here
-const JAW = { x: 66, y: 121, w: 62, h: 27, drop: 12 };
+const JAW = { x: 68, y: 121, w: 58, h: 30, drop: 12 };
+const JAW_FEATHER = 7;
 const EYES = [{ x: 76, y: 87.5, rx: 12, ry: 8.5 }, { x: 129, y: 92, rx: 11, ry: 8 }];
 const calm = () => document.body.classList.contains('calm');
 
@@ -45,6 +46,7 @@ export class Julio {
     this.lean = new Spring(0, 90, 9);        // how far the top of his head leans (px)
     this.squash = new Spring(0, 260, 11);    // >0 taller and thinner, <0 shorter and wider
     this.can = new Spring(0, 300, 12);       // the can squashing on a landing
+    this.canLean = new Spring(0, 70, 8);     // the can bending with him (a beat behind)
     this.jaw = new Spring(0, 900, 38);
     this.jawTarget = 0;
     this.blink = 0; this.nextBlink = 1.5;
@@ -76,11 +78,12 @@ export class Julio {
     if (calm()) return;
     this.mood = kind; this.moodUntil = this.t + ({ sad: 2.8, think: 2.4, dance: 3.2 }[kind] || 1.2);
     const { lift, lean, squash, can } = this;
+    if (kind === 'dance' || kind === 'happy' || kind === 'shock') this.canLean.kick((Math.random() < 0.5 ? -1 : 1) * 120);
     if (kind === 'happy') { lift.kick(950); squash.kick(5); this.later(420, () => { squash.kick(-6); can.kick(-2.5); lean.kick(160); }); }
     else if (kind === 'dance') {
       for (let i = 0; i < 5; i++) this.later(i * 560, () => { lift.kick(650); squash.kick(4); lean.kick(i % 2 ? -260 : 260); this.later(300, () => { squash.kick(-4); can.kick(-1.6); }); });
     } else if (kind === 'shock') { lift.kick(1100); squash.kick(8); for (let i = 0; i < 6; i++) this.later(140 + i * 60, () => lean.kick(i % 2 ? -140 : 140)); }
-    else if (kind === 'poke') { squash.kick(-7); can.kick(-2); lean.kick((Math.random() < 0.5 ? -1 : 1) * 300); }
+    else if (kind === 'poke') { const dir = Math.random() < 0.5 ? -1 : 1; squash.kick(-7); can.kick(-2); lean.kick(dir * 300); this.canLean.kick(dir * 160); }
     else if (kind === 'nod') { squash.kick(-3); this.later(180, () => squash.kick(-2.5)); }
     else if (kind === 'wince') { squash.kick(-5); lean.kick(-180); }
     else if (kind === 'sad') { squash.kick(-2); }
@@ -106,33 +109,53 @@ export class Julio {
     if (mood === 'think') { lift += 6; lean = 30 + Math.sin(t * 2) * 3; }
     if (mood === 'happy' || mood === 'dance') lift += 18;
     this.lift.t = lift; this.lean.t = lean; this.squash.t = squash; this.can.t = 0;
+    this.canLean.t = this.lean.v * 0.5;
     // the jaw: open on the loud bits; a little bounce of his head as each sound starts
     const jt = this.speaking ? this.jawTarget : 0;
     if (jt - this.jaw.t > 0.35 && !still) { this.squash.kick(0.9); this.lift.kick(40); }
     this.jaw.t = jt;
-    for (const s of [this.lift, this.lean, this.squash, this.can, this.jaw]) s.step(dt);
+    for (const s of [this.lift, this.lean, this.squash, this.can, this.canLean, this.jaw]) s.step(dt);
     // blinking
     this.nextBlink -= dt;
     if (this.nextBlink <= 0) { this.blink = 1; this.nextBlink = 2 + Math.random() * 3.5; if (Math.random() < 0.18) this.later(190, () => { this.blink = 1; }); }
     this.blink = Math.max(0, this.blink - dt * 7);
     this.draw();
   }
+  // the jaw, cut from his face once, with soft left, right and top edges so it blends as it moves
+  jawPiece() {
+    if (this._jaw) return this._jaw;
+    const { x: jx, y: jy, w: jw, h: jh } = JAW, f = JAW_FEATHER;
+    const cv = document.createElement('canvas'); cv.width = jw + f * 2; cv.height = jh;
+    const x = cv.getContext('2d');
+    x.drawImage(this.art.head, jx - f, jy, jw + f * 2, jh, 0, 0, jw + f * 2, jh);
+    x.globalCompositeOperation = 'destination-in';
+    const gx = x.createLinearGradient(0, 0, jw + f * 2, 0);
+    gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(f * 1.6 / (jw + f * 2), '#000');
+    gx.addColorStop(1 - f * 1.6 / (jw + f * 2), '#000'); gx.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gx; x.fillRect(0, 0, jw + f * 2, jh);
+    const gy = x.createLinearGradient(0, 0, 0, jh);
+    gy.addColorStop(0, 'rgba(0,0,0,.55)'); gy.addColorStop(2.5 / jh, '#000'); gy.addColorStop(1, '#000');
+    x.fillStyle = gy; x.fillRect(0, 0, jw + f * 2, jh);
+    return (this._jaw = cv);
+  }
   drawHead() {
     const x = this.hx, { head } = this.art;
     x.clearRect(0, 0, W, 270);
     x.drawImage(head, 0, 0);
-    // the jaw: a square cut out of his face that drops down
+    // the jaw: a square cut out of his face that drops down, its edges feathered into his face
     const open = Math.max(0, Math.min(1.15, this.jaw.v)), d = Math.round(open * JAW.drop * 10) / 10;
     if (d > 0.4) {
       const { x: jx, y: jy, w: jw, h: jh } = JAW;
-      x.save();
-      x.fillStyle = '#2a0b07'; x.fillRect(jx, jy, jw, d + 1);
-      if (d > 5) { x.fillStyle = '#7a1f1a'; x.beginPath(); x.ellipse(jx + jw / 2, jy + d, jw * 0.28, Math.min(4, d * 0.35), 0, Math.PI, 0); x.fill(); }
-      x.drawImage(head, jx, jy, jw, jh, jx, jy + d, jw, jh);
-      // the cut, in thin dark lines
-      x.strokeStyle = 'rgba(60, 30, 4, .85)'; x.lineWidth = 1;
-      x.strokeRect(jx + 0.5, jy + d + 0.5, jw - 1, jh - 1);
-      x.restore();
+      const jaw = this.jawPiece();
+      // above the dropped jaw: his face carries on (the row just above, stretched), then a soft dark mouth
+      x.drawImage(head, jx - 4, jy - 2, jw + 8, 1, jx - 4, jy - 1, jw + 8, d + 2);
+      const mw = jw * 0.66, mx = jx + (jw - mw) / 2, mh = d + 2;
+      const g = x.createLinearGradient(0, jy, 0, jy + mh);
+      g.addColorStop(0, '#2b0906'); g.addColorStop(1, '#4a120c');
+      x.fillStyle = g;
+      x.beginPath(); x.roundRect(mx, jy - 1, mw, mh, Math.min(mh / 2, 6)); x.fill();
+      if (d > 5) { x.fillStyle = '#9a3a2e'; x.beginPath(); x.ellipse(jx + jw / 2, jy + mh - 1.5, mw * 0.32, Math.min(3.5, d * 0.3), 0, Math.PI, 0); x.fill(); }
+      x.drawImage(jaw, jx - JAW_FEATHER, jy + d);
     }
     // eyelids
     const b = this.blink > 0.5 ? 1 : this.blink * 2;
@@ -163,19 +186,30 @@ export class Julio {
     c.translate(-W / 2, -(CAN_H + TOP));
     c.imageSmoothingQuality = 'high';
     const { back, front } = this.art;
-    c.drawImage(back, 0, TOP);
-    // his head and body, bent from the rim in thin strips
     const base = c.getTransform();
+    const STEP = 2;
+    // the can bends too, from its bottom: how far a row of it is pushed over, and tipped
+    const cl = this.canLean.v, CB = TOP + CAN_H, RIM = TOP + 133;
+    const canAt = (yb) => { const t = Math.max(0, Math.min(1.15, (CB - yb) / (CB - RIM))); return [cl * t * t, (2 * cl * t) / (CB - RIM) * 0.9]; };
+    const canStrips = (img, y0, y1) => {
+      for (let y = y0; y < y1; y += STEP) {
+        const [off, ang] = canAt(TOP + y);
+        c.setTransform(base); c.translate(W / 2 + off, TOP + y); c.rotate(ang);
+        c.drawImage(img, 0, y, W, STEP, -W / 2, 0, W, STEP + 0.6);
+      }
+    };
+    canStrips(back, 90, 170);
+    // his head and body, bent from the rim in thin strips, riding on the can's rim
     const rimY = TOP + PIVOT;                   // where the rim is, in his box
+    const [rimOff, rimAng] = canAt(RIM);
     const sy = 1 + Math.max(-0.35, Math.min(0.5, this.squash.v)), sx = 1 / Math.sqrt(sy);
     const lift = this.lift.v, lean = this.lean.v;
-    const STEP = 2;
     for (let y = 0; y < 270; y += STEP) {
       // how far up from the rim this row is, 0 (rim) to 1 (top of his hair), once he's lifted
       const up = PIVOT - y + Math.max(0, lift);
       const k = Math.max(0, Math.min(1.25, up / PIVOT));
-      const bend = lean * Math.pow(k, 1.7);
-      const angle = (lean / PIVOT) * 1.7 * Math.pow(k, 0.7) * 0.55;
+      const bend = lean * Math.pow(k, 1.7) + rimOff + Math.sin(rimAng) * Math.max(0, up);
+      const angle = (lean / PIVOT) * 1.7 * Math.pow(k, 0.7) * 0.55 + rimAng;
       const yy = rimY - (PIVOT - y) * (y < PIVOT ? sy : 1) - lift;
       c.setTransform(base);
       c.translate(W / 2 + bend, yy);
@@ -183,7 +217,8 @@ export class Julio {
       c.scale(y < PIVOT ? sx : 1, 1);
       c.drawImage(this.hc, 0, y, W, STEP, -W / 2, 0, W, STEP * (y < PIVOT ? sy : 1) + 0.7);
     }
+    canStrips(front, 140, CAN_H);
     c.setTransform(base);
-    c.drawImage(front, 0, TOP);
   }
+
 }

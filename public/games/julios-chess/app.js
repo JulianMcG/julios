@@ -74,6 +74,8 @@ const iconsReady = fetch('/games.json').then((r) => r.json()).then((d) => { icon
 const speaker = () => (voiceOn()
   ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
   : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>');
+const BULB = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5.9 1.2.9 2V16h6v-.8c0-.8.3-1.5.9-2A6.5 6.5 0 0 0 12 2.5z"/></svg>';
+const UNDO = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 const back = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
 function face(side, size = 50) {
   const r = Math.round(size * 0.28);
@@ -844,7 +846,11 @@ function controls() {
   } else if (viewPly != null && G.state === 'on') {
     html = b('live', 'Back to the game', 'strong');
   } else if (G.state === 'on') {
-    if (G.bot) html = b('hint', hintStage === 1 && hintPly === G.moves.length ? 'Show me' : 'Hint', 'gold') + b('undo', 'Undo') + b('resign', 'Give up', 'red');
+    if (G.bot) {
+      const showMe = hintStage === 1 && hintPly === G.moves.length;
+      html = `<button class="btn gold icon wide${showMe ? ' lit' : ''}" data-do="hint" aria-label="${showMe ? 'Show me the move' : 'Hint'}" title="${showMe ? 'Show me' : 'Hint'}">${BULB}</button>`
+        + `<button class="btn icon wide" data-do="undo" aria-label="Undo" title="Undo">${UNDO}</button>` + b('resign', 'Give up', 'red');
+    }
     else {
       if (G.draw && G.draw !== G.you) html += `<div class="ask"><span>They’re offering a draw.</span>${b('draw', 'Take it', 'small strong')}${b('nodraw', 'No', 'small')}</div>`;
       html += G.moves.length < 2 ? b('abort', 'Call it off') : (G.draw === G.you ? '<button class="btn" disabled><span class="lbl">Draw offered</span></button>' : b('draw', 'Offer a draw'));
