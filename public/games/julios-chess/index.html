@@ -86,9 +86,9 @@
   .home .stand { position: sticky; top: 0; height: 100vh; max-height: 820px; display: flex; flex-direction: column; padding: 30px 0 24px; }
   .wordmark { margin: 0; font-weight: 400; font-size: 26px; letter-spacing: -0.02em; color: var(--text); }
   .wordmark span { color: var(--gold); }
-  .home .stand .bubble-wrap { margin-top: auto; margin-bottom: 10px; }
+  .home .stand .bubble-wrap { margin-top: auto; margin-bottom: calc(-0.2 * min(500px, 58vh)); z-index: 2; }
   .home .stand .tail { left: 42%; }
-  .home .stand .jbox { height: min(400px, 48vh); margin: 0 10px; }
+  .home .stand .jbox { height: min(500px, 58vh); margin: 0 -10px; }
   .sheet-wrap { padding: 30px 0 56px; }
   .paper { color: var(--ink); background: var(--noise), linear-gradient(#fbf5e8, var(--paper)); padding: 26px 26px 22px; }
   .sheet-wrap > .sh + .sh { margin-top: 18px; }
@@ -199,9 +199,9 @@
 
   /* Julio's side of the table */
   .coach { display: flex; flex-direction: column; min-height: 0; padding: 12px 0 0; }
-  .coach .bubble-wrap { margin-top: auto; }
+  .coach .bubble-wrap { margin-top: auto; margin-bottom: calc(-0.2 * min(420px, 50vh)); z-index: 2; }
   .coach .tail { left: 46%; }
-  .coach .jbox { height: min(360px, 44vh); margin: 4px 16px 0; flex: none; }
+  .coach .jbox { height: min(420px, 50vh); margin: 0; flex: none; }
   .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   .controls .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; }
   .controls .ask { flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 0 2px 2px; font-size: 15px; color: var(--text-2); }

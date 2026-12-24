@@ -24,6 +24,9 @@ for x in range(W): head[int(front(x)) - 1:, x] = False
 HH, EXT = 160, 110
 out = np.zeros((HH + EXT, W, 4), np.float32)
 out[:HH] = np.where(head[:HH, :, None], a[:HH], 0)
+# (the logo's edges run red; pull them toward his orange so the cut-out doesn't show a red ring)
+red = (out[..., 0] - out[..., 1] > 55) & (out[..., 3] > 0)
+out[..., 1] = np.where(red, np.maximum(out[..., 1], out[..., 0] * 0.66), out[..., 1])
 row = 147
 cols = [x for x in range(W) if yellow[row, x]]
 x0, x1 = min(cols), max(cols)

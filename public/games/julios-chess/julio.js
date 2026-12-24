@@ -25,7 +25,12 @@ const artReady = () => (art ||= Promise.all(['julio-can-back', 'julio-head', 'ju
 // a value that moves toward its target like it's on a spring
 class Spring {
   constructor(v = 0, k = 170, d = 14) { this.v = v; this.t = v; this.vel = 0; this.k = k; this.d = d; }
-  step(dt) { const a = this.k * (this.t - this.v) - this.d * this.vel; this.vel += a * dt; this.v += this.vel * dt; return this.v; }
+  step(dt) {
+    // small steps, so a slow frame can't make it fly off
+    for (let n = Math.ceil(dt / 0.004), h = dt / n; n > 0; n--) { const a = this.k * (this.t - this.v) - this.d * this.vel; this.vel += a * h; this.v += this.vel * h; }
+    if (!Number.isFinite(this.v)) { this.v = this.t; this.vel = 0; }
+    return this.v;
+  }
   kick(v) { this.vel += v; }
 }
 
@@ -61,6 +66,7 @@ export class Julio {
     // he stands at the bottom, as big as fits
     this.scale = Math.min(this.cv.width / (W + 60), this.cv.height / (CAN_H + TOP));
   }
+  state() { return { lift: +this.lift.v.toFixed(1), lean: +this.lean.v.toFixed(1), squash: +this.squash.v.toFixed(2), jaw: +this.jaw.v.toFixed(2), scale: +(this.scale || 0).toFixed(3), w: this.cv.width, h: this.cv.height }; }
   destroy() { this.alive = false; this.ro.disconnect(); this.timers.forEach(clearTimeout); }
   mouth(x) { this.jawTarget = Math.max(0, Math.min(1, x)); }
   talking(on) { this.speaking = on; if (!on) this.jawTarget = 0; }
@@ -70,10 +76,10 @@ export class Julio {
     if (calm()) return;
     this.mood = kind; this.moodUntil = this.t + ({ sad: 2.8, think: 2.4, dance: 3.2 }[kind] || 1.2);
     const { lift, lean, squash, can } = this;
-    if (kind === 'happy') { lift.kick(-420); squash.kick(5); this.later(420, () => { squash.kick(-6); can.kick(-2.5); lean.kick(160); }); }
+    if (kind === 'happy') { lift.kick(950); squash.kick(5); this.later(420, () => { squash.kick(-6); can.kick(-2.5); lean.kick(160); }); }
     else if (kind === 'dance') {
-      for (let i = 0; i < 5; i++) this.later(i * 560, () => { lift.kick(-300); squash.kick(4); lean.kick(i % 2 ? -260 : 260); this.later(300, () => { squash.kick(-4); can.kick(-1.6); }); });
-    } else if (kind === 'shock') { lift.kick(-520); squash.kick(9); for (let i = 0; i < 6; i++) this.later(140 + i * 60, () => lean.kick(i % 2 ? -140 : 140)); }
+      for (let i = 0; i < 5; i++) this.later(i * 560, () => { lift.kick(650); squash.kick(4); lean.kick(i % 2 ? -260 : 260); this.later(300, () => { squash.kick(-4); can.kick(-1.6); }); });
+    } else if (kind === 'shock') { lift.kick(1100); squash.kick(8); for (let i = 0; i < 6; i++) this.later(140 + i * 60, () => lean.kick(i % 2 ? -140 : 140)); }
     else if (kind === 'poke') { squash.kick(-7); can.kick(-2); lean.kick((Math.random() < 0.5 ? -1 : 1) * 300); }
     else if (kind === 'nod') { squash.kick(-3); this.later(180, () => squash.kick(-2.5)); }
     else if (kind === 'wince') { squash.kick(-5); lean.kick(-180); }
@@ -102,7 +108,7 @@ export class Julio {
     this.lift.t = lift; this.lean.t = lean; this.squash.t = squash; this.can.t = 0;
     // the jaw: open on the loud bits; a little bounce of his head as each sound starts
     const jt = this.speaking ? this.jawTarget : 0;
-    if (jt - this.jaw.t > 0.35 && !still) { this.squash.kick(0.9); this.lift.kick(-26); }
+    if (jt - this.jaw.t > 0.35 && !still) { this.squash.kick(0.9); this.lift.kick(40); }
     this.jaw.t = jt;
     for (const s of [this.lift, this.lean, this.squash, this.can, this.jaw]) s.step(dt);
     // blinking

@@ -1256,7 +1256,7 @@ if (new URLSearchParams(location.search).has('debug')) {
   document.body.appendChild(pre);
   window.addEventListener('error', (e) => engineLog.push(`page error: ${e.message}`));
   window.addEventListener('unhandledrejection', (e) => engineLog.push(`rejected: ${e.reason?.message || e.reason}`));
-  setInterval(() => { pre.textContent = engineLog.slice(-25).join('\n'); }, 500);
+  setInterval(() => { pre.textContent = `julio ${JSON.stringify(julio?.state())}\n${engineLog.slice(-20).join('\n')}`; }, 300);
 }
 
 // ---- start: ?game=<id> opens that game ----
