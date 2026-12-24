@@ -4,3 +4,6 @@ dist
 .env*
 .DS_Store
 .localdb
+scripts/julio-voice/node_modules
+scripts/julio-voice/kokoro-q8.onnx
+scripts/julio-voice/voices
