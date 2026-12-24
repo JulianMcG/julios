@@ -172,11 +172,11 @@
   body.no-coords .frame .lab { display: none; }
   body.no-dots .sq .mv { display: none; }
   /* the eval bar, beside the board in a review */
-  .evalbar { display: none; position: absolute; left: -26px; top: 50px; width: 14px; height: calc(var(--bs) - 0px); border-radius: 7px; overflow: hidden; background: #2a2420; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .4); }
+  .evalbar { display: none; position: absolute; left: -30px; top: 50px; width: 20px; height: calc(var(--bs) - 0px); border-radius: 7px; overflow: hidden; background: #2a2420; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .4); }
   .shell.reviewing .evalbar { display: block; }
   .evalbar i { position: absolute; left: 0; right: 0; bottom: 0; background: #f3ead8; transition: height .4s var(--ease); }
   .evalbar.flipped i { bottom: auto; top: 0; }
-  .evalbar span { position: absolute; left: 0; right: 0; font-size: 9px; text-align: center; font-weight: 600; }
+  .evalbar span { position: absolute; left: -2px; right: -2px; font-size: 9px; letter-spacing: -.02em; text-align: center; font-weight: 600; }
   .evalbar span.w { bottom: 4px; color: #2a2420; } .evalbar span.b { top: 4px; color: #f3ead8; }
   .evalbar.flipped span.w { bottom: auto; top: 4px; } .evalbar.flipped span.b { top: auto; bottom: 4px; }
   /* the end: a card laid over the board */
@@ -305,6 +305,7 @@
   .acts .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; }
   .acts .btn.icon.wide { flex: 0 0 64px; height: 48px; --r: 15px; }
   .acts .btn.icon.wide ~ .btn:not(.icon) { height: 48px; --r: 15px; }
+  .acts .btn[data-do="key"] { flex-basis: 100%; }
   .acts .btn small { font-size: 12px; opacity: .7; margin-left: 4px; }
   .btn.lit svg { animation: lit 1s ease-in-out infinite alternate; }
   .btn.lit svg path:last-child { fill: rgb(255 255 255 / .6); }
@@ -347,7 +348,7 @@
     .panel { width: var(--bs); flex: none; }
     .pb { max-height: 46vh; }
     .moves { max-height: 200px; }
-    .evalbar { left: -12px; width: 8px; }
+    .evalbar { left: -12px; width: 8px; } .evalbar span { display: none; }
     .credits { padding: 0 16px; }
   }
 </style>

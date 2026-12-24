@@ -563,6 +563,7 @@ class Board {
 // =====================================================================================
 // A game
 // =====================================================================================
+const DEBUG = new URLSearchParams(location.search).has('debug');
 let G = null;               // the game, as the account (or this browser) has it
 let C = null;               // chess.js at the live position
 let board = null;
@@ -1407,7 +1408,7 @@ function openPop(anchor, html, cls) {
   pop.addEventListener('change', onPopChange);
   return pop;
 }
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop, [data-settings], [data-more]')) closePop(); }, true);
+document.addEventListener('pointerdown', (e) => { if (DEBUG) engineLog.push(`down on ${e.target.tagName}.${e.target.className}`); if (!e.target.closest('.pop, [data-settings], [data-more]')) closePop(); }, true);
 const toggleRow = (key, label, note, on) => `<label class="trow"><span>${label}${note ? `<small>${note}</small>` : ''}</span><input type="checkbox" data-pref="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
 function settingsHtml() {
   return `<h4>Settings</h4>
@@ -1433,6 +1434,7 @@ function onPopChange(e) {
   if (k === 'sfx' && t.checked) sound('move', { dist: 2 });
 }
 function onPopClick(e) {
+  if (DEBUG) engineLog.push(`pop click on ${e.target.tagName}.${e.target.className} copy=${e.target.closest('[data-copy]')?.dataset.copy}`);
   const w = e.target.closest('[data-wood]');
   if (w) { prefs.wood = w.dataset.wood; savePrefs(); w.parentElement.querySelectorAll('[data-wood]').forEach((x) => x.setAttribute('aria-checked', x === w)); return; }
   const c = e.target.closest('[data-copy]');
@@ -1653,7 +1655,7 @@ window.addEventListener('storage', (e) => {
 });
 
 // ---- ?debug: what the engines are saying, in a corner ----
-if (new URLSearchParams(location.search).has('debug')) {
+if (DEBUG) {
   const pre = el('<pre style="position:fixed;right:8px;top:8px;z-index:99;max-width:30vw;max-height:30vh;pointer-events:none;opacity:.85;overflow:auto;margin:0;padding:8px;font:11px/1.3 monospace;background:#000c;color:#9f9;border-radius:8px;white-space:pre-wrap"></pre>');
   document.body.appendChild(pre);
   window.addEventListener('error', (e) => engineLog.push(`page error: ${e.message}`));
