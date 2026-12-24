@@ -187,7 +187,7 @@ export class Julio {
     c.imageSmoothingQuality = 'high';
     const { back, front } = this.art;
     const base = c.getTransform();
-    const STEP = 2;
+    const STEP = 1;   // (one row at a time keeps his edges smooth as he bends)
     // the can leans too, pivoting on its bottom (a shear: its bottom stays put, its rim swings over)
     const cl = this.canLean.v, CB = TOP + CAN_H, RIM = TOP + 133, shear = cl / (CB - RIM);
     const canAt = (yb) => [shear * (CB - yb), Math.atan(shear)];
@@ -209,7 +209,7 @@ export class Julio {
       c.translate(W / 2 + bend, yy);
       c.rotate(angle);
       c.scale(y < PIVOT ? sx : 1, 1);
-      c.drawImage(this.hc, 0, y, W, STEP, -W / 2, 0, W, STEP * (y < PIVOT ? sy : 1) + 0.7);
+      c.drawImage(this.hc, 0, y, W, STEP, -W / 2, 0, W, STEP * (y < PIVOT ? sy : 1) + 0.6);
     }
     drawCan(front);
     c.setTransform(base);
