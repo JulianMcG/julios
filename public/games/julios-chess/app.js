@@ -1388,7 +1388,10 @@ function goTo(ply) {
 
 // ---- little menus: the gear, and "more" under the moves ----
 function closePop() {
-  document.querySelector('.pop')?.remove();
+  const p = document.querySelector('.pop');
+  if (DEBUG) engineLog.push(`closePop: ${p ? 'found' : 'none'} ${p?.isConnected}`);
+  p?.remove();
+  if (DEBUG) engineLog.push(`closePop after: ${document.querySelectorAll('.pop').length}`);
   app.querySelectorAll('[aria-expanded="true"][data-settings], [aria-expanded="true"][data-more]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
 }
 function openPop(anchor, html, cls) {
@@ -1438,6 +1441,7 @@ function onPopClick(e) {
   const w = e.target.closest('[data-wood]');
   if (w) { prefs.wood = w.dataset.wood; savePrefs(); w.parentElement.querySelectorAll('[data-wood]').forEach((x) => x.setAttribute('aria-checked', x === w)); return; }
   const c = e.target.closest('[data-copy]');
+  if (DEBUG) engineLog.push(`c=${!!c}`);
   if (!c) return;
   closePop();
   if (!G) return;
