@@ -21,7 +21,10 @@ addEventListener('pointerdown', load, { once: true, capture: true });
 addEventListener('keydown', load, { once: true, capture: true });
 
 let lastMove = '';
+let on = true;
+export const setSfx = (v) => { on = !!v; };
 function tap(name, at, rate = 1, vol = 1) {
+  if (!on) return;
   const ac = audio();
   const buf = bufs?.[name];
   if (!ac || !buf) return;

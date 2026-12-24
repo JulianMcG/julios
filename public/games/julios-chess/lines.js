@@ -42,6 +42,8 @@ export const LINES = {
     'Late night chess. The best chess. The sleepiest chess.',
     'Oh, it’s you. I was almost asleep. Almost. Let’s play.',
   ],
+  coachOn: ['I’ll be right here. Tips, hints, take-backs. The works.', 'Coaching mode. I’ve got my whistle. I don’t have a whistle.'],
+  coachOff: ['On your own? Okay. I’ll just watch. Quietly. Mostly.', 'No help this time. I’ll be over here, biting my lid.'],
   signedOut: ['Sign in and I’ll remember your games. And you can play your friends.'],
   noFriends: ['Add friends on Julio’s and you can play them right here.'],
   voiceOn: ['Ahem. Testing. Is this thing on?', 'There’s my voice. I was keeping it in the can.', 'And we’re back. Did you miss me? Don’t answer that.'],

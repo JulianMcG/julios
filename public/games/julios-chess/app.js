@@ -4,13 +4,13 @@
 // kept in this browser. Julio coaches games against the bots; friend games he only watches.
 import { Chess } from './chess.js';
 import { pieceSvg, PIECE_NAMES } from './pieces.js';
-import { Engine, engineLog } from './engine.js';
+import { Engine, engineLog, whiteCp, winChance } from './engine.js';
 import { BOTS, botById, botMove } from './bots.js';
 import { judge, threatOf, openingOf } from './coach.js';
 import { line } from './lines.js';
 import { speak, voiceOn, setVoice, preload, audio } from './voice.js';
 import { Julio } from './julio.js';
-import { sound, moveSound, slideMs, distance } from './sfx.js';
+import { sound, moveSound, slideMs, distance, setSfx } from './sfx.js';
 
 const app = document.getElementById('app');
 const inJulios = window.parent !== window;
@@ -274,207 +274,6 @@ function gameStatus(g) {
   if (turn === g.you) return '<span class="chip you" data-r="9">Your move</span>';
   return `<span class="chip" data-r="9">${g.bot ? 'Their move' : `${esc(nameOf(them))}’s move`}</span>`;
 }
-const SIDE_NAMES = { w: 'White', random: 'Random', b: 'Black' };
-const sideIcon = (c) => (c === 'random'
-  ? `<span class="half">${pieceSvg('w', 'k')}${pieceSvg('b', 'k')}</span>`
-  : pieceSvg(c, 'k'));
-const sides = (pick) => `<div class="sides" role="radiogroup" aria-label="Play as">${['w', 'random', 'b'].map((c) => `<button type="button" role="radio" data-side="${c}" aria-checked="${c === pick}" aria-label="${SIDE_NAMES[c]}" title="${SIDE_NAMES[c]}" data-r="12">${sideIcon(c)}</button>`).join('')}</div>`;
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const movesIn = (g) => (g.moves.length ? `${plural(Math.ceil(g.moves.length / 2), 'move', 'moves')} in` : 'Just started');
-const CHEV = '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const yourTurn = (g) => g.state === 'on' && (g.moves.length % 2 === 0 ? 'w' : 'b') === g.you;
-let pickId = null, tab = 'play', preview = null;
-const pickedSide = () => { try { return localStorage.getItem('julios-chess-side') || 'w'; } catch { return 'w'; } };
-
-// one game in a list: its board, who it's against, where it stands
-function gameRow(g) {
-  const them = g.you === 'w' ? g.black : g.white;
-  const answer = g.state === 'asked' && g.asked !== g.you;
-  return `<div class="lrow" data-open="${esc(g.id)}" role="button" tabindex="0">
-    <span class="mini" data-r="8">${miniBoard(g.moves, g.you)}</span>
-    <div class="ltxt"><div class="nm">${esc(nameOf(them))}</div><div class="sub">${esc(g.bot ? `${botById(g.bot).level} · ${movesIn(g)}` : `You have ${g.you === 'w' ? 'white' : 'black'} · ${movesIn(g)}`)}</div></div>
-    <div class="lend">${answer ? `<button class="btn small strong" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button>` : `${gameStatus(g)}${CHEV}`}</div>
-  </div>`;
-}
-function friendRow(p) {
-  return `<div class="lrow friend" data-friend="${esc(p.name)}">
-    <span class="dotwrap">${face(p, 44)}${p.online ? '<span class="dot"></span>' : ''}</span>
-    <div class="ltxt"><div class="nm">${esc(p.name)}</div><div class="sub">${p.playing ? 'Playing Julio’s Chess' : p.online ? 'Online' : 'Offline'}</div></div>
-    <div class="lend"><button class="btn small" data-challenge="${esc(p.name)}"><span class="lbl">Challenge</span></button></div>
-    <div class="lmore"><span class="say">Play as</span>${sides('random')}<button class="btn strong" data-send="${esc(p.name)}"><span class="lbl">Send challenge</span></button><p class="err"></p></div>
-  </div>`;
-}
-const list = (title, rows) => `<div class="group"><h3>${title}</h3><div class="list" data-r="18">${rows}</div></div>`;
-const empty = (text, btn = '') => `<div class="empty" data-r="18"><p>${text}</p>${btn}</div>`;
-
-// the Play tab: the board as it'll start, the opponent above it and you below; beside it,
-// Julio, and the panel where you pick who and which colour
-function playPane() {
-  const b = botById(pickId), side = pickedSide();
-  const rec = recordLine(home.record[b.id]);
-  return `<div class="pane-play">
-    <div class="board-col">
-      <div class="stack">
-        <div class="plate">${face({ bot: b.id }, 38)}<span class="nm">${esc(b.name)}</span><span class="lvl">${esc(b.level)}</span></div>
-        <div class="frame-wrap"><div class="frame" data-r="18"><div class="board-wrap"><div class="squares"></div><div class="pieces"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg><div class="fx"></div></div><div class="lab files"></div><div class="lab ranks"></div></div></div>
-        <div class="plate">${face({ name: me.name || 'You' }, 38)}<span class="nm">${esc(me.name || 'You')}</span></div>
-      </div>
-    </div>
-    <div class="side-col">
-      <div class="coach">${stand()}</div>
-      <div class="panel" data-r="20">
-        <div class="who">${face({ bot: b.id }, 56)}<div><div class="nm">${esc(b.name)}</div><div class="sub">${esc(b.level)}${rec ? ` · ${rec}` : ''}</div></div></div>
-        <p class="about">${esc(b.about)}</p>
-        <div class="bots" role="radiogroup" aria-label="Opponent">${BOTS.map((x) => `<button type="button" role="radio" class="bot" data-bot="${x.id}" aria-checked="${x.id === b.id}" title="${esc(`${x.name}, ${x.level}`)}">${face({ bot: x.id }, 48)}<span>${esc(x.name)}</span></button>`).join('')}</div>
-        <div class="playas"><span>Play as</span>${sides(side)}</div>
-        <button class="btn big green play" data-play="${b.id}"><span class="lbl">Play</span></button>
-        <p class="err"></p>
-      </div>
-    </div>
-  </div>`;
-}
-function gamesPane() {
-  const live = home.games.filter((g) => g.state !== 'over');
-  const done = home.games.filter((g) => g.state === 'over').slice(0, 10);
-  if (!live.length && !done.length) return empty('No games yet. Pick someone on Play and your games will show up here.', '<button class="btn strong" data-tab="play"><span class="lbl">Play a game</span></button>');
-  const mine = live.filter(yourTurn), rest = live.filter((g) => !yourTurn(g));
-  return (mine.length ? list('Your move', mine.map(gameRow).join('')) : '')
-    + (rest.length ? list('Their move', rest.map(gameRow).join('')) : '')
-    + (done.length ? list('Finished', done.map(gameRow).join('')) : '');
-}
-function friendsPane() {
-  if (!cloud) return empty('Sign in and Julio remembers your games. Then you can play your friends here, too.', inJulios ? '<button class="btn strong" data-signin><span class="lbl">Sign in</span></button>' : '');
-  if (!home.friends.length) return empty('Add friends on Julio’s and you can play them here.', inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : '');
-  const sorted = [...home.friends].sort((a, b) => (b.playing - a.playing) || (b.online - a.online) || a.name.localeCompare(b.name));
-  const rec = recordLine(home.record.friends);
-  return list(`Friends${rec ? `<span class="rec">${rec}</span>` : ''}`, sorted.map(friendRow).join(''));
-}
-function renderHome(keep) {
-  view = 'home';
-  clearTimeout(pollTimer);
-  try { pickId ||= localStorage.getItem('julios-chess-opp'); } catch { /* fine */ }
-  if (!BOTS.some((b) => b.id === pickId)) pickId = 'marlowe';
-  const mine = home.games.filter(yourTurn).length;
-  const asked = home.games.filter((g) => g.state === 'asked' && g.asked !== g.you).length;
-  const said = keep ?? null;
-  const tabs = [['play', 'Play', 0], ['games', 'Games', mine + asked], ['friends', 'Friends', 0]];
-  const node = el(`<div class="home">
-    <header class="top">
-      <h1 class="wordmark">Julio’s <span>Chess</span></h1>
-      <nav class="tabs" role="tablist" data-r="14">${tabs.map(([id, name, n]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${tab === id}" data-r="10">${name}${n ? `<span class="badge" data-r="pill">${n}</span>` : ''}</button>`).join('')}</nav>
-    </header>
-    <main class="pane" data-pane="${tab}">${tab === 'play' ? playPane() : tab === 'games' ? `<div class="pane-list">${gamesPane()}</div>` : `<div class="pane-list">${friendsPane()}</div>`}</main>
-    <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0). The piece sounds are a recording from the Freesound community.</p>
-  </div>`);
-  app.replaceChildren(node);
-  smoothIn(node);
-  if (tab === 'play') {
-    wakeJulio(node);
-    preview = new Board(node.querySelector('.board-wrap'), { onMove() {} });
-    preview.setFlip(pickedSide() === 'b');
-    preview.show(new Chess(), { animate: false });
-    if (said) node.querySelector('.bubble .txt').textContent = said;
-    else {
-      const late = new Date().getHours() >= 23 || new Date().getHours() < 5;
-      say(greeted ? 'hello' : late ? 'helloLate' : 'hello', {}, { pri: 1, mood: greeted ? null : 'happy' });
-      greeted = true;
-    }
-    preload(['poke-0', 'poke-1', 'poke-2']);
-  } else { julio?.destroy(); julio = null; preview = null; }
-  node.addEventListener('click', onHomeClick);
-  node.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.lrow[data-open]')) { e.preventDefault(); e.target.click(); } });
-  clearInterval(homeTimer);
-  if (cloud) homeTimer = setInterval(refreshHome, 8000);
-}
-// a different opponent: the panel and the board's top plate change, nothing else
-function pick(id) {
-  if (pickId === id) return false;
-  pickId = id;
-  try { localStorage.setItem('julios-chess-opp', id); } catch { /* fine */ }
-  const b = botById(id), rec = recordLine(home.record[b.id]);
-  const p = app.querySelector('.panel');
-  if (!p) return true;
-  p.querySelector('.who').innerHTML = `${face({ bot: b.id }, 56)}<div><div class="nm">${esc(b.name)}</div><div class="sub">${esc(b.level)}${rec ? ` · ${rec}` : ''}</div></div>`;
-  p.querySelector('.about').textContent = b.about;
-  p.querySelectorAll('.bot').forEach((x) => x.setAttribute('aria-checked', x.dataset.bot === id));
-  p.querySelector('[data-play]').dataset.play = id;
-  app.querySelector('.plate').innerHTML = `${face({ bot: b.id }, 38)}<span class="nm">${esc(b.name)}</span><span class="lvl">${esc(b.level)}</span>`;
-  smoothIn(app.querySelector('.pane'));
-  return true;
-}
-async function refreshHome() {
-  if (view !== 'home' || document.hidden || app.querySelector('[data-play][disabled], [data-send][disabled], .lrow.open')) return;
-  const before = JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]);
-  await loadHome();
-  if (view !== 'home') return;
-  if (JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]) !== before) {
-    const y = window.scrollY;
-    renderHome(app.querySelector('.bubble .txt')?.textContent || '');
-    window.scrollTo(0, y);
-  }
-}
-function signIn() {
-  // the Julio's player bar opens your account panel
-  try { window.parent.dispatchEvent(new Event('julios:game-sign-in')); } catch { /* not inside Julio's */ }
-}
-async function onHomeClick(e) {
-  const t = e.target.closest('[data-tab], [data-voice], [data-side], [data-play], [data-send], [data-challenge], [data-yes], [data-no], [data-signin], [data-open], [data-bot]');
-  if (!t) return;
-  if (t.dataset.tab) { if (tab !== t.dataset.tab) { tab = t.dataset.tab; sound('hover'); renderHome(app.querySelector('.bubble .txt')?.textContent || undefined); window.scrollTo(0, 0); } return; }
-  if (t.dataset.voice !== undefined) return toggleVoice(t);
-  if (t.dataset.signin !== undefined) return signIn();
-  if (t.dataset.side) {
-    t.parentElement.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-checked', b === t));
-    if (t.closest('.panel')) {
-      try { localStorage.setItem('julios-chess-side', t.dataset.side); } catch { /* fine */ }
-      preview?.setFlip(t.dataset.side === 'b');
-    }
-    sound('hover');
-    return;
-  }
-  const scope = t.closest('.panel, .lrow') || app;
-  const sideOf = () => scope.querySelector('[data-side][aria-checked="true"]')?.dataset.side || 'random';
-  const err = (text) => { const p = scope.querySelector('.err'); if (p) p.textContent = text; };
-  if (t.dataset.play) {
-    t.disabled = true;
-    const b = botById(t.dataset.play), color = sideOf();
-    const r = await act('bot', { bot: b.id, color, coached: true });
-    if (r.error || !r.game) { t.disabled = false; err(r.error || 'Couldn’t start a game. Try again.'); return; }
-    return openGame(r.game, true);
-  }
-  if (t.dataset.challenge) {
-    const row = t.closest('.lrow'), was = row.classList.contains('open');
-    app.querySelectorAll('.lrow.open').forEach((r) => r.classList.remove('open'));
-    if (!was) { row.classList.add('open'); smoothIn(row); }
-    return;
-  }
-  if (t.dataset.send) {
-    t.disabled = true;
-    const r = await act('challenge', { name: t.dataset.send, color: sideOf() });
-    if (r.error || !r.game) { t.disabled = false; err(r.error || 'Couldn’t send it. Try again.'); return; }
-    return openGame(r.game, true);
-  }
-  if (t.dataset.yes || t.dataset.no) {
-    e.stopPropagation();
-    const r = await act('answer', { id: t.dataset.yes || t.dataset.no, yes: !!t.dataset.yes });
-    if (r.error) return toast(r.error);
-    if (r.game) return openGame(r.game);
-    await loadHome(); return renderHome();
-  }
-  if (t.dataset.open) {
-    const g = home.games.find((x) => x.id === t.dataset.open);
-    if (g) openGame(g);
-    return;
-  }
-  if (t.dataset.bot && pick(t.dataset.bot)) {
-    const b = botById(t.dataset.bot);
-    sound('select');
-    julio?.lookAt(0.6);
-    say(`meet${b.name}`, {}, { pri: 1, mood: b.julio ? 'shock' : 'nod' });
-    preload(['start-0', 'start-1', 'start-2']);
-  }
-}
-
 function toggleVoice(btn) {
   setVoice(!voiceOn());
   app.querySelectorAll('[data-voice]').forEach((b) => { b.innerHTML = speaker(); });
@@ -804,7 +603,7 @@ function openGame(g, fresh = false) {
   C = toChess(G.moves);
   viewPly = null;
   analysis = new Map(); verdicts = new Map(); advice = null; hold = Promise.resolve();
-  hintStage = 0; hintPly = -1; reviewOn = false; cheered = G.state === 'over' ? G.id : ''; lastOpening = openingOf(sansOf(G.moves)) || '';
+  hintStage = 0; hintPly = -1; reviewOn = false; review = null; cheered = G.state === 'over' ? G.id : ''; lastOpening = openingOf(sansOf(G.moves)) || '';
   overShown = G.state === 'over' && !fresh ? G.id : '';
   view = 'game';
   renderGame();
@@ -825,32 +624,256 @@ function openGame(g, fresh = false) {
   poll();
 }
 
-function renderGame() {
-  const node = el(`<div class="game">
-    <div class="board-col">
-      <div class="topbar"><button class="btn dark small" data-back>${back}<span class="lbl">Back</span></button></div>
-      <div class="stack">
-        <div class="plate" data-side="top"></div>
-        <div class="frame-wrap"><div class="frame" data-r="18"><div class="board-wrap"><div class="squares"></div><div class="pieces"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg><div class="fx"></div></div><div class="lab files"></div><div class="lab ranks"></div></div></div>
-        <div class="plate" data-side="bottom"></div>
+// =====================================================================================
+// The table. One for the lobby and for a game: the board on the left never moves, the
+// panel on the right changes (the way chess.com's /play works), and Julio sits at the top
+// of the panel beside his bubble. Opponent above the board, you below it.
+// =====================================================================================
+const svgI = (d, w = 20, sw = 2.2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON = {
+  gear: svgI('M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z', 20, 1.9),
+  first: svgI('M17 6l-6 6 6 6M7 6v12'),
+  prev: svgI('M15 6l-6 6 6 6'),
+  next: svgI('M9 6l6 6-6 6'),
+  last: svgI('M7 6l6 6-6 6M17 6v12'),
+  flip: svgI('M7 3v18M7 3 3.5 6.5M7 3l3.5 3.5M17 21V3M17 21l-3.5-3.5M17 21l3.5-3.5', 20, 2),
+  more: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>',
+  close: svgI('M6 6l12 12M18 6 6 18'),
+  back: svgI('M15 18l-6-6 6-6'),
+  chev: svgI('m9 6 6 6-6 6', 16, 2.4),
+};
+
+// ---- settings, kept in this browser ----
+const PREFS = 'julios-chess-prefs';
+const DEFAULT_PREFS = { sfx: true, dots: true, coords: true, wood: 'walnut' };
+const prefs = (() => { try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return { ...DEFAULT_PREFS }; } })();
+const WOODS = [['walnut', 'Walnut', '#ecd6a8', '#a3714a'], ['maple', 'Maple', '#f4e8cf', '#c9a271'], ['meadow', 'Meadow', '#eef0d6', '#7d9a5b']];
+function applyPrefs() {
+  document.body.classList.toggle('no-dots', !prefs.dots);
+  document.body.classList.toggle('no-coords', !prefs.coords);
+  document.body.dataset.wood = prefs.wood;
+  setSfx(prefs.sfx);
+}
+function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* fine */ } applyPrefs(); }
+applyPrefs();
+const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } };
+
+const CREDITS = 'The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0). The piece sounds are a recording from the Freesound community.';
+function mountShell() {
+  let node = app.querySelector('.shell');
+  if (node) return node;
+  node = el(`<div class="shell">
+    <header class="bar">
+      <button type="button" class="crumb" data-lobby aria-label="Back to the lobby">${ICON.back}<span class="lbl">Lobby</span></button>
+      <button type="button" class="wordmark" data-lobby>Julio’s <span>Chess</span></button>
+      <button type="button" class="ib gear" data-settings aria-label="Settings" aria-expanded="false" title="Settings">${ICON.gear}</button>
+    </header>
+    <div class="table">
+      <div class="board-col">
+        <div class="evalbar" aria-hidden="true"><i></i><span></span></div>
+        <div class="stack">
+          <div class="plate" data-side="top"></div>
+          <div class="frame-wrap"><div class="frame" data-r="18"><div class="board-wrap"><div class="squares"></div><div class="pieces"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg><div class="fx"></div></div><div class="lab files"></div><div class="lab ranks"></div></div></div>
+          <div class="plate" data-side="bottom"></div>
+        </div>
       </div>
+      <aside class="side"><div class="side-in">
+        <div class="coachbox">${stand()}</div>
+        <div class="panel" data-r="18"></div>
+      </div></aside>
     </div>
-    <div class="coach">${stand()}<div class="controls"></div></div>
+    <p class="credits">${CREDITS}</p>
   </div>`);
   app.replaceChildren(node);
-  window.scrollTo(0, 0);
-  board = new Board(node.querySelector('.board-wrap'), { onMove: playerMove });
-  board.setFlip(G.you === 'b');
-  node.addEventListener('click', onGameClick);
-  smoothIn(node);
+  board = new Board(node.querySelector('.board-wrap'), { onMove: (uci) => { if (view === 'game') playerMove(uci); } });
   wakeJulio(node);
-  julio?.lookAt(window.innerWidth > 900 ? -0.5 : 0);
-  refresh(false);
+  node.addEventListener('click', onTableClick);
+  node.addEventListener('change', onTableChange);
+  node.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.lrow[data-open]')) { e.preventDefault(); e.target.click(); } });
+  node.addEventListener('pointerover', onRowHover);
+  node.querySelector('.panel').addEventListener('pointerleave', () => { if (view === 'home' && previewing) { previewing = null; lobbyBoard(); } });
+  smoothIn(node);
+  return node;
+}
+// one of the bars above and below the board
+function setPlate(where, html, cls = '') {
+  const p = app.querySelector(`.plate[data-side="${where}"]`);
+  if (!p) return;
+  p.className = `plate ${cls}`.trim();
+  p.innerHTML = html;
+  smoothIn(p);
+}
+const plateBody = (side, name, extra = '') => `${face(side, 38)}<span class="pn"><span class="nm">${esc(name)}</span>${extra}</span>`;
+
+// ---------- the lobby ----------
+const SIDE_NAMES = { w: 'White', random: 'Random', b: 'Black' };
+const sideIcon = (c) => (c === 'random' ? `<span class="half">${pieceSvg('w', 'k')}${pieceSvg('b', 'k')}</span>` : pieceSvg(c, 'k'));
+const sides = (pick) => `<div class="sides" role="radiogroup" aria-label="Play as">${['w', 'random', 'b'].map((c) => `<button type="button" role="radio" data-side="${c}" aria-checked="${c === pick}" aria-label="${SIDE_NAMES[c]}" title="${SIDE_NAMES[c]}" data-r="10">${sideIcon(c)}</button>`).join('')}</div>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const movesIn = (g) => (g.moves.length ? `${plural(Math.ceil(g.moves.length / 2), 'move', 'moves')} in` : 'Just started');
+const yourTurn = (g) => g.state === 'on' && (g.moves.length % 2 === 0 ? 'w' : 'b') === g.you;
+const waitsOnYou = (g) => yourTurn(g) || (g.state === 'asked' && g.asked !== g.you);
+let tab = 'play', pickId = null, previewing = null;
+
+function renderHome({ greet = true } = {}) {
+  view = 'home';
+  clearTimeout(pollTimer);
+  const node = mountShell();
+  node.classList.remove('in-game', 'reviewing');
+  closePop();
+  pickId ||= pref('julios-chess-opp', 'marlowe');
+  if (!BOTS.some((b) => b.id === pickId)) pickId = 'marlowe';
+  app.querySelector('.board-wrap .over')?.remove();
+  previewing = null;
+  panelLobby();
+  lobbyBoard();
+  julio?.lookAt(-0.4);
+  if (greet) {
+    const late = new Date().getHours() >= 23 || new Date().getHours() < 5;
+    say(greeted ? 'hello' : late ? 'helloLate' : 'hello', {}, { pri: 1, mood: greeted ? null : 'happy' });
+    greeted = true;
+    preload(['poke-0', 'poke-1', 'poke-2']);
+  }
+  clearInterval(homeTimer);
+  if (cloud) homeTimer = setInterval(refreshHome, 8000);
+}
+function panelLobby() {
+  const p = app.querySelector('.panel');
+  if (!p) return;
+  const keepScroll = p.querySelector('.pb')?.scrollTop || 0;
+  const waiting = home.games.filter(waitsOnYou).length;
+  const tabs = [['play', 'Play', 0], ['games', 'Games', waiting], ['friends', 'Friends', 0]];
+  p.innerHTML = `<div class="ph"><div class="tabs" role="tablist">${tabs.map(([id, name, n]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${tab === id}" data-r="9">${name}${n ? `<span class="badge" data-r="pill">${n}</span>` : ''}</button>`).join('')}</div></div>
+    <div class="pb">${tab === 'play' ? botList() : tab === 'games' ? gamesList() : friendsList()}</div>
+    ${tab === 'play' ? `<div class="pf">${playFoot()}</div>` : ''}`;
+  smoothIn(p);
+  const pb = p.querySelector('.pb');
+  pb.scrollTop = keepScroll;
+  if (tab === 'play') pb.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+function botList() {
+  return `<div class="blist" role="radiogroup" aria-label="Who to play">${BOTS.map((b, i) => {
+    const rec = recordLine(home.record[b.id]);
+    return `<button type="button" class="brow" role="radio" data-bot="${b.id}" aria-checked="${b.id === pickId}">
+      ${face({ bot: b.id }, 46)}
+      <span class="bt"><span class="nm">${esc(b.name)}</span><span class="sub">${esc(b.about)}</span>${rec ? `<span class="rec">${rec}</span>` : ''}</span>
+      <span class="lv"><span class="pips" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map((k) => `<i${k <= i + 1 ? ' class="on"' : ''}></i>`).join('')}</span>${esc(b.level)}</span>
+    </button>`;
+  }).join('')}</div>`;
+}
+function playFoot() {
+  const b = botById(pickId), side = pref('julios-chess-side', 'w'), coached = pref('julios-chess-coached', '1') !== '0';
+  return `<div class="opt"><span class="ol">Play as</span>${sides(side)}</div>
+    <label class="opt switch"><span class="ol">Julio coaches<small>${coached ? 'Tips, hints and take-backs' : `No help. Just you and ${esc(b.name)}`}</small></span><input type="checkbox" data-coached ${coached ? 'checked' : ''}><i aria-hidden="true"></i></label>
+    <button class="btn big green go" data-play="${b.id}"><span class="lbl">Play ${esc(b.name)}</span></button>
+    <p class="err"></p>`;
+}
+function gameRow(g) {
+  const them = g.you === 'w' ? g.black : g.white;
+  const answer = g.state === 'asked' && g.asked !== g.you;
+  const sub = g.bot ? `${botById(g.bot).level} · ${movesIn(g)}` : `You have ${g.you === 'w' ? 'white' : 'black'} · ${movesIn(g)}`;
+  return `<div class="lrow" data-open="${esc(g.id)}" role="button" tabindex="0">
+    <span class="mini" data-r="7">${miniBoard(g.moves, g.you)}</span>
+    <span class="lt"><span class="nm">${esc(nameOf(them))}</span><span class="sub">${esc(sub)}</span></span>
+    <span class="le">${answer ? `<button class="btn small green" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No</span></button>` : `${gameStatus(g)}${ICON.chev}`}</span>
+  </div>`;
+}
+const group = (title, rows) => `<div class="group"><h3>${title}</h3>${rows}</div>`;
+const empty = (text, btn = '') => `<div class="empty"><p>${text}</p>${btn}</div>`;
+function gamesList() {
+  const live = home.games.filter((g) => g.state !== 'over');
+  const done = home.games.filter((g) => g.state === 'over').slice(0, 12);
+  if (!live.length && !done.length) return empty('No games yet. Pick someone on Play and your games show up here.', '<button class="btn" data-tab="play"><span class="lbl">Find someone to play</span></button>');
+  const mine = live.filter(waitsOnYou), rest = live.filter((g) => !waitsOnYou(g));
+  return (mine.length ? group('Your move', mine.map(gameRow).join('')) : '')
+    + (rest.length ? group('Their move', rest.map(gameRow).join('')) : '')
+    + (done.length ? group('Finished', done.map(gameRow).join('')) : '');
+}
+function friendRow(p) {
+  return `<div class="lrow friend" data-friend="${esc(p.name)}">
+    <span class="dotwrap">${face(p, 40)}${p.online ? '<span class="dot"></span>' : ''}</span>
+    <span class="lt"><span class="nm">${esc(p.name)}</span><span class="sub">${p.playing ? 'Playing Julio’s Chess' : p.online ? 'Online' : 'Offline'}</span></span>
+    <span class="le"><button class="btn small" data-challenge="${esc(p.name)}"><span class="lbl">Challenge</span></button></span>
+    <div class="lmore"><span class="ol">Play as</span>${sides('random')}<button class="btn green" data-send="${esc(p.name)}"><span class="lbl">Send challenge</span></button><p class="err"></p></div>
+  </div>`;
+}
+function friendsList() {
+  if (!cloud) return empty('Sign in and Julio remembers your games. Then you can play your friends here, too.', inJulios ? '<button class="btn green" data-signin><span class="lbl">Sign in</span></button>' : '');
+  if (!home.friends.length) return empty('Add friends on Julio’s and you can play them here.', inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : '');
+  const sorted = [...home.friends].sort((a, b) => (b.playing - a.playing) || (b.online - a.online) || a.name.localeCompare(b.name));
+  const rec = recordLine(home.record.friends);
+  return `${rec ? `<p class="note">You against friends: ${rec}</p>` : ''}${sorted.map(friendRow).join('')}`;
+}
+// the big board in the lobby: the game you'd start (or, while you point at one of your
+// games, that game as it stands)
+function lobbyBoard(g = null) {
+  if (!board) return;
+  board.movable = null;
+  board.drawArrows([]);
+  board.hintSquare(null);
+  if (g) {
+    const c = toChess(g.moves), last = g.moves.at(-1);
+    board.setFlip(g.you === 'b');
+    board.show(c, { last: last ? [last.slice(0, 2), last.slice(2, 4)] : null, animate: true });
+    const them = g.you === 'w' ? g.black : g.white;
+    setPlate('top', plateBody(them, nameOf(them), g.bot ? `<span class="ps">${esc(botById(g.bot).level)}</span>` : ''));
+    setPlate('bottom', plateBody({ name: me.name || 'You' }, 'You', `<span class="ps">${esc(movesIn(g))}</span>`), 'me');
+    return;
+  }
+  const side = pref('julios-chess-side', 'w'), b = botById(pickId);
+  board.setFlip(side === 'b');
+  board.show(new Chess(), { animate: true });
+  setPlate('top', plateBody({ bot: b.id }, b.name, `<span class="ps">${esc(b.level)}</span>`));
+  setPlate('bottom', plateBody({ name: me.name || 'You' }, me.name || 'You'), 'me');
+}
+function onRowHover(e) {
+  if (view !== 'home' || e.pointerType === 'touch') return;
+  const row = e.target.closest?.('.lrow[data-open]');
+  if (!row || previewing === row.dataset.open) return;
+  const g = home.games.find((x) => x.id === row.dataset.open);
+  if (!g) return;
+  previewing = g.id;
+  lobbyBoard(g);
+}
+function pick(id) {
+  if (pickId === id) return false;
+  pickId = id;
+  keep('julios-chess-opp', id);
+  app.querySelectorAll('.brow').forEach((x) => x.setAttribute('aria-checked', x.dataset.bot === id));
+  const foot = app.querySelector('.pf');
+  if (foot) { foot.innerHTML = playFoot(); smoothIn(foot); }
+  lobbyBoard();
+  return true;
+}
+async function refreshHome() {
+  if (view !== 'home' || document.hidden || app.querySelector('[data-play][disabled], [data-send][disabled], .lrow.open, .pop')) return;
+  const before = JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]);
+  await loadHome();
+  if (view !== 'home') return;
+  if (JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]) !== before) panelLobby();
+}
+function signIn() {
+  // the Julio's player bar opens your account panel
+  try { window.parent.dispatchEvent(new Event('julios:game-sign-in')); } catch { /* not inside Julio's */ }
+}
+
+// ---------- a game ----------
+function renderGame() {
+  const node = mountShell();
+  node.classList.add('in-game');
+  node.classList.toggle('reviewing', reviewOn);
+  closePop();
+  previewing = null;
+  board.setFlip(G.you === 'b');
+  julio?.lookAt(-0.5);
+  refresh(true);
+  window.scrollTo(0, 0);
 }
 
 // draw everything from G (animate: slide the pieces)
 function refresh(animate = true) {
-  if (view !== 'game' || !board) return;
+  if (view !== 'game' || !board || !G) return;
   const ply = viewPly ?? G.moves.length;
   const shown = viewPly == null ? C : toChess(G.moves.slice(0, ply));
   const lastMove = ply > 0 ? G.moves[ply - 1] : null;
@@ -864,8 +887,9 @@ function refresh(animate = true) {
   else board.drawArrows([]);
   if (viewPly == null && hintStage >= 1 && hintPly === G.moves.length && hintMove) board.hintSquare(hintMove.slice(0, 2));
   plates(shown);
-  controls();
+  gamePanel();
   overlay();
+  evalBar();
 }
 
 function material(c) {
@@ -888,51 +912,106 @@ function material(c) {
 function plates(shown) {
   const { taken, diff } = material(shown);
   const draw = (where, color) => {
-    const plate = app.querySelector(`.plate[data-side="${where}"]`);
-    if (!plate) return;
     const side = color === 'w' ? G.white : G.black;
     const mine = color === G.you;
-    const active = G.state === 'on' && turnOf(G.moves.length) === color;
+    const active = G.state === 'on' && viewPly == null && turnOf(G.moves.length) === color;
     const adv = color === 'w' ? diff : -diff;
     const thinking = active && !mine;
-    plate.className = `plate${active ? ' active' : ''}${mine ? ' me' : ''}`;
-    plate.innerHTML = `${face(side, 38)}<span class="nm">${esc(mine ? 'You' : nameOf(side))}</span>
-      <span class="taken">${taken[color].map((k) => pieceSvg(k[0], k[1])).join('')}</span>${adv > 0 ? `<span class="plus">+${adv}</span>` : ''}
-      <span class="turn">${thinking ? `<span class="think"><i></i><i></i><i></i></span><span class="lbl">${G.bot ? 'Thinking' : 'Their move'}</span>` : '<span class="lbl">Your move</span>'}</span>`;
-    smoothIn(plate);
+    const sub = side.bot ? `<span class="ps">${esc(botById(side.bot).level)}</span>` : '';
+    const cap = `<span class="taken">${taken[color].map((k) => pieceSvg(k[0], k[1])).join('')}${adv > 0 ? `<span class="plus">+${adv}</span>` : ''}</span>`;
+    const turn = active ? `<span class="turn">${thinking ? `<span class="think"><i></i><i></i><i></i></span><span class="lbl">${G.bot ? 'Thinking' : 'Their move'}</span>` : '<span class="lbl">Your move</span>'}</span>` : '';
+    setPlate(where, `${face(side, 38)}<span class="pn"><span class="nm">${esc(mine ? 'You' : nameOf(side))}</span>${sub}${cap}</span>${turn}`, `${active ? 'active' : ''}${mine ? ' me' : ''}`);
   };
   const bottom = board.flip ? 'b' : 'w';
   draw('bottom', bottom);
   draw('top', bottom === 'w' ? 'b' : 'w');
 }
-function controls() {
-  const box = app.querySelector('.controls');
-  if (!box) return;
-  const b = (k, label, cls = '') => `<button class="btn ${cls}" data-do="${k}"><span class="lbl">${label}</span></button>`;
-  let html = '';
-  if (G.state === 'asked') {
-    html = G.asked === G.you ? b('abort', 'Call it off') : `${b('yes', 'Play', 'strong')}${b('no', 'No thanks')}`;
-  } else if (viewPly != null && G.state === 'on') {
-    html = b('live', 'Back to the game', 'strong');
-  } else if (G.state === 'on') {
-    if (G.bot) {
-      const showMe = hintStage === 1 && hintPly === G.moves.length;
-      html = `<button class="btn gold icon wide${showMe ? ' lit' : ''}" data-do="hint" aria-label="${showMe ? 'Show me the move' : 'Hint'}" title="${showMe ? 'Show me' : 'Hint'}">${BULB}</button>`
-        + `<button class="btn icon wide" data-do="undo" aria-label="Undo" title="Undo">${UNDO}</button>` + b('resign', 'Give up', 'red');
-    }
-    else {
-      if (G.draw && G.draw !== G.you) html += `<div class="ask"><span>They’re offering a draw.</span>${b('draw', 'Take it', 'small strong')}${b('nodraw', 'No', 'small')}</div>`;
-      html += G.moves.length < 2 ? b('abort', 'Call it off') : (G.draw === G.you ? '<button class="btn" disabled><span class="lbl">Draw offered</span></button>' : b('draw', 'Offer a draw'));
-      html += b('resign', 'Give up', 'red');
-    }
-  } else {
-    html = b('rematch', 'Play again', 'strong') + (reviewOn ? (viewPly != null ? b('live', 'See the end') : '') : b('review', 'Go over it', 'green'));
+
+// the moves, as a score sheet: figurines for the pieces, Julio's verdicts beside yours
+const VERDICT = { brilliant: ['!!', 'Brilliant'], best: ['★', 'Best move'], good: ['', ''], inaccuracy: ['?!', 'Inaccuracy'], mistake: ['?', 'Mistake'], blunder: ['??', 'Blunder'] };
+const fig = (san, col) => esc(san)
+  .replace(/^([KQRBN])/, (_, p) => `<i class="fg">${pieceSvg(col, p.toLowerCase())}</i>`)
+  .replace(/=([QRBN])/, (_, p) => `=<i class="fg">${pieceSvg(col, p.toLowerCase())}</i>`);
+function moveSheet(sans, cur) {
+  if (!sans.length) {
+    const what = G.state === 'asked' ? (G.asked === G.you ? `Waiting for ${esc(nameOf(opp()))} to say yes.` : `${esc(nameOf(opp()))} wants a game.`)
+      : G.state === 'over' ? 'No moves were played.' : myTurn() ? 'Your move. Drag a piece, or tap it and then a square.' : `${esc(nameOf(opp()))} moves first.`;
+    return `<p class="nomoves">${what}</p>`;
   }
-  box.innerHTML = html;
-  box.querySelectorAll('[data-do="hint"], [data-do="undo"]').forEach((x) => { x.disabled = !myTurn() || botBusy || viewPly != null; });
-  const undo = box.querySelector('[data-do="undo"]');
+  let out = '';
+  for (let i = 0; i < sans.length; i += 2) {
+    const cell = (k) => {
+      if (k >= sans.length) return '<span class="mc"></span>';
+      const ply = k + 1, col = turnOf(k), v = verdicts.get(ply);
+      const showV = v && VERDICT[v.kind]?.[0] && (reviewOn || (col === G.you && v.kind !== 'best'));
+      return `<button type="button" class="mc${ply === cur ? ' cur' : ''}" data-ply="${ply}">${fig(sans[k], col)}${showV ? `<span class="vd ${v.kind}" title="${VERDICT[v.kind][1]}">${VERDICT[v.kind][0]}</span>` : ''}</button>`;
+    };
+    out += `<div class="mr"><span class="no">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}</div>`;
+  }
+  return `<div class="sheet">${out}</div>`;
+}
+const RESULT_WORDS = { checkmate: 'by checkmate', resigned: 'by resignation', stalemate: 'by stalemate', material: 'not enough pieces left', repetition: 'by repetition', fifty: 'by the fifty-move rule', agreed: 'by agreement' };
+function gamePanel() {
+  const p = app.querySelector('.panel');
+  if (!p) return;
+  const n = G.moves.length, cur = viewPly ?? n;
+  const sans = sansOf(G.moves);
+  const b = G.bot ? botById(G.bot) : null;
+  const opening = openingOf(sans.slice(0, Math.max(cur, 1))) || '';
+  const mode = G.bot ? (G.coached ? 'Julio coaching' : 'On your own') : 'Friend game';
+  let line2 = opening;
+  if (review?.busy) line2 = `Julio is going over the game… ${Math.round((review.done / (n + 1)) * 100)}%`;
+  else if (review?.acc) line2 = `Accuracy: you ${review.acc.you}, ${esc(nameOf(opp()))} ${review.acc.them}`;
+  const ended = G.state === 'over';
+  const draw = G.result === '1/2-1/2', won = !draw && (G.result === '1-0') === (G.you === 'w');
+  const resultLine = ended ? `<div class="result ${draw ? 'drew' : won ? 'won' : 'lost'}">${draw ? 'Draw' : won ? 'You won' : `${esc(nameOf(opp()))} won`} <span>${RESULT_WORDS[G.why] || ''}</span></div>` : '';
+  const keepScroll = p.querySelector('.pb')?.scrollTop;
+  p.innerHTML = `<div class="ph game-h">
+      <div class="gt"><span class="nm">${b ? esc(b.name) : esc(nameOf(opp()))}</span><span class="chip" data-r="8">${mode}</span></div>
+      <div class="gs">${line2 || '&nbsp;'}</div>
+    </div>
+    <div class="pb moves">${moveSheet(sans, cur)}${resultLine}</div>
+    <div class="nav">
+      <button type="button" class="ib" data-go="first" aria-label="First move" title="First move (↑)" ${cur === 0 ? 'disabled' : ''}>${ICON.first}</button>
+      <button type="button" class="ib" data-go="prev" aria-label="Previous move" title="Previous move (←)" ${cur === 0 ? 'disabled' : ''}>${ICON.prev}</button>
+      <button type="button" class="ib" data-go="next" aria-label="Next move" title="Next move (→)" ${cur === n ? 'disabled' : ''}>${ICON.next}</button>
+      <button type="button" class="ib" data-go="last" aria-label="Last move" title="Last move (↓)" ${cur === n ? 'disabled' : ''}>${ICON.last}</button>
+      <span class="sp"></span>
+      <button type="button" class="ib" data-do="flip" aria-label="Flip the board" title="Flip the board (F)">${ICON.flip}</button>
+      <button type="button" class="ib" data-more aria-label="More" title="More" aria-expanded="false">${ICON.more}</button>
+    </div>
+    <div class="pf acts">${actions()}</div>`;
+  smoothIn(p);
+  const pb = p.querySelector('.pb');
+  if (keepScroll != null) pb.scrollTop = keepScroll;
+  const curEl = pb.querySelector('.mc.cur');
+  if (curEl) { const r = curEl.getBoundingClientRect(), q = pb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) pb.scrollTop += r.top - q.top - q.height / 2; }
+  else if (cur === n) pb.scrollTop = pb.scrollHeight;
+  p.querySelectorAll('[data-do="hint"], [data-do="undo"]').forEach((x) => { x.disabled = !myTurn() || botBusy || viewPly != null; });
+  const undo = p.querySelector('[data-do="undo"]');
   if (undo && !G.moves.some((_, i) => turnOf(i) === G.you)) undo.disabled = true;
-  smoothIn(box);
+}
+function actions() {
+  const b = (k, label, cls = '', extra = '') => `<button class="btn ${cls}" data-do="${k}" ${extra}><span class="lbl">${label}</span></button>`;
+  if (G.state === 'asked') return G.asked === G.you ? b('abort', 'Call it off') : `${b('yes', 'Play', 'green')}${b('no', 'No thanks')}`;
+  if (G.state === 'on' && viewPly != null) return b('live', 'Back to the game', 'strong');
+  if (G.state === 'on') {
+    if (G.bot) {
+      if (!G.coached) return b('resign', 'Give up', 'red');
+      const showMe = hintStage === 1 && hintPly === G.moves.length;
+      return `<button class="btn gold icon wide${showMe ? ' lit' : ''}" data-do="hint" aria-label="${showMe ? 'Show me the move' : 'Hint'}" title="${showMe ? 'Show me the move' : 'Hint'}">${BULB}</button>`
+        + `<button class="btn icon wide" data-do="undo" aria-label="Take back" title="Take back">${UNDO}</button>${b('resign', 'Give up', 'red')}`;
+    }
+    let h = '';
+    if (G.draw && G.draw !== G.you) h += `<div class="ask"><span>${esc(nameOf(opp()))} offers a draw.</span>${b('draw', 'Accept', 'small green')}${b('nodraw', 'Decline', 'small')}</div>`;
+    h += G.moves.length < 2 ? b('abort', 'Call it off') : (G.draw === G.you ? '<button class="btn" disabled><span class="lbl">Draw offered</span></button>' : b('draw', 'Offer a draw'));
+    return h + b('resign', 'Give up', 'red');
+  }
+  // over
+  if (review?.keys?.length) return `${b('key', `Next key moment <small>${(review.at ?? -1) + 2 > review.keys.length ? 1 : (review.at ?? -1) + 2}/${review.keys.length}</small>`, 'strong')}${b('rematch', 'Rematch')}${b('lobby', 'New game')}`;
+  if (review?.busy) return `${b('rematch', 'Rematch')}${b('lobby', 'New game')}`;
+  if (review) return `${b('rematch', 'Rematch', 'green')}${b('lobby', 'New game')}`;
+  return `${b('review', 'Review the game', 'green')}${b('rematch', 'Rematch')}`;
 }
 
 // what Julio says when it's over (and how he takes it)
@@ -948,19 +1027,45 @@ function sayEnd(react = true) {
   } else { key = won ? 'friendWin' : 'friendLose'; mood = won ? 'dance' : 'sad'; }
   return say(key, {}, { pri: 2, mood: react ? mood : null });
 }
+// the end: a card laid over the board, with what to do next
 function overlay() {
   const wrap = app.querySelector('.board-wrap');
-  wrap.querySelector('.over')?.remove();
-  if (G.state !== 'over' || overShown === G.id || viewPly != null) return;
+  wrap?.querySelector('.over')?.remove();
+  if (!G || G.state !== 'over' || overShown === G.id || viewPly != null) return;
   const draw = G.result === '1/2-1/2';
   const won = !draw && (G.result === '1-0') === (G.you === 'w');
   const title = draw ? 'Draw' : won ? 'You won!' : `${esc(nameOf(opp()))} won`;
-  const sub = { checkmate: 'Checkmate.', resigned: won ? `${esc(nameOf(opp()))} gave up.` : 'You gave up.', stalemate: 'Stalemate: no moves, but no check.', material: 'Not enough pieces left to checkmate.', repetition: 'The same position, three times.', fifty: 'Fifty moves without a capture or a pawn move.', agreed: 'You agreed to a draw.' }[G.why] || '';
-  const card = el(`<div class="over" title="See the board"><div class="sh"><div class="note" data-r="22"><h3>${title}</h3><p>${sub}</p></div></div></div>`);
-  card.addEventListener('click', () => { overShown = G.id; overlay(); });
+  const sub = { checkmate: 'Checkmate.', resigned: won ? `${esc(nameOf(opp()))} gave up.` : 'You gave up.', stalemate: 'Stalemate: no legal moves, but no check.', material: 'Not enough pieces left to checkmate.', repetition: 'The same position came up three times.', fifty: 'Fifty moves without a capture or a pawn move.', agreed: 'You agreed to a draw.' }[G.why] || '';
+  const mine = { name: me.name || 'You' };
+  const score = draw ? '½ – ½' : won ? '1 – 0' : '0 – 1';
+  const card = el(`<div class="over"><div class="card" data-r="20" role="dialog" aria-label="${title}">
+      <button type="button" class="ib x" data-do="closeover" aria-label="Close">${ICON.close}</button>
+      <h3>${title}</h3><p>${sub}</p>
+      <div class="vs">${face(mine, 56)}<b>${score}</b>${face(opp(), 56)}</div>
+      <div class="acts">${G.bot || true ? '<button class="btn green" data-do="review"><span class="lbl">Review the game</span></button>' : ''}<button class="btn" data-do="rematch"><span class="lbl">Rematch</span></button><button class="btn" data-do="lobby"><span class="lbl">New game</span></button></div>
+    </div></div>`);
+  card.addEventListener('click', (e) => { if (e.target === card) { overShown = G.id; overlay(); } });
   wrap.appendChild(card);
   smoothIn(card);
   if (won && cheered !== G.id) { cheered = G.id; confetti(); }
+}
+// the bar beside the board in a review: how the game stood at the move you're looking at
+function evalBar() {
+  const bar = app.querySelector('.evalbar');
+  if (!bar) return;
+  const on = !!review?.evals && view === 'game';
+  app.querySelector('.shell')?.classList.toggle('reviewing', on);
+  if (!on) return;
+  const ply = viewPly ?? G.moves.length;
+  const cp = review.evals[ply] ?? 0;
+  const white = winChance(cp);
+  bar.classList.toggle('flipped', board.flip);
+  bar.querySelector('i').style.height = `${white}%`;
+  const mate = Math.abs(cp) >= 9000;
+  const txt = mate ? `M${Math.max(1, Math.round((10000 - Math.abs(cp)) / 10))}` : (Math.abs(cp) / 100).toFixed(1);
+  const s = bar.querySelector('span');
+  s.textContent = cp === 0 ? '0.0' : txt;
+  s.className = cp >= 0 ? 'w' : 'b';
 }
 
 // confetti over the whole table, for a win
@@ -1189,11 +1294,17 @@ async function takeBack() {
   }
 }
 
-// ---- Julio goes back through a finished game, and shows you the moment it turned ----
-async function review() {
-  if (reviewOn) return;
+// ---- the review: Julio reads the whole game, gives every move a verdict, scores both
+// sides, and walks you through the moments that mattered ----
+let review = null;          // { busy, done, evals: [white cp after n moves], keys: [ply], at, acc: { you, them } }
+const accOf = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+async function startReview() {
+  if (review) return;
+  review = { busy: true, done: 0 };
   reviewOn = true;
-  controls();
+  overShown = G.id;
+  overlay();
+  gamePanel();
   say('review', {}, { pri: 2, mood: 'think' });
   engines();
   await eyes.start().catch(() => {});
@@ -1202,57 +1313,253 @@ async function review() {
   for (let i = 0; i <= n; i++) {
     if (!G || G.id !== id) return;
     const c = toChess(G.moves.slice(0, i));
-    if (c.isGameOver()) { tops.push(null); continue; }
-    if (!analysis.has(i)) analysis.set(i, eyes.search(c.fen(), 'depth 10').then((r) => ({ ...r, top: r.lines[0] || null })).catch(() => null));
-    tops.push((await analysis.get(i))?.top || null);
+    if (c.isGameOver()) tops.push(c.isCheckmate() ? { mate: 0, cp: null, over: true, turn: c.turn() } : { cp: 0, mate: null, over: true });
+    else {
+      if (!analysis.has(i)) analysis.set(i, eyes.search(c.fen(), 'depth 11').then((r) => ({ ...r, top: r.lines[0] || null })).catch(() => null));
+      tops.push((await analysis.get(i))?.top || null);
+    }
+    review.done = i + 1;
+    if (view === 'game' && G?.id === id) { const s = app.querySelector('.game-h .gs'); if (s) s.textContent = `Julio is going over the game… ${Math.round((review.done / (n + 1)) * 100)}%`; }
   }
-  let bad = 0, worst = null;
+  if (!G || G.id !== id) return;
+  // the bar: White's view of each position
+  review.evals = tops.map((t, i) => {
+    if (!t) return 0;
+    if (t.over) return t.mate === 0 ? (turnOf(i) === 'w' ? -10000 : 10000) : 0;
+    return whiteCp(t, turnOf(i));
+  });
+  const losses = { w: [], b: [] };
   for (let i = 0; i < n; i++) {
     const before = tops[i], after = tops[i + 1];
-    const j = after ? judge(before, after, G.moves[i]) : { kind: toChess(G.moves.slice(0, i + 1)).isCheckmate() ? 'best' : 'good', loss: 0 };
+    let j;
+    if (after?.over) j = { kind: after.mate === 0 ? 'best' : 'good', loss: 0 };
+    else j = judge(before?.over ? null : before, after, G.moves[i]);
     if (!j) continue;
-    verdicts.set(i + 1, { kind: j.kind, best: before?.move });
-    if (turnOf(i) === G.you) {
-      if (j.kind === 'mistake' || j.kind === 'blunder') bad++;
-      if (!worst || j.loss > worst.loss) worst = { ...j, ply: i + 1, best: before?.move, threat: after?.move };
-    }
+    verdicts.set(i + 1, { kind: j.kind, best: before?.move, loss: j.loss });
+    losses[turnOf(i)].push(j.loss);
   }
+  const avg = (a) => (a.length ? Math.round(a.reduce((s, l) => s + accOf(l), 0) / a.length) : 100);
+  const them = G.you === 'w' ? 'b' : 'w';
+  review.acc = { you: avg(losses[G.you]), them: avg(losses[them]) };
+  // the moments that mattered: your moves that cost you, in order
+  review.keys = [...verdicts.entries()].filter(([ply, v]) => turnOf(ply - 1) === G.you && ['inaccuracy', 'mistake', 'blunder'].includes(v.kind)).map(([ply]) => ply).sort((a, b) => a - b);
+  review.at = -1;
+  review.busy = false;
   await talkEnd;
-  if (!G || G.id !== id) return;
-  if (!worst || worst.loss < 14) { say('reviewGood', {}, { pri: 2, mood: 'happy' }); return; }
-  // the moment it turned: the position before your move, with what you played and what was better
-  const played = G.moves[worst.ply - 1];
-  viewPly = worst.ply - 1;
-  advice = { ply: viewPly, list: [{ from: played.slice(0, 2), to: played.slice(2, 4), color: '#e2574a' }, ...(worst.best ? [{ from: worst.best.slice(0, 2), to: worst.best.slice(2, 4), color: '#3fae74' }] : [])] };
+  if (!G || G.id !== id || view !== 'game') return;
+  const bad = review.keys.filter((p) => ['mistake', 'blunder'].includes(verdicts.get(p).kind)).length;
+  refresh(false);
+  if (!review.keys.length) { say('reviewGood', {}, { pri: 2, mood: 'happy' }); return; }
+  await say(bad <= 2 ? 'reviewSome' : 'reviewMany', {}, { pri: 2, mood: 'think' });
+  if (G?.id === id && view === 'game' && review.at === -1) keyMoment(0);
+}
+// one of the moments: the position before your move, what you played (red) and what was better (green)
+function keyMoment(k) {
+  if (!review?.keys?.length) return;
+  k = ((k % review.keys.length) + review.keys.length) % review.keys.length;
+  review.at = k;
+  const ply = review.keys[k], v = verdicts.get(ply), played = G.moves[ply - 1];
+  viewPly = ply - 1;
+  const list = [{ from: played.slice(0, 2), to: played.slice(2, 4), color: '#e2574a' }];
+  if (v?.best && v.best !== played) list.push({ from: v.best.slice(0, 2), to: v.best.slice(2, 4), color: '#3fae74' });
+  advice = { ply: viewPly, list };
   overShown = G.id;
+  sound('move', { dist: 1 });
   refresh(true);
-  say(bad <= 2 ? 'reviewSome' : 'reviewMany', {}, { pri: 2, mood: 'think' });
+  say(v.kind, {}, { pri: 2, mood: v.kind === 'blunder' ? 'shock' : 'think' });
 }
 
-// ---- looking back (the arrow keys) ----
+// ---- looking back (the arrows under the moves, or the arrow keys) ----
 function goTo(ply) {
+  if (!G) return;
   const n = G.moves.length;
   ply = Math.max(0, Math.min(n, ply));
   const was = viewPly ?? n;
+  if (ply === was) return;
   viewPly = ply === n ? null : ply;
+  if (advice && advice.ply !== ply) advice = null;
   if (ply === was + 1) { const c = toChess(G.moves.slice(0, ply)); const m = c.history({ verbose: true }).pop(); moveSound(m, { check: c.inCheck(), delay: landDelay(m) }); }
-  else if (ply !== was) sound('move', { dist: 1 });
+  else sound('move', { dist: 1 });
   refresh(true);
 }
 
-async function onGameClick(e) {
-  const t = e.target.closest('[data-back], [data-do], [data-voice]');
+// ---- little menus: the gear, and "more" under the moves ----
+function closePop() {
+  document.querySelector('.pop')?.remove();
+  app.querySelectorAll('[aria-expanded="true"][data-settings], [aria-expanded="true"][data-more]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+}
+function openPop(anchor, html, cls) {
+  const was = anchor.getAttribute('aria-expanded') === 'true';
+  closePop();
+  if (was) return null;
+  anchor.setAttribute('aria-expanded', 'true');
+  const pop = el(`<div class="pop ${cls}" data-r="16" role="dialog">${html}</div>`);
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = Math.min(innerWidth - w - 12, Math.max(12, r.right - w));
+  let top = r.bottom + 8;
+  if (top + h > innerHeight - 12) top = Math.max(12, r.top - h - 8);
+  pop.style.left = `${left}px`; pop.style.top = `${top + scrollY}px`;
+  smoothIn(pop);
+  pop.addEventListener('click', onPopClick);
+  pop.addEventListener('change', onPopChange);
+  return pop;
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop, [data-settings], [data-more]')) closePop(); }, true);
+const toggleRow = (key, label, note, on) => `<label class="trow"><span>${label}${note ? `<small>${note}</small>` : ''}</span><input type="checkbox" data-pref="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+function settingsHtml() {
+  return `<h4>Settings</h4>
+    ${toggleRow('sfx', 'Piece sounds', '', prefs.sfx)}
+    ${toggleRow('voice', 'Julio’s voice', 'His words still show in the bubble', voiceOn())}
+    ${toggleRow('dots', 'Show where pieces can go', '', prefs.dots)}
+    ${toggleRow('coords', 'Letters and numbers on the board', '', prefs.coords)}
+    <div class="woods"><span>Board</span><div role="radiogroup" aria-label="Board">${WOODS.map(([id, name, l, d]) => `<button type="button" role="radio" data-wood="${id}" aria-checked="${prefs.wood === id}" title="${name}"><span class="sw2" style="--l:${l};--d:${d}"></span><span>${name}</span></button>`).join('')}</div></div>
+    <p class="keys">Keys: ← → step through moves, ↑ ↓ first and last, F flips the board.</p>`;
+}
+function moreHtml() {
+  return `<button type="button" class="mi" data-copy="pgn">Copy the game (PGN)</button>
+    <button type="button" class="mi" data-copy="fen">Copy this position (FEN)</button>
+    <button type="button" class="mi" data-copy="download">Download the game</button>`;
+}
+function onPopChange(e) {
+  const t = e.target.closest('[data-pref]');
   if (!t) return;
+  const k = t.dataset.pref;
+  if (k === 'voice') { setVoice(t.checked); app.querySelectorAll('[data-voice]').forEach((b) => { b.innerHTML = speaker(); }); if (!t.checked) shh(); else say('voiceOn', {}, { pri: 2 }); return; }
+  prefs[k] = t.checked;
+  savePrefs();
+  if (k === 'sfx' && t.checked) sound('move', { dist: 2 });
+}
+function onPopClick(e) {
+  const w = e.target.closest('[data-wood]');
+  if (w) { prefs.wood = w.dataset.wood; savePrefs(); w.parentElement.querySelectorAll('[data-wood]').forEach((x) => x.setAttribute('aria-checked', x === w)); return; }
+  const c = e.target.closest('[data-copy]');
+  if (!c || !G) return;
+  if (c.dataset.copy === 'download') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([pgnText()], { type: 'application/x-chess-pgn' }));
+    a.download = `julios-chess-${today().replaceAll('.', '-')}.pgn`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } else {
+    const text = c.dataset.copy === 'pgn' ? pgnText() : toChess(G.moves.slice(0, viewPly ?? G.moves.length)).fen();
+    copyText(text).then((ok) => toast(ok ? (c.dataset.copy === 'pgn' ? 'Copied the game.' : 'Copied the position.') : 'Couldn’t copy here.'));
+  }
+  closePop();
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
+function pgnText() {
+  const c = toChess(G.moves);
+  const nm = (s) => (s?.bot ? `${botById(s.bot).name} (Julio’s Chess bot)` : s?.name || (s === (G.you === 'w' ? G.white : G.black) ? me.name || 'You' : 'Someone'));
+  c.setHeader('Event', 'Julio’s Chess');
+  c.setHeader('Site', 'julios.games');
+  c.setHeader('Date', today());
+  c.setHeader('White', nm(G.white));
+  c.setHeader('Black', nm(G.black));
+  c.setHeader('Result', G.state === 'over' ? G.result : '*');
+  return c.pgn();
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way */ }
+  try {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+  } catch { return false; }
+}
+
+// ---- every click on the table ----
+async function onTableClick(e) {
+  const t = e.target.closest('[data-tab], [data-lobby], [data-settings], [data-more], [data-voice], [data-side], [data-play], [data-send], [data-challenge], [data-yes], [data-no], [data-signin], [data-open], [data-bot], [data-go], [data-ply], [data-do]');
+  if (!t || t.disabled) return;
+  if (t.dataset.settings !== undefined) { openPop(t, settingsHtml(), 'settings'); return; }
+  if (t.dataset.more !== undefined) { openPop(t, moreHtml(), 'more'); return; }
   if (t.dataset.voice !== undefined) return toggleVoice(t);
-  if (t.dataset.back !== undefined) { stopGame(); await loadHome(); renderHome(); return; }
+  if (t.dataset.lobby !== undefined || t.dataset.do === 'lobby') {
+    if (view === 'game') { stopGame(); await loadHome(); }
+    tab = 'play';
+    renderHome({ greet: false });
+    return;
+  }
+  if (view === 'home') return onLobbyClick(e, t);
+  return onGameClick(t);
+}
+function onTableChange(e) {
+  const t = e.target.closest('[data-coached]');
+  if (!t) return;
+  keep('julios-chess-coached', t.checked ? '1' : '0');
+  const foot = app.querySelector('.pf');
+  if (foot) { foot.innerHTML = playFoot(); smoothIn(foot); }
+  say(t.checked ? 'coachOn' : 'coachOff', {}, { pri: 1, mood: t.checked ? 'happy' : 'nod' });
+}
+async function onLobbyClick(e, t) {
+  if (t.dataset.tab) { if (tab !== t.dataset.tab) { tab = t.dataset.tab; sound('hover'); panelLobby(); if (previewing) { previewing = null; lobbyBoard(); } } return; }
+  if (t.dataset.signin !== undefined) return signIn();
+  if (t.dataset.side) {
+    t.parentElement.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-checked', b === t));
+    if (t.closest('.pf')) { keep('julios-chess-side', t.dataset.side); lobbyBoard(); }
+    sound('hover');
+    return;
+  }
+  const scope = t.closest('.pf, .lrow') || app;
+  const sideOf = () => scope.querySelector('[data-side][aria-checked="true"]')?.dataset.side || 'random';
+  const err = (text) => { const p = scope.querySelector('.err'); if (p) p.textContent = text; };
+  if (t.dataset.play) {
+    t.disabled = true;
+    const b = botById(t.dataset.play), color = sideOf(), coached = pref('julios-chess-coached', '1') !== '0';
+    const r = await act('bot', { bot: b.id, color, coached });
+    if (r.error || !r.game) { t.disabled = false; err(r.error || 'Couldn’t start a game. Try again.'); return; }
+    return openGame(r.game, true);
+  }
+  if (t.dataset.challenge) {
+    const row = t.closest('.lrow'), was = row.classList.contains('open');
+    app.querySelectorAll('.lrow.open').forEach((r) => r.classList.remove('open'));
+    if (!was) { row.classList.add('open'); smoothIn(row); }
+    return;
+  }
+  if (t.dataset.send) {
+    t.disabled = true;
+    const r = await act('challenge', { name: t.dataset.send, color: sideOf() });
+    if (r.error || !r.game) { t.disabled = false; err(r.error || 'Couldn’t send it. Try again.'); return; }
+    return openGame(r.game, true);
+  }
+  if (t.dataset.yes || t.dataset.no) {
+    e.stopPropagation();
+    const r = await act('answer', { id: t.dataset.yes || t.dataset.no, yes: !!t.dataset.yes });
+    if (r.error) return toast(r.error);
+    if (r.game) return openGame(r.game);
+    await loadHome(); return panelLobby();
+  }
+  if (t.dataset.open) {
+    const g = home.games.find((x) => x.id === t.dataset.open);
+    if (g) openGame(g);
+    return;
+  }
+  if (t.dataset.bot && pick(t.dataset.bot)) {
+    const b = botById(t.dataset.bot);
+    sound('select');
+    say(`meet${b.name}`, {}, { pri: 1, mood: b.julio ? 'shock' : 'nod' });
+    preload(['start-0', 'start-1', 'start-2']);
+  }
+}
+async function onGameClick(t) {
+  if (!G) return;
+  if (t.dataset.go) {
+    const cur = viewPly ?? G.moves.length;
+    goTo({ first: 0, prev: cur - 1, next: cur + 1, last: G.moves.length }[t.dataset.go]);
+    return;
+  }
+  if (t.dataset.ply) { goTo(+t.dataset.ply); return; }
   const what = t.dataset.do;
+  if (what === 'flip') { board.setFlip(!board.flip); refresh(false); return; }
+  if (what === 'closeover') { overShown = G.id; overlay(); return; }
   if (what === 'hint') return giveHint();
   if (what === 'undo') return takeBack();
   if (what === 'live') { viewPly = null; advice = null; refresh(true); return; }
-  if (what === 'review') { overShown = G.id; overlay(); return review(); }
+  if (what === 'review') return startReview();
+  if (what === 'key') return keyMoment((review?.at ?? -1) + 1);
   if (what === 'resign') {
     if (!t.dataset.sure) {
-      t.dataset.sure = '1'; t.querySelector('.lbl').textContent = 'Really?';
+      t.dataset.sure = '1'; t.querySelector('.lbl').textContent = 'Really give up?';
       setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.querySelector('.lbl').textContent = 'Give up'; } }, 3500);
       return;
     }
@@ -1264,13 +1571,13 @@ async function onGameClick(e) {
   if (what === 'abort') {
     const r = await act('abort', { id: G.id });
     if (r.error) return toast(r.error);
-    stopGame(); await loadHome(); renderHome(); return;
+    stopGame(); await loadHome(); renderHome({ greet: false }); return;
   }
   if (what === 'yes' || what === 'no') {
     const r = await act('answer', { id: G.id, yes: what === 'yes' });
     if (r.error) return toast(r.error);
     if (r.game) { openGame(r.game, true); return; }
-    stopGame(); await loadHome(); renderHome(); return;
+    stopGame(); await loadHome(); renderHome({ greet: false }); return;
   }
   if (what === 'draw' || what === 'nodraw') {
     const r = await act(what, { id: G.id });
@@ -1315,16 +1622,22 @@ function stopGame() {
   clearTimeout(pollTimer); clearTimeout(idleTimer);
   eyes?.stop();
   shh();
-  G = null; C = null; board = null; botBusy = false;
+  G = null; C = null; botBusy = false; viewPly = null; advice = null; review = null; reviewOn = false;
+  if (board) { board.movable = null; board.drawArrows([]); board.hintSquare(null); }
+  app.querySelector('.board-wrap .over')?.remove();
+  app.querySelector('.shell')?.classList.remove('in-game', 'reviewing');
 }
 
 document.addEventListener('keydown', (e) => {
-  if (view !== 'game' || !G || e.target.closest?.('input, textarea')) return;
+  if (e.target.closest?.('input, textarea, select')) return;
+  if (e.key === 'Escape') { closePop(); board?.clearSel(); return; }
+  if (view !== 'game' || !G || e.metaKey || e.ctrlKey || e.altKey) return;
   const cur = viewPly ?? G.moves.length;
   if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(cur - 1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); goTo(cur + 1); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); goTo(0); }
-  else if (e.key === 'ArrowDown') { e.preventDefault(); goTo(G.moves.length); }
+  else if (e.key === 'ArrowUp' || e.key === 'Home') { e.preventDefault(); goTo(0); }
+  else if (e.key === 'ArrowDown' || e.key === 'End') { e.preventDefault(); goTo(G.moves.length); }
+  else if (e.key === 'f' || e.key === 'F') { board.setFlip(!board.flip); refresh(false); }
 });
 
 // signed in or out in Julio's: start again with the right games
