@@ -5,6 +5,10 @@ const ROOT = new URL('./engine/', import.meta.url);
 const SCRIPT = new URL('stockfish-18-lite-single.js', ROOT).href;
 const WASM = new URL('stockfish-18-lite-single.wasm', ROOT).href;
 
+// (?debug on the page shows what the engines said: a list kept here)
+export const engineLog = [];
+const log = (t) => { engineLog.push(`${new Date().toISOString().slice(11, 19)} ${t}`); if (engineLog.length > 60) engineLog.shift(); };
+
 export class Engine {
   constructor() {
     this.worker = null;
@@ -22,17 +26,18 @@ export class Engine {
       } catch (e) { bad(e); return; }
       this.worker.onmessage = (e) => {
         const line = typeof e.data === 'string' ? e.data : '';
+        if (!line.startsWith('info depth') || line.includes('bestmove')) log(line || JSON.stringify(e.data).slice(0, 120));
         if (line === 'uciok') { this.send('setoption name Hash value 16'); this.send('isready'); }
         else if (line === 'readyok' && !this.started) { this.started = true; ok(); }
         this.onLine?.(line);
       };
-      this.worker.onerror = (e) => bad(e);
+      this.worker.onerror = (e) => { log(`error: ${e.message || e.type} ${e.filename || ''}:${e.lineno || ''}`); bad(e); };
       this.send('uci');
-      setTimeout(() => bad(new Error('The engine took too long to start.')), 30000);
+      setTimeout(() => { if (!this.started) log('timed out starting'); bad(new Error('The engine took too long to start.')); }, 30000);
     });
     return this.ready;
   }
-  send(cmd) { this.worker?.postMessage(cmd); }
+  send(cmd) { log(`> ${cmd}`); this.worker?.postMessage(cmd); }
   set(name, value) {
     if (this.options[name] === value) return;
     this.options[name] = value;

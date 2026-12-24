@@ -4,7 +4,7 @@
 // kept in this browser. Julio coaches games against the bots; friend games he only watches.
 import { Chess } from './chess.js';
 import { pieceSvg, PIECE_NAMES } from './pieces.js';
-import { Engine } from './engine.js';
+import { Engine, engineLog } from './engine.js';
 import { BOTS, botById, botMove } from './bots.js';
 import { say, judge, threatOf, openingOf } from './coach.js';
 
@@ -1180,6 +1180,15 @@ window.addEventListener('storage', (e) => {
   const was = me.name, now = site().user?.username || null;
   if (was !== now && view === 'home') loadHome().then(() => renderHome());
 });
+
+// ---- ?debug: what the engines are saying, in a corner ----
+if (new URLSearchParams(location.search).has('debug')) {
+  const pre = el('<pre style="position:fixed;left:8px;bottom:8px;z-index:99;max-width:46vw;max-height:40vh;overflow:auto;margin:0;padding:8px;font:11px/1.3 monospace;background:#000c;color:#9f9;border-radius:8px;white-space:pre-wrap"></pre>');
+  document.body.appendChild(pre);
+  window.addEventListener('error', (e) => engineLog.push(`page error: ${e.message}`));
+  window.addEventListener('unhandledrejection', (e) => engineLog.push(`rejected: ${e.reason?.message || e.reason}`));
+  setInterval(() => { pre.textContent = engineLog.slice(-25).join('\n'); }, 500);
+}
 
 // ---- start: ?game=<id> opens that game ----
 (async () => {
