@@ -1388,10 +1388,7 @@ function goTo(ply) {
 
 // ---- little menus: the gear, and "more" under the moves ----
 function closePop() {
-  const p = document.querySelector('.pop');
-  if (DEBUG) engineLog.push(`closePop: ${p ? 'found' : 'none'} ${p?.isConnected}`);
-  p?.remove();
-  if (DEBUG) engineLog.push(`closePop after: ${document.querySelectorAll('.pop').length}`);
+  document.querySelector('.pop')?.remove();
   app.querySelectorAll('[aria-expanded="true"][data-settings], [aria-expanded="true"][data-more]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
 }
 function openPop(anchor, html, cls) {
@@ -1411,7 +1408,7 @@ function openPop(anchor, html, cls) {
   pop.addEventListener('change', onPopChange);
   return pop;
 }
-document.addEventListener('pointerdown', (e) => { if (DEBUG) engineLog.push(`down on ${e.target.tagName}.${e.target.className}`); if (!e.target.closest('.pop, [data-settings], [data-more]')) closePop(); }, true);
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop, [data-settings], [data-more]')) closePop(); }, true);
 const toggleRow = (key, label, note, on) => `<label class="trow"><span>${label}${note ? `<small>${note}</small>` : ''}</span><input type="checkbox" data-pref="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
 function settingsHtml() {
   return `<h4>Settings</h4>
@@ -1437,25 +1434,24 @@ function onPopChange(e) {
   if (k === 'sfx' && t.checked) sound('move', { dist: 2 });
 }
 function onPopClick(e) {
-  if (DEBUG) engineLog.push(`pop click on ${e.target.tagName}.${e.target.className} copy=${e.target.closest('[data-copy]')?.dataset.copy} G=${!!G} pops=${document.querySelectorAll('.pop').length}`);
-  const w = e.target.closest('[data-wood]');
-  if (w) { prefs.wood = w.dataset.wood; savePrefs(); w.parentElement.querySelectorAll('[data-wood]').forEach((x) => x.setAttribute('aria-checked', x === w)); return; }
+  const w = e.target.closest('button[data-wood]');
+  if (w) { prefs.wood = w.dataset.wood; savePrefs(); w.parentElement.querySelectorAll('button[data-wood]').forEach((x) => x.setAttribute('aria-checked', x === w)); return; }
   const c = e.target.closest('[data-copy]');
-  if (DEBUG) engineLog.push(`c=${!!c}`);
   if (!c) return;
   closePop();
   if (!G) return;
   try {
-  if (c.dataset.copy === 'download') {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([pgnText()], { type: 'application/x-chess-pgn' }));
-    a.download = `julios-chess-${today().replaceAll('.', '-')}.pgn`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  } else {
-    const text = c.dataset.copy === 'pgn' ? pgnText() : toChess(G.moves.slice(0, viewPly ?? G.moves.length)).fen();
-    copyText(text).then((ok) => toast(ok ? (c.dataset.copy === 'pgn' ? 'Copied the game.' : 'Copied the position.') : 'Couldn’t copy here.'));
-  }
+    if (c.dataset.copy === 'download') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([pgnText()], { type: 'application/x-chess-pgn' }));
+      a.download = `julios-chess-${today().replaceAll('.', '-')}.pgn`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Saved the game.');
+    } else {
+      const text = c.dataset.copy === 'pgn' ? pgnText() : toChess(G.moves.slice(0, viewPly ?? G.moves.length)).fen();
+      copyText(text).then((ok) => toast(ok ? (c.dataset.copy === 'pgn' ? 'Copied the game.' : 'Copied the position.') : 'Couldn’t copy here.'));
+    }
   } catch (err) { engineLog.push(`more menu: ${err.message}`); toast('Couldn’t do that here.'); }
 }
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
