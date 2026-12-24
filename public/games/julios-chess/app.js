@@ -991,21 +991,22 @@ function gamePanel() {
   const undo = p.querySelector('[data-do="undo"]');
   if (undo && !G.moves.some((_, i) => turnOf(i) === G.you)) undo.disabled = true;
 }
+const giveUp = () => (Date.now() - sureAt < 4000 ? 'Really give up?' : 'Give up');
 function actions() {
   const b = (k, label, cls = '', extra = '') => `<button class="btn ${cls}" data-do="${k}" ${extra}><span class="lbl">${label}</span></button>`;
   if (G.state === 'asked') return G.asked === G.you ? b('abort', 'Call it off') : `${b('yes', 'Play', 'green')}${b('no', 'No thanks')}`;
   if (G.state === 'on' && viewPly != null) return b('live', 'Back to the game', 'strong');
   if (G.state === 'on') {
     if (G.bot) {
-      if (!G.coached) return b('resign', 'Give up', 'red');
+      if (!G.coached) return b('resign', giveUp(), 'red');
       const showMe = hintStage === 1 && hintPly === G.moves.length;
       return `<button class="btn gold icon wide${showMe ? ' lit' : ''}" data-do="hint" aria-label="${showMe ? 'Show me the move' : 'Hint'}" title="${showMe ? 'Show me the move' : 'Hint'}">${BULB}</button>`
-        + `<button class="btn icon wide" data-do="undo" aria-label="Take back" title="Take back">${UNDO}</button>${b('resign', 'Give up', 'red')}`;
+        + `<button class="btn icon wide" data-do="undo" aria-label="Take back" title="Take back">${UNDO}</button>${b('resign', giveUp(), 'red')}`;
     }
     let h = '';
     if (G.draw && G.draw !== G.you) h += `<div class="ask"><span>${esc(nameOf(opp()))} offers a draw.</span>${b('draw', 'Accept', 'small green')}${b('nodraw', 'Decline', 'small')}</div>`;
     h += G.moves.length < 2 ? b('abort', 'Call it off') : (G.draw === G.you ? '<button class="btn" disabled><span class="lbl">Draw offered</span></button>' : b('draw', 'Offer a draw'));
-    return h + b('resign', 'Give up', 'red');
+    return h + b('resign', giveUp(), 'red');
   }
   // over
   if (review?.keys?.length) return `${b('key', `Next key moment <small>${(review.at ?? -1) + 2 > review.keys.length ? 1 : (review.at ?? -1) + 2}/${review.keys.length}</small>`, 'strong')}${b('rematch', 'Rematch')}${b('lobby', 'New game')}`;
@@ -1062,7 +1063,7 @@ function evalBar() {
   bar.classList.toggle('flipped', board.flip);
   bar.querySelector('i').style.height = `${white}%`;
   const mate = Math.abs(cp) >= 9000;
-  const txt = mate ? `M${Math.max(1, Math.round((10000 - Math.abs(cp)) / 10))}` : (Math.abs(cp) / 100).toFixed(1);
+  const txt = Math.abs(cp) >= 10000 ? (cp > 0 ? '1-0' : '0-1') : mate ? `M${Math.max(1, Math.round((10000 - Math.abs(cp)) / 10))}` : (Math.abs(cp) / 100).toFixed(1);
   const s = bar.querySelector('span');
   s.textContent = cp === 0 ? '0.0' : txt;
   s.className = cp >= 0 ? 'w' : 'b';
@@ -1296,6 +1297,7 @@ async function takeBack() {
 
 // ---- the review: Julio reads the whole game, gives every move a verdict, scores both
 // sides, and walks you through the moments that mattered ----
+let sureAt = 0;             // when you first pressed Give up
 let review = null;          // { busy, done, evals: [white cp after n moves], keys: [ply], at, acc: { you, them } }
 const accOf = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 async function startReview() {
@@ -1558,11 +1560,14 @@ async function onGameClick(t) {
   if (what === 'review') return startReview();
   if (what === 'key') return keyMoment((review?.at ?? -1) + 1);
   if (what === 'resign') {
-    if (!t.dataset.sure) {
-      t.dataset.sure = '1'; t.querySelector('.lbl').textContent = 'Really give up?';
-      setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.querySelector('.lbl').textContent = 'Give up'; } }, 3500);
+    // (a second press within a few seconds gives up; the panel can redraw in between)
+    if (Date.now() - sureAt > 4000) {
+      sureAt = Date.now();
+      t.querySelector('.lbl').textContent = 'Really give up?';
+      setTimeout(() => { if (Date.now() - sureAt >= 4000 && G) gamePanel(); }, 4100);
       return;
     }
+    sureAt = 0;
     await sending;
     const r = await act('resign', { id: G.id });
     if (r.game) adopt(r.game); else if (r.error) toast(r.error);
