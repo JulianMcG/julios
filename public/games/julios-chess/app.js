@@ -4,16 +4,15 @@
 // kept in this browser. Julio coaches games against the bots; friend games he only watches.
 import { Chess } from './chess.js';
 import { pieceSvg, PIECE_NAMES } from './pieces.js';
-import { Engine, engineLog } from './engine.js';
+import { Engine, engineLog, winChance } from './engine.js';
 import { BOTS, botById, botMove } from './bots.js';
 import { say, judge, threatOf, openingOf } from './coach.js';
+import { speak, voiceOn, setVoice } from './voice.js';
 
 const app = document.getElementById('app');
 const inJulios = window.parent !== window;
-const today = new Date();
-const XMAS = today.getMonth() === 11 && today.getDate() >= 20;
-const JULIO = XMAS ? './julio-xmas.webp' : './julio.webp';
-const JULIO_FACE = XMAS ? './julio-face-xmas.webp' : './julio-face.webp';
+const JULIO = './julio.webp';
+const JULIO_FACE = './julio-face.webp';
 
 // the site's own settings (its store, in this browser): your name and picture, comfort
 const site = () => { try { return JSON.parse(localStorage.getItem('julios:v1')) || {}; } catch { return {}; } };
@@ -23,22 +22,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-// ---- corners: Lisse squircles, as on the rest of Julio's (the module Julio's Emulator keeps) ----
-let lisse = null;
-const SVGNS = 'http://www.w3.org/2000/svg';
-const lro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((es) => es.forEach((e) => lapply(e.target))) : null;
-function lapply(n) {
-  if (!lisse) return;
-  const w = n.offsetWidth, h = n.offsetHeight;
-  if (!w || !h) return;
-  const r = n.dataset.r === 'pill' ? Math.min(w, h) / 2 : +n.dataset.r, o = { radius: r, smoothing: 0.6 };
-  n.style.clipPath = lisse.generateClipPath(w, h, o);
-  n.style.borderRadius = `${Math.min(r, w / 2, h / 2)}px`;
-}
-function smoothIn(root = document) {
-  root.querySelectorAll('[data-r]').forEach((n) => { if (!n.__ls) { n.__ls = true; lro?.observe(n); } lapply(n); });
-}
-import('/games/julios-emulator/lisse/path.js').then((m) => { lisse = m; smoothIn(); }).catch(() => {});
+// (the room has real shadows under its buttons and cards, which a squircle clip would cut off,
+// so corners here are plain CSS ones)
+const smoothIn = () => {};
 
 // ---- sounds: small taps made here (the Julio's player's mute reaches them) ----
 let ac = null;
@@ -65,6 +51,9 @@ function sound(kind) {
 let icons = {};
 const iconsReady = fetch('/games.json').then((r) => r.json()).then((d) => { icons = Object.fromEntries(d.games.map((g) => [g.slug, g])); }).catch(() => {});
 
+const voiceIcon = () => (voiceOn()
+  ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
+  : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>');
 const kingIcon = (c) => `<span class="kingico">${pieceSvg(c, 'k')}</span>`;
 function face(side, extra = '') {
   if (!side) return '<span class="face"></span>';
@@ -85,6 +74,7 @@ function face(side, extra = '') {
 const nameOf = (side) => (side?.bot ? botById(side.bot).name : side?.name || 'Someone');
 
 // ---- where games are kept: your account, or (signed out) this browser ----
+let stopTalk = null;        // stops what Julio is saying
 let cloud = null;           // true: signed in. false: games stay here
 let me = { name: null };
 const LOCAL = 'julios-chess';
@@ -194,7 +184,7 @@ function miniBoard(moves, you) {
   let out = '<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">';
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
     const rr = flip ? 7 - r : r, ff = flip ? 7 - f : f;
-    out += `<rect x="${f * 10}" y="${r * 10}" width="10" height="10" fill="${(rr + ff) % 2 ? '#8b92a3' : '#dfe2e8'}"/>`;
+    out += `<rect x="${f * 10}" y="${r * 10}" width="10" height="10" fill="${(rr + ff) % 2 ? '#9b6a40' : '#ecd3a2'}"/>`;
     const p = grid[rr][ff];
     if (p) out += pieceSvg(p.color, p.type).replace('<svg ', `<svg x="${f * 10}" y="${r * 10}" width="10" height="10" `);
   }
@@ -246,13 +236,13 @@ function renderHome(greeting) {
   const live = home.games.filter((g) => g.state !== 'over');
   const done = home.games.filter((g) => g.state === 'over').slice(0, 6);
   const signedIn = cloud;
-  const line = greeting || (XMAS ? say('helloXmas') : say('hello'));
+  const line = greeting || say('hello');
   const node = el(`<div class="home">
     <div class="hero">
       <img class="julio" src="${JULIO}" alt="Julio">
       <div>
-        <h1>Julio’s Chess</h1>
-        <div class="bubble" data-r="16">${esc(line)}</div>
+        <h1 class="sign">Julio’s Chess</h1>
+        <div class="speech"><span class="txt"></span></div>
       </div>
     </div>
     ${live.length ? `<section><h2>Your games <span>${live.length}</span></h2><div class="cards">${live.map(gameCard).join('')}</div></section>` : ''}
@@ -262,43 +252,49 @@ function renderHome(greeting) {
     <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js.</p>
   </div>`);
   app.replaceChildren(node);
-  smoothIn(node);
   node.addEventListener('click', onHomeClick);
+  // Julio says hello (out loud, once you've clicked something on the page)
+  const said = node.querySelector('.hero .txt'), julio = node.querySelector('.hero .julio');
+  if (greeting) said.textContent = line;
+  else { julio.classList.add('talk'); stopTalk?.(); stopTalk = speak(line, (t) => { said.textContent = t; }, () => julio.classList.remove('talk')); }
   clearInterval(homeTimer);
   if (cloud) homeTimer = setInterval(refreshHome, 8000);
 }
 function gameCard(g) {
   const them = g.you === 'w' ? g.black : g.white;
   const answer = g.state === 'asked' && g.asked !== g.you;
-  return `<div class="card gcard clicky" data-r="18" data-open="${esc(g.id)}" role="button" tabindex="0">
+  return `<div class="card gcard clicky" data-open="${esc(g.id)}" role="button" tabindex="0">
     <div class="mini">${miniBoard(g.moves, g.you)}</div>
     <div class="who">
       <div class="top">${face(them)}<div style="min-width:0"><div class="nm">${esc(nameOf(them))}</div><div class="sub">${g.bot ? esc(botById(g.bot).level) : `You play ${g.you === 'w' ? 'white' : 'black'}`}</div></div></div>
-      ${answer ? `<div class="row-actions"><button class="btn small strong" data-r="pill" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-r="pill" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button></div>` : gameStatus(g)}
+      ${answer ? `<div class="row-actions"><button class="btn small strong" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button></div>` : gameStatus(g)}
     </div>
   </div>`;
 }
-function botCard(b) {
-  return `<button class="card" data-r="18" data-bot="${b.id}">
-    <div class="top">${face({ bot: b.id })}<div class="who"><div class="nm">${esc(b.name)}</div><div class="sub">${esc(b.level)}</div></div></div>
+function botCard(b, i) {
+  const pips = BOTS.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('');
+  return `<button class="card" data-bot="${b.id}">
+    <span class="band" style="background:linear-gradient(120deg, ${b.color[0]}, ${b.color[1]})"></span>
+    <div class="top">${face({ bot: b.id })}<div class="who"><div class="nm">${esc(b.name)}</div></div></div>
+    <div class="foot"><span>${esc(b.level)}</span><span class="pips" style="--c:${b.color[1]}" aria-label="Level ${i + 1} of ${BOTS.length}">${pips}</span></div>
     <div class="about">${esc(b.about)}</div>
     <div class="foot">${recordLine(home.record[b.id])}</div>
   </button>`;
 }
 function friendsBlock(signedIn) {
   if (!signedIn) {
-    return `<div class="empty" data-r="18"><span class="face"><img src="${JULIO_FACE}" alt=""></span><p>${esc(say('signedOut'))}</p>
-      ${inJulios ? '<button class="btn strong" data-r="pill" data-signin><span class="lbl">Sign in</span></button>' : ''}</div>`;
+    return `<div class="empty paper"><span class="face"><img src="${JULIO_FACE}" alt=""></span><p>${esc(say('signedOut'))}</p>
+      ${inJulios ? '<button class="btn strong" data-signin><span class="lbl">Sign in</span></button>' : ''}</div>`;
   }
   if (!home.friends.length) {
-    return `<div class="empty" data-r="18"><span class="face"><img src="${JULIO_FACE}" alt=""></span><p>${esc(say('noFriends'))}</p>
-      ${inJulios ? '<button class="btn" data-r="pill" data-signin><span class="lbl">Find friends</span></button>' : ''}</div>`;
+    return `<div class="empty paper"><span class="face"><img src="${JULIO_FACE}" alt=""></span><p>${esc(say('noFriends'))}</p>
+      ${inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : ''}</div>`;
   }
   const sorted = [...home.friends].sort((a, b) => (b.playing - a.playing) || (b.online - a.online) || a.name.localeCompare(b.name));
-  return `<div class="friends" data-r="18">${sorted.map((p) => `<div class="friend">
+  return `<div class="friends paper">${sorted.map((p) => `<div class="friend">
       ${face(p, p.online ? '<span class="dot"></span>' : '')}
       <div class="who"><div class="nm">${esc(p.name)}</div><div class="sub${p.online ? ' on' : ''}">${p.playing ? 'In Julio’s Chess' : p.online ? 'Online' : 'Offline'}</div></div>
-      <button class="btn small" data-r="pill" data-challenge="${esc(p.name)}"><span class="lbl">Challenge</span></button>
+      <button class="btn small" data-challenge="${esc(p.name)}"><span class="lbl">Challenge</span></button>
     </div>`).join('')}
     <div class="credits" style="margin:8px 10px 6px">Your all-time record against friends: ${recordLine(home.record.friends).replace('<span>No games yet</span>', 'no games yet')}</div></div>`;
 }
@@ -308,7 +304,7 @@ async function refreshHome() {
   await loadHome();
   if (view !== 'home') return;
   if (JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]) !== before) {
-    const bubble = app.querySelector('.hero .bubble')?.textContent;
+    const bubble = app.querySelector('.hero .speech')?.textContent;
     const y = window.scrollY;
     renderHome(bubble);
     window.scrollTo(0, y);
@@ -343,7 +339,7 @@ function sideSeg(initial = 'random') {
   const seg = el(`<div class="seg">
     <span class="fill"></span>
     <button type="button" data-c="w" aria-pressed="false">${kingIcon('w')}<span class="lbl">White</span></button>
-    <button type="button" data-c="random" aria-pressed="false"><span class="lbl">Random</span></button>
+    <button type="button" data-c="random" aria-pressed="false"><span class="both">${kingIcon('w')}${kingIcon('b')}</span><span class="lbl">Either</span></button>
     <button type="button" data-c="b" aria-pressed="false">${kingIcon('b')}<span class="lbl">Black</span></button>
   </div>`);
   const fill = seg.querySelector('.fill');
@@ -371,12 +367,12 @@ function openSheet(card) {
   return close;
 }
 function botSheet(b) {
-  const card = el(`<div class="sheet-card" data-r="24" role="dialog" aria-label="Play ${esc(b.name)}">
+  const card = el(`<div class="sheet-card" role="dialog" aria-label="Play ${esc(b.name)}">
     <div class="top">${face({ bot: b.id })}<div><h3>Play ${esc(b.name)}</h3><div class="sub">${esc(b.level)} · ${esc(b.about)}</div></div></div>
     <div><div class="label">Your pieces</div><div class="segbox"></div></div>
     <div class="switch-row"><span class="face"><img src="${JULIO_FACE}" alt=""></span><div class="txt">Julio coaches you<span>Hints, take-backs, and what he thinks of your moves</span></div>
       <button type="button" class="toggle" role="switch" aria-checked="true" aria-label="Julio coaches you"></button></div>
-    <div class="go"><button class="btn" data-r="pill" data-cancel><span class="lbl">Cancel</span></button><button class="btn strong" data-r="pill" data-play><span class="lbl">Play</span></button></div>
+    <div class="go"><button class="btn" data-cancel><span class="lbl">Cancel</span></button><button class="btn strong" data-play><span class="lbl">Play</span></button></div>
   </div>`);
   const seg = sideSeg(localStorage.getItem('julios-chess-side') || 'w');
   card.querySelector('.segbox').appendChild(seg);
@@ -396,11 +392,11 @@ function botSheet(b) {
 }
 function friendSheet(p) {
   if (!p) return;
-  const card = el(`<div class="sheet-card" data-r="24" role="dialog" aria-label="Challenge ${esc(p.name)}">
+  const card = el(`<div class="sheet-card" role="dialog" aria-label="Challenge ${esc(p.name)}">
     <div class="top">${face(p)}<div><h3>Challenge ${esc(p.name)}</h3><div class="sub">They’ll get an invite, and the game waits here for them. No clock: play at your own pace.</div></div></div>
     <div><div class="label">Your pieces</div><div class="segbox"></div></div>
     <p class="err"></p>
-    <div class="go"><button class="btn" data-r="pill" data-cancel><span class="lbl">Cancel</span></button><button class="btn strong" data-r="pill" data-send><span class="lbl">Send challenge</span></button></div>
+    <div class="go"><button class="btn" data-cancel><span class="lbl">Cancel</span></button><button class="btn strong" data-send><span class="lbl">Send challenge</span></button></div>
   </div>`);
   const seg = sideSeg('random');
   card.querySelector('.segbox').appendChild(seg);
@@ -453,11 +449,15 @@ class Board {
       const sq = FILES[file] + rank;
       const d = (file + rank) % 2 === 1;   // (a1 is dark)
       const cell = el(`<div class="sq${d ? ' d' : ''}" data-sq="${sq}" role="button" aria-label="${sq}"></div>`);
-      if (r === 7) cell.appendChild(el(`<span class="co f">${FILES[file]}</span>`));
-      if (f === 0) cell.appendChild(el(`<span class="co r">${rank}</span>`));
       this.squares.appendChild(cell);
       this.cells[sq] = cell;
     }
+    // the files and ranks, inlaid in the frame
+    const frame = this.root.parentElement;
+    const files = this.flip ? [...FILES].reverse() : [...FILES], ranks = this.flip ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
+    const fl = frame.querySelector('.lab.files'), rl = frame.querySelector('.lab.ranks');
+    if (fl) fl.innerHTML = files.map((x) => `<span>${x}</span>`).join('');
+    if (rl) rl.innerHTML = ranks.map((x) => `<span>${x}</span>`).join('');
   }
   setFlip(flip) {
     if (this.flip === flip) return;
@@ -514,10 +514,45 @@ class Board {
     }
     for (const c of Object.values(this.cells)) c.classList.remove('last', 'check', 'hint');
     if (last) { this.cells[last[0]]?.classList.add('last'); this.cells[last[1]]?.classList.add('last'); }
+    // the piece that just moved lands with a little bounce
+    if (animate && last) {
+      const n = this.els.get(last[1]);
+      if (n) { n.classList.remove('land'); setTimeout(() => { n.classList.add('land'); setTimeout(() => n.classList.remove('land'), 400); }, 200); }
+    }
     if (chess.inCheck()) {
       const k = chess.board().flat().find((p) => p && p.type === 'k' && p.color === chess.turn());
-      if (k) this.cells[k.square].classList.add('check');
+      if (k) {
+        this.cells[k.square].classList.add('check');
+        const n = this.els.get(k.square);
+        if (animate && n) setTimeout(() => { n.classList.add('shake'); setTimeout(() => n.classList.remove('shake'), 520); }, 220);
+      }
     }
+  }
+  // where a square is on the board, as % of its size: [x, y] of its middle
+  centre(sq) { const [x, y] = this.xy(sq); return [x / 8 + 6.25, y / 8 + 6.25]; }
+  // bits of wood flying off a taken piece
+  burst(sq, color) {
+    const fx = this.root.querySelector('.fx');
+    if (!fx || document.body.classList.contains('calm')) return;
+    const [x, y] = this.centre(sq);
+    const shades = color === 'w' ? ['#fbf4e6', '#e9d9b8', '#d9c6a3'] : ['#4a372b', '#2c1f17', '#6b5442'];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5, d = 30 + Math.random() * 40;
+      const s = el(`<span class="spark" style="left:${x}%;top:${y}%;background:${shades[i % 3]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px"></span>`);
+      fx.appendChild(s);
+      setTimeout(() => s.remove(), 700);
+    }
+  }
+  // a move's grade, popping off its square
+  badge(sq, kind) {
+    const fx = this.root.querySelector('.fx');
+    if (!fx) return;
+    fx.querySelector('.badge')?.remove();
+    const [x, y] = this.centre(sq);
+    const word = { best: 'Best!', good: 'Good', inaccuracy: 'Hmm…', mistake: 'Mistake', blunder: 'Blunder!' }[kind];
+    const b = el(`<span class="badge ${kind}" style="left:${x}%;top:${y - 5}%">${word}</span>`);
+    fx.appendChild(b);
+    setTimeout(() => b.remove(), 1800);
   }
   clearSel() {
     this.sel = null;
@@ -538,15 +573,23 @@ class Board {
     if (f < 0 || f > 7 || k < 0 || k > 7) return null;
     return this.flip ? FILES[7 - f] + (k + 1) : FILES[f] + (8 - k);
   }
+  // the king dropped on its own rook castles that way: where the king ends up, or null
+  castleTo(from, to) {
+    const k = this.chess.get(from), r = this.chess.get(to);
+    if (!k || k.type !== 'k' || !r || r.type !== 'r' || r.color !== k.color) return null;
+    const dest = (to[0] > from[0] ? 'g' : 'c') + from[1];
+    return this.chess.moves({ square: from, verbose: true }).some((m) => m.to === dest && /[kq]/.test(m.flags)) ? dest : null;
+  }
   mine(sq) { const p = this.chess?.get(sq); return p && this.movable && p.color === this.movable && this.chess.turn() === this.movable; }
   down(e) {
     if (e.button !== undefined && e.button !== 0) return;
     if (this.root.querySelector('.promo, .over')) return;
     const sq = this.sqAt(e.clientX, e.clientY);
     if (!sq || !this.chess) return;
-    // a square you can move the picked piece to
-    if (this.sel && sq !== this.sel && this.chess.moves({ square: this.sel, verbose: true }).some((m) => m.to === sq)) {
-      const from = this.sel; this.clearSel(); this.tryMove(from, sq); return;
+    // a square you can move the picked piece to (or the king onto its own rook: castling)
+    const castle = this.sel && this.castleTo(this.sel, sq);
+    if (this.sel && sq !== this.sel && (castle || this.chess.moves({ square: this.sel, verbose: true }).some((m) => m.to === sq))) {
+      const from = this.sel; this.clearSel(); this.tryMove(from, castle || sq); return;
     }
     if (!this.mine(sq)) { this.clearSel(); return; }
     e.preventDefault();
@@ -570,7 +613,8 @@ class Board {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       n.classList.remove('drag');
-      const to = this.sqAt(ev.clientX, ev.clientY);
+      let to = this.sqAt(ev.clientX, ev.clientY);
+      to = (to && this.castleTo(sq, to)) || to;
       if (moved && to && to !== sq && this.chess.moves({ square: sq, verbose: true }).some((m) => m.to === to)) {
         // dropped where it goes: no slide back first
         n.style.transition = 'none'; this.place(n, to); requestAnimationFrame(() => { n.style.transition = ''; });
@@ -644,6 +688,8 @@ let reviewOn = false;
 let lastOpening = '';
 let coachText = '', coachVerdict = null;
 let overShown = '';
+let streak = 0;             // your good moves in a row (against a coached bot)
+let cheered = '';           // the game that got its confetti
 
 const turnOf = (n) => (n % 2 === 0 ? 'w' : 'b');
 const myTurn = () => G && G.state === 'on' && turnOf(G.moves.length) === G.you;
@@ -666,7 +712,7 @@ function openGame(g, fresh = false) {
   C = toChess(G.moves);
   viewPly = null;
   analysis = new Map(); verdicts = new Map();
-  hintStage = 0; hintPly = -1; reviewOn = false; lastOpening = openingOf(sansOf(G.moves)) || '';
+  hintStage = 0; hintPly = -1; reviewOn = false; streak = 0; cheered = G.state === 'over' ? G.id : ''; lastOpening = openingOf(sansOf(G.moves)) || '';
   overShown = G.state === 'over' && !fresh ? G.id : '';
   view = 'game';
   renderGame();
@@ -687,17 +733,20 @@ function openGame(g, fresh = false) {
 function renderGame() {
   const node = el(`<div class="game">
     <div class="left">
-      <div class="topbar"><button class="back" data-back><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Games</span></button><span class="title"></span></div>
-      <div class="stack">
-        <div class="strip" data-side="top"></div>
-        <div class="board-wrap" data-r="14"><div class="squares"></div><div class="pieces"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg></div>
-        <div class="strip" data-side="bottom"></div>
+      <div class="topbar"><button class="btn dark small" data-back><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Games</span></button><span class="title"></span></div>
+      <div class="stage">
+        <div class="meter" hidden aria-hidden="true"><div class="fill"></div><div class="mid"></div></div>
+        <div class="stack">
+          <div class="strip" data-side="top"></div>
+          <div class="frame"><div class="board-wrap"><div class="squares"></div><div class="pieces"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg><div class="fx"></div></div><div class="lab files"></div><div class="lab ranks"></div></div>
+          <div class="strip" data-side="bottom"></div>
+        </div>
       </div>
     </div>
     <div class="side">
-      <div class="coach" data-r="18"><span class="face"><img src="${JULIO_FACE}" alt=""></span><div class="say"><div class="nm">Julio<span class="vslot"></span></div><div class="txt"></div><div class="acts"></div></div></div>
-      <div class="moves" data-r="18"><div class="opening"></div><div class="mlist"></div></div>
-      <div class="nav"><button class="btn" data-r="pill" data-nav="first" aria-label="First move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 18l-6-6 6-6M7 6v12"/></svg></button><button class="btn" data-r="pill" data-nav="prev" aria-label="Back one move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><button class="btn" data-r="pill" data-nav="next" aria-label="Forward one move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button><button class="btn" data-r="pill" data-nav="last" aria-label="Latest move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 18l6-6-6-6M17 6v12"/></svg></button></div>
+      <div class="coach"><span class="julio-can"><img src="${JULIO}" alt="Julio"></span><div class="speech"><div class="nm">Julio<span class="vslot"></span><button class="say-btn" type="button" data-voice aria-label="Julio’s voice">${voiceIcon()}</button></div><div class="txt"></div><div class="acts"></div></div></div>
+      <div class="moves"><div class="clip">SCORECARD</div><div class="opening"></div><div class="mlist"></div></div>
+      <div class="nav"><button class="btn" data-nav="first" aria-label="First move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 18l-6-6 6-6M7 6v12"/></svg></button><button class="btn" data-nav="prev" aria-label="Back one move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><button class="btn" data-nav="next" aria-label="Forward one move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button><button class="btn" data-nav="last" aria-label="Latest move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 18l6-6-6-6M17 6v12"/></svg></button></div>
       <div class="controls"></div>
     </div>
   </div>`);
@@ -733,6 +782,7 @@ function refresh(animate = true) {
   strips(shown);
   moveList();
   controls();
+  meter();
   const title = app.querySelector('.topbar .title');
   if (title) title.textContent = G.bot ? `${botById(G.bot).name} · ${botById(G.bot).level}` : G.state === 'asked' ? 'Challenge' : 'Friend game';
   overlay();
@@ -766,7 +816,7 @@ function strips(shown) {
     const adv = color === 'w' ? diff : -diff;
     const thinking = active && !mine && G.bot;
     const online = !side.bot && !mine ? home.friends.find((p) => p.name === side.name) : null;
-    strip.className = `strip${active ? ' active' : ''}${mine ? ' me' : ''}`;
+    strip.className = `strip${active ? ' active' : ''}${mine ? ' me' : ''}${thinking && botBusy ? ' thinking' : ''}`;
     strip.innerHTML = `${face(side, online?.online ? '<span class="dot"></span>' : '')}
       <div class="who"><div class="nm">${esc(mine ? (nameOf(side) === 'You' ? 'You' : `${nameOf(side)} (you)`) : nameOf(side))}</div>
         <div class="sub"><span class="taken">${taken[color].map((k) => pieceSvg(k[0], k[1])).join('')}${adv > 0 ? `<span class="plus">+${adv}</span>` : ''}</span>${!taken[color].length && side.bot ? `<span>${esc(botById(side.bot).level)}</span>` : ''}</div></div>
@@ -801,21 +851,21 @@ function moveList() {
 function controls() {
   const box = app.querySelector('.controls');
   if (!box) return;
-  const b = (k, label, cls = '') => `<button class="btn ${cls}" data-r="pill" data-do="${k}"><span class="lbl">${label}</span></button>`;
+  const b = (k, label, cls = '') => `<button class="btn ${cls}" data-do="${k}"><span class="lbl">${label}</span></button>`;
   let html = '';
   const them = nameOf(opp());
   if (G.state === 'asked') {
     html = G.asked === G.you ? b('abort', 'Call it off') : `${b('yes', 'Play', 'strong')}${b('no', 'No thanks')}`;
   } else if (G.state === 'on') {
     if (G.bot) {
-      html = (G.coached ? `${b('hint', hintStage === 1 && hintPly === G.moves.length ? 'Show me' : 'Hint', 'gold')}${b('undo', 'Take back')}` : '') + b('flip', 'Flip') + b('resign', 'Resign');
+      html = (G.coached ? `${b('hint', hintStage === 1 && hintPly === G.moves.length ? 'Show me' : 'Hint', 'gold')}${b('undo', 'Take back')}` : '') + b('flip', 'Flip') + b('resign', 'Resign', 'red');
     } else {
       if (G.draw && G.draw !== G.you) html += `<div class="banner" style="flex-basis:100%"><span>${esc(say('drawOffered', { them }))}</span>${b('draw', 'Accept', 'small strong')}${b('nodraw', 'No', 'small')}</div>`;
-      html += G.moves.length < 2 ? b('abort', 'Call it off') : (G.draw === G.you ? '<button class="btn" data-r="pill" disabled><span class="lbl">Draw offered</span></button>' : b('draw', 'Offer a draw'));
-      html += b('flip', 'Flip') + b('resign', 'Resign');
+      html += G.moves.length < 2 ? b('abort', 'Call it off') : (G.draw === G.you ? '<button class="btn" disabled><span class="lbl">Draw offered</span></button>' : b('draw', 'Offer a draw'));
+      html += b('flip', 'Flip') + b('resign', 'Resign', 'red');
     }
   } else {
-    html = b('rematch', 'Rematch', 'strong') + (reviewOn ? '' : b('review', 'Review with Julio')) + b('flip', 'Flip');
+    html = b('rematch', 'Rematch', 'strong') + (reviewOn ? '' : b('review', 'Review with Julio', 'green')) + b('flip', 'Flip');
   }
   box.innerHTML = html;
   const hint = box.querySelector('[data-do="hint"], [data-do="undo"]');
@@ -828,12 +878,15 @@ function coach(text, verdict = null, acts = '') {
   coachText = text; coachVerdict = verdict;
   const t = app.querySelector('.coach .txt');
   if (!t) return;
-  t.textContent = text;
-  t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+  const can = app.querySelector('.julio-can');
   const slot = app.querySelector('.coach .vslot');
-  slot.innerHTML = verdict ? `<span class="verdict v-${verdict}">${{ best: 'Best move', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' }[verdict]}</span>` : '';
+  slot.innerHTML = (verdict ? `<span class="verdict v-${verdict}">${{ best: 'Best move', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' }[verdict]}</span>` : '')
+    + (streak >= 3 ? `<span class="streak">${streak} good moves in a row</span>` : '');
   app.querySelector('.coach .acts').innerHTML = acts;
-  smoothIn(app.querySelector('.coach'));
+  // Julio says it, letter by letter, out loud
+  stopTalk?.();
+  can?.classList.add('talk');
+  stopTalk = speak(text, (so) => { t.textContent = so; }, () => can?.classList.remove('talk'));
 }
 function endLine() {
   const them = nameOf(opp());
@@ -850,13 +903,64 @@ function overlay() {
   const why = { checkmate: 'by checkmate', resigned: G.result && won ? 'They resigned' : 'by resignation', stalemate: 'Stalemate', material: 'Not enough pieces left to mate', repetition: 'The same position three times', fifty: '50 moves without a capture or pawn move', agreed: 'Agreed' }[G.why] || '';
   const title = G.result === '1/2-1/2' ? 'Draw' : won ? 'You won' : `${esc(nameOf(won ? G.you === 'w' ? G.white : G.black : opp()))} won`;
   const sub = G.why === 'checkmate' ? 'By checkmate.' : G.why === 'resigned' ? (won ? `${esc(nameOf(opp()))} resigned.` : 'You resigned.') : `${why}.`;
-  const card = el(`<div class="over"><div class="over-card" data-r="22">
+  const card = el(`<div class="over"><div class="over-card ${G.result === '1/2-1/2' ? 'drawn' : won ? 'won' : 'lost'}">
     <img class="julio" src="${JULIO}" alt="">
     <h3>${title}</h3><p>${esc(sub)} ${esc(endLine())}</p>
-    <div class="row-actions"><button class="btn strong" data-r="pill" data-do="rematch"><span class="lbl">Rematch</span></button><button class="btn" data-r="pill" data-do="review"><span class="lbl">Review</span></button><button class="btn" data-r="pill" data-do="look"><span class="lbl">See board</span></button></div>
+    <div class="row-actions"><button class="btn strong" data-do="rematch"><span class="lbl">Rematch</span></button><button class="btn" data-do="review"><span class="lbl">Review</span></button><button class="btn" data-do="look"><span class="lbl">See board</span></button></div>
   </div></div>`);
   wrap.appendChild(card);
-  smoothIn(card);
+  if (won && cheered !== G.id) { cheered = G.id; confetti(); }
+}
+
+// confetti over the whole table, for a win
+function confetti() {
+  if (document.body.classList.contains('calm')) return;
+  const cv = el('<canvas class="confetti"></canvas>');
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.scale(dpr, dpr);
+  const colors = ['#f2c230', '#5fd394', '#ff8f80', '#8fb4f5', '#fffaf0', '#b49cf2'];
+  const bits = Array.from({ length: 140 }, () => ({
+    x: innerWidth / 2 + (Math.random() - 0.5) * 200, y: innerHeight * 0.45, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 12,
+    r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4, w: 6 + Math.random() * 6, h: 4 + Math.random() * 6, c: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  const start = performance.now();
+  const step = (t) => {
+    const age = t - start;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const b of bits) {
+      b.vy += 0.35; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.globalAlpha = Math.max(0, 1 - age / 2600);
+      ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(b.r * 2)) + 1); ctx.restore();
+    }
+    if (age < 2600) requestAnimationFrame(step); else cv.remove();
+  };
+  requestAnimationFrame(step);
+}
+
+// Julio's meter: how the game stands for you, from his look at the position
+function meter() {
+  const m = app.querySelector('.meter');
+  if (!m) return;
+  const show = G.bot && G.coached && G.state !== 'asked';
+  m.hidden = !show;
+  if (!show) return;
+  m.classList.toggle('black', G.you === 'b');
+  const ply = viewPly ?? G.moves.length, id = G.id;
+  analyze(ply).then((a) => {
+    if (!G || G.id !== id || (viewPly ?? G.moves.length) !== ply) return;
+    const c = toChess(G.moves.slice(0, ply));
+    let you = 50;
+    if (c.isCheckmate()) you = c.turn() === G.you ? 0 : 100;
+    else if (c.isDraw()) you = 50;
+    else if (a?.top) {
+      const s = a.top.mate != null ? (a.top.mate > 0 ? 10000 : -10000) : a.top.cp;
+      const forMover = winChance(s);
+      you = c.turn() === G.you ? forMover : 100 - forMover;
+    } else return;
+    // the bottom of the tube is your colour, filling up as you do better
+    m.querySelector('.fill').style.height = `${Math.max(3, Math.min(97, you))}%`;
+  });
 }
 
 // ---- moving ----
@@ -869,6 +973,7 @@ function applyMove(uci, { mine = false } = {}) {
   else if (G.draw && mine) G.draw = null;
   viewPly = null;
   sound(over ? 'end' : C.inCheck() ? 'check' : m.captured ? 'capture' : 'move');
+  if (m.captured) setTimeout(() => board?.burst(m.flags.includes('e') ? m.to[0] + m.from[1] : m.to, m.color === 'w' ? 'b' : 'w'), 180);
   return m;
 }
 function send(body) {
@@ -928,6 +1033,8 @@ async function coachMove(ply, uci, san) {
   const c = toChess(G.moves.slice(0, ply + 1));
   const threat = threatOf(c, after?.top);
   verdicts.set(ply + 1, { kind: j.kind, best: before?.top?.move });
+  streak = j.kind === 'best' || j.kind === 'good' ? streak + 1 : 0;
+  if (G.moves.length <= ply + 2) board?.badge(uci.slice(2, 4), j.kind);
   let text;
   if (j.missedMate && j.kind !== 'best') text = say('missedMate', { best: bestSan });
   else if (j.kind === 'blunder' || j.kind === 'mistake') text = say(j.kind, { best: bestSan, threat: threat || `${bestSan} was the move.` });
@@ -1061,7 +1168,7 @@ async function review() {
       text += ` The big one was ${Math.ceil(worst.ply / 2)}${worst.ply % 2 ? '.' : '…'} ${sans[worst.ply - 1]}. ${bestSan} was better.`;
     }
   }
-  coach(text, null, worst && worst.loss >= 14 ? `<button class="btn small" data-r="pill" data-jump="${worst.ply}"><span class="lbl">Show me</span></button>` : '');
+  coach(text, null, worst && worst.loss >= 14 ? `<button class="btn small" data-jump="${worst.ply}"><span class="lbl">Show me</span></button>` : '');
   refresh(false);
 }
 
@@ -1085,8 +1192,14 @@ function goTo(ply) {
 }
 
 async function onGameClick(e) {
-  const t = e.target.closest('[data-back], [data-do], [data-ply], [data-nav], [data-jump]');
+  const t = e.target.closest('[data-back], [data-do], [data-ply], [data-nav], [data-jump], [data-voice]');
   if (!t) return;
+  if (t.dataset.voice !== undefined) {
+    setVoice(!voiceOn());
+    t.innerHTML = voiceIcon();
+    if (!voiceOn()) stopTalk?.(); else coach(say('voiceBack'));
+    return;
+  }
   if (t.dataset.back !== undefined) { stopGame(); await loadHome(); renderHome(); return; }
   if (t.dataset.ply) return goTo(+t.dataset.ply);
   if (t.dataset.jump) return goTo(+t.dataset.jump);
@@ -1194,7 +1307,19 @@ if (new URLSearchParams(location.search).has('debug')) {
 (async () => {
   await Promise.race([iconsReady, sleep(2500)]);
   await loadHome();
-  const want = new URLSearchParams(location.search).get('game');
+  const q = new URLSearchParams(location.search);
+  const want = q.get('game');
   const g = want && home.games.find((x) => x.id === want);
-  if (g) openGame(g); else renderHome();
+  // (test copies only: ?try=e2e4,e7e5,… starts a game against a bot from those moves, to
+  // check a position quickly; &bot= and &as=w|b pick who and which side)
+  if (q.has('try') && !/(^|\.)julios\.games$/.test(location.hostname)) {
+    const moves = q.get('try').split(',').filter(Boolean);
+    try { toChess(moves); } catch { moves.length = 0; }
+    const was = cloud; cloud = false;
+    const r = localPlay.bot({ bot: botById(q.get('bot') || 'pebble').id, color: q.get('as') === 'b' ? 'b' : 'w', coached: true });
+    cloud = was;
+    const d = readLocal(), x = d.games.find((y) => y.id === r.game.id);
+    x.moves = moves; writeLocal(d);
+    openGame({ ...x }, true);
+  } else if (g) openGame(g); else renderHome();
 })();

@@ -31,8 +31,9 @@ const SHAPES = {
   },
 };
 const COLORS = {
-  w: { fill: '#f6f5f1', shade: '#d9d6ce', edge: '#1d1e24', line: 'rgba(29,30,36,.55)', eye: '#1d1e24' },
-  b: { fill: '#2b2c33', shade: '#1b1c21', edge: '#0b0b0e', line: 'rgba(255,255,255,.28)', eye: '#f6f5f1' },
+  // ivory and ebony, lacquered: a soft light from the top left on each
+  w: { fill: '#fbf4e6', shade: '#d9c6a3', edge: '#3b2a1c', line: 'rgba(59,42,28,.5)', eye: '#3b2a1c', shine: 0.75 },
+  b: { fill: '#4a372b', shade: '#1a120d', edge: '#0d0806', line: 'rgba(255,236,210,.3)', eye: '#f3e6cf', shine: 0.35 },
 };
 const cache = new Map();
 // a piece as an <svg> string: color 'w' | 'b', type 'p' 'n' 'b' 'r' 'q' 'k'
@@ -42,9 +43,11 @@ export function pieceSvg(color, type) {
   const s = SHAPES[type], c = COLORS[color];
   const id = `g${key}`;
   const svg = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.fill}"/><stop offset="1" stop-color="${c.shade}"/></linearGradient></defs>
+<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.fill}"/><stop offset="1" stop-color="${c.shade}"/></linearGradient>
+<radialGradient id="${id}s" cx=".36" cy=".24" r=".55"><stop offset="0" stop-color="#fff" stop-opacity="${c.shine}"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
 <g stroke-linejoin="round" stroke-linecap="round">
-<path d="${s.body}" fill="url(#${id})" fill-rule="nonzero" stroke="${c.edge}" stroke-width="3.2"/>
+<path d="${s.body}" fill="url(#${id})" stroke="${c.edge}" stroke-width="3.2"/>
+<path d="${s.body}" fill="url(#${id}s)" stroke="none"/>
 <path d="${s.lines}" fill="none" stroke="${c.line}" stroke-width="2.6"/>
 ${s.eye ? `<circle cx="${s.eye[0]}" cy="${s.eye[1]}" r="${s.eye[2]}" fill="${c.eye}"/>` : ''}
 </g></svg>`;

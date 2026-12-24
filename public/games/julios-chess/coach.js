@@ -16,14 +16,11 @@ const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 
 const LINES = {
   hello: [
-    'Hey. I’m Julio. I live in a can, but I know my chess.',
+    'Hey! I’m Julio. I live in a can, but I know my chess.',
+    'Welcome to the game room. Grab a seat, pick an opponent.',
     'Pull up a chair. Or a can. Whatever you’ve got.',
     'Back for more? I polished the pieces for you.',
     'I’ve been practicing in here. It’s dark, but you get used to it.',
-  ],
-  helloXmas: [
-    'Merry Christmas! I got you a chess game. And a hat. The hat is for me.',
-    'Happy holidays from the can. Fancy a game?',
   ],
   signedOut: ['Sign in to Julio’s and I’ll keep your games, so you can play your friends too.'],
   noFriends: ['Add some friends on Julio’s and you can challenge them right here.'],
@@ -45,6 +42,7 @@ const LINES = {
   hint2: ['{Piece} to {to}. You didn’t hear it from me.', 'Put the {piece} on {to}. Trust me.'],
   hintMate: ['There’s checkmate here. Look for it.'],
   undo: ['Fine, take it back. I didn’t see anything.', 'Rewind. Nobody saw. Probably.'],
+  voiceBack: ['Ahem. Can you hear me now?', 'I’m back. Did you miss my voice?'],
   resume: ['Welcome back. Your move.', 'Right where we left it. Your move.', 'Back at it. Take your time.'],
   thinking: ['{bot} is thinking…', '{bot} is thinking…'],
   win: ['You beat {bot}! I’d put this on the fridge, but I live in a can.', 'Ha! {bot} didn’t see that coming.', 'That’s a win. I knew you had it in you.'],
