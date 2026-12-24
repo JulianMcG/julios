@@ -6,7 +6,7 @@ import { Chess } from './chess.js';
 import { pieceSvg, PIECE_NAMES } from './pieces.js';
 import { Engine, engineLog, whiteCp, winChance } from './engine.js';
 import { BOTS, botById, botMove, levelOf } from './bots.js';
-import { judge, threatOf, openingOf } from './coach.js';
+import { judge, openingOf, explain, danger, gift } from './coach.js';
 import { line } from './lines.js';
 import { speak, voiceOn, setVoice, preload, audio } from './voice.js';
 import { Julio } from './julio.js';
@@ -213,7 +213,7 @@ let talkEnd = Promise.resolve();
 let talkId = 0;
 const TAIL = '<svg class="tail" viewBox="0 0 26 18" aria-hidden="true"><path d="M0 0 H26 C19 4 15 10 11 18 C10 11 6 4 0 0 Z"/></svg>';
 function stand(mute = true) {
-  return `<div class="bubble-wrap sh"><div class="bubble${mute ? ' has-mute' : ''}" data-r="22"><span class="txt" aria-live="polite"></span>${mute ? `<button class="mute" type="button" data-voice aria-label="Julio’s voice">${speaker()}</button>` : ''}</div>${TAIL}</div>
+  return `<div class="bubble-wrap sh"><div class="bubble${mute ? ' has-mute' : ''}" data-r="22"><span class="txt" aria-live="polite"></span><span class="note-line" hidden></span>${mute ? `<button class="mute" type="button" data-voice aria-label="Julio’s voice">${speaker()}</button>` : ''}</div>${TAIL}</div>
     <div class="jbox"><canvas class="julio" aria-label="Julio, in his can"></canvas></div>`;
 }
 function wakeJulio(root) {
@@ -226,7 +226,7 @@ function wakeJulio(root) {
 }
 // Julio says something: a key in lines.js (or { text } for words with no clip of their own)
 // opts: pri (0 chatter, 1 normal, 2 matters), mood (a reaction to do as he starts)
-function say(key, vars = {}, { pri = 1, mood = null } = {}) {
+function say(key, vars = {}, { pri = 1, mood = null, note = '' } = {}) {
   const l = typeof key === 'string' ? line(key, vars) : key;
   if (!l) return talkEnd;
   if (pri < talkPri) return talkEnd;
@@ -239,7 +239,13 @@ function say(key, vars = {}, { pri = 1, mood = null } = {}) {
   let done;
   const end = new Promise((ok) => { done = ok; });
   talkEnd = end;
-  const stop = speak(l, (so) => { t.textContent = so; }, () => { if (talkId === id) talkPri = -1; done(); }, julio);
+  const bub = t.closest('.bubble');
+  if (bub) { bub.classList.remove('say'); void bub.offsetWidth; bub.classList.add('say'); }
+  // the written why (the moves that show it), under his words once he's said them
+  const nt = bub?.querySelector('.note-line');
+  if (nt) { nt.textContent = ''; nt.hidden = true; }
+  const showNote = () => { if (nt && note && talkId === id) { nt.textContent = note; nt.hidden = false; } };
+  const stop = speak(l, (so) => { t.textContent = so; }, () => { showNote(); if (talkId === id) talkPri = -1; done(); }, julio);
   stopTalk = () => { stop(); if (talkId === id) talkPri = -1; done(); };
   return end;
 }
@@ -707,7 +713,8 @@ let reviewOn = false;
 let lastOpening = '';
 let overShown = '';
 let cheered = '';           // the game that got its confetti
-let advice = null;          // arrows Julio is pointing at: { ply, list }
+let advice = null;
+let lastDanger = '';          // arrows Julio is pointing at: { ply, list }
 let hold = Promise.resolve();   // the bot waits for this (Julio finishing a thought about your move)
 let idleTimer = 0;
 
@@ -747,7 +754,7 @@ function openGame(g, fresh = false) {
     if (!myTurn()) botTurn();
     else if (G.coached) analyze(G.moves.length);
   }
-  preload(['good-0', 'good-1', 'best-0', 'youCapture-0', 'youCapture-1', 'check-0']);
+  preload(['good-0', 'good-1', 'best-0', 'best-1', 'check-0', 'develop-1', 'center-0']);
   waitForYou();
   poll();
 }
@@ -875,6 +882,7 @@ function panelLobby() {
   // the tab bar stays put (so its highlight can glide); only what's under it is drawn again
   let bar = p.querySelector('.seg[data-seg="tabs"]');
   if (!bar) {
+    if (p.querySelector('.game-h')) setTimeout(enterPanel);
     p.innerHTML = `<div class="ph"><div class="tabs seg" data-seg="tabs" data-r="13" role="tablist">${tabs.map((t) => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${tab === t[0]}">${label(t)}</button>`).join('')}</div></div>
       <div class="pb"></div><div class="pf"></div>`;
     bar = p.querySelector('.seg[data-seg="tabs"]');
@@ -1009,8 +1017,15 @@ function signIn() {
 }
 
 // ---------- a game ----------
+function enterPanel() {
+  const p = app.querySelector('.panel');
+  if (!p || document.body.classList.contains('calm')) return;
+  p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter');
+  clearTimeout(enterPanel.t); enterPanel.t = setTimeout(() => p.classList.remove('enter'), 700);
+}
 function renderGame() {
   const node = mountShell();
+  const fromHome = !app.querySelector('.panel .game-h');
   node.classList.add('in-game');
   node.classList.toggle('reviewing', reviewOn);
   closePop();
@@ -1018,6 +1033,7 @@ function renderGame() {
   board.setFlip(G.you === 'b');
   julio?.lookAt(-0.5);
   refresh(true);
+  if (fromHome) enterPanel();
   window.scrollTo(0, 0);
 }
 
@@ -1137,10 +1153,20 @@ function gamePanel() {
   const curEl = pb.querySelector('.mc.cur');
   if (curEl) { const r = curEl.getBoundingClientRect(), q = pb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) pb.scrollTop += r.top - q.top - q.height / 2; }
   else if (cur === n) pb.scrollTop = pb.scrollHeight;
+  // what's new since the last time: the move just played, and verdicts just in
+  if (sheetFor === G.id && n > sheetN) p.querySelector(`.mc[data-ply="${n}"]`)?.classList.add('new');
+  p.querySelectorAll('.mc').forEach((c) => {
+    const vd = c.querySelector('.vd'), k = `${G.id}:${c.dataset.ply}:${vd?.className}`;
+    if (vd && sheetFor === G.id && !vdShown.has(k)) vd.classList.add('vnew');
+    if (vd) vdShown.add(k);
+  });
+  sheetFor = G.id; sheetN = n;
   p.querySelectorAll('[data-do="hint"], [data-do="undo"]').forEach((x) => { x.disabled = !myTurn() || botBusy || viewPly != null; });
   const undo = p.querySelector('[data-do="undo"]');
   if (undo && !G.moves.some((_, i) => turnOf(i) === G.you)) undo.disabled = true;
 }
+let sheetFor = '', sheetN = 0;
+const vdShown = new Set();
 const giveUp = () => (Date.now() - sureAt < 4000 ? 'Really give up?' : 'Give up');
 function actions() {
   const b = (k, label, cls = '', extra = '') => `<button class="btn ${cls}" data-do="${k}" ${extra}><span class="lbl">${label}</span></button>`;
@@ -1322,51 +1348,42 @@ async function playerMove(uci) {
   else poll();
 }
 
-// Julio's take on your move. Resolves when the bot may answer (after he's said his piece,
-// if it was something you should see on the board)
+// Julio's take on your move, like a coach beside you: what it does, or what it gives away,
+// and why (the moves that show it go in a note under his words). Resolves when the bot may
+// answer (after he's said his piece, if it was something you should see on the board)
 async function coachMove(ply, uci, m) {
   const id = G.id;
   const sansNow = sansOf(G.moves);
-  // the special moves get their moment straight away
-  let quick = null;
-  if (m.flags.includes('e')) quick = ['enPassant', {}, 'dance'];
-  else if (m.promotion) quick = m.promotion === 'q' ? ['promote', {}, 'happy'] : ['underpromote', { piece: PIECE_NAMES[m.promotion] }, 'shock'];
   const before = await analyze(ply), after = await analyze(ply + 1);
   if (!G || G.id !== id || G.moves.length > ply + 2) return;
   const j = judge(before?.top, after?.top, uci);
-  if (!j) { if (quick) say(quick[0], quick[1], { mood: quick[2] }); return; }
-  verdicts.set(ply + 1, { kind: j.kind, best: before?.top?.move });
+  const fenBefore = toChess(G.moves.slice(0, ply)).fen();
+  const ex = (() => { try { return explain(fenBefore, uci, before?.top, after?.top, j); } catch { return null; } })() || { key: j?.kind || 'good' };
+  if (!j) { if (['enPassant', 'promote', 'underpromote', 'castle'].includes(ex.key)) say(ex.key, ex.vars, { mood: 'happy' }); return; }
+  verdicts.set(ply + 1, { kind: j.kind, best: before?.top?.move, ex });
   const bestArrow = () => { const b = before?.top?.move; return b && b !== uci ? [{ from: b.slice(0, 2), to: b.slice(2, 4), color: '#3fae74' }] : []; };
-  const c = toChess(G.moves.slice(0, ply + 1));
-  const threat = threatOf(c, after?.top);
-  const threatArrow = () => (threat?.move ? [{ from: threat.move.slice(0, 2), to: threat.move.slice(2, 4), color: '#e2574a' }] : []);
+  const threatArrow = () => (after?.top?.move && ['hung', 'hungMoved', 'allowsMate'].includes(ex.key) ? [{ from: after.top.move.slice(0, 2), to: after.top.move.slice(2, 4), color: '#e2574a' }] : []);
   const show = (list) => { if (!list.length) return; advice = { ply: ply + 1, list }; refresh(false); };
-  // a bad move: Julio says so, points at the board, and the bot waits for him
+  const note = ex.note || '';
+  // a bad move: Julio says what went wrong, points at the board, and the bot waits for him
   if (j.kind === 'blunder' || j.kind === 'mistake' || (j.missedMate && j.kind !== 'best')) {
     show([...bestArrow(), ...threatArrow()]);
-    let talk;
-    if (j.missedMate) talk = say('missedMate', {}, { pri: 2, mood: 'shock' });
-    else if (threat?.mate && j.kind === 'blunder') talk = say('mateThreat', {}, { pri: 2, mood: 'shock' });
-    else if (threat?.piece && chance(0.45)) talk = say('threat', { piece: threat.piece }, { pri: 2, mood: 'wince' });
-    else talk = say(j.kind, {}, { pri: 2, mood: j.kind === 'blunder' ? 'shock' : 'wince' });
-    return Promise.race([talk, sleep(5500)]);
+    return Promise.race([say(ex.key, ex.vars, { pri: 2, mood: j.kind === 'blunder' ? 'shock' : 'wince', note }), sleep(7000)]);
   }
   if (j.kind === 'inaccuracy') {
     show(bestArrow());
-    if (quick) { say(quick[0], quick[1], { mood: quick[2] }); return; }
-    return Promise.race([say('inaccuracy', {}, { pri: 1, mood: 'think' }), sleep(4500)]);
+    return Promise.race([say(ex.key, ex.vars, { pri: 1, mood: 'think', note }), sleep(5500)]);
   }
-  // a good one
-  if (quick) { say(quick[0], quick[1], { pri: 2, mood: quick[2] }); return; }
+  // a good one: the opening's name the first time it's clear, then what the move does
   const op = openingOf(sansNow);
-  const san = m.san;
-  if (op && op !== lastOpening && ply < 14) { lastOpening = op; say('opening', { opening: op }, { mood: 'nod' }); }
-  else if (san.includes('+') && chance(0.7)) say('check', {}, { mood: 'happy' });
-  else if (m.captured === 'q') say('youCaptureQueen', {}, { pri: 2, mood: 'dance' });
-  else if (m.flags.includes('k') || m.flags.includes('q')) say('castle', {}, { mood: 'nod' });
-  else if (m.captured && chance(0.4)) say('youCapture', {}, { pri: 0, mood: 'nod' });
-  else if (j.kind === 'best' && chance(0.55)) say('best', {}, { pri: 0, mood: chance(0.5) ? 'happy' : 'nod' });
-  else if (j.kind === 'good' && chance(0.3)) say('good', {}, { pri: 0, mood: 'nod' });
+  if (op && op !== lastOpening && ply < 14) { lastOpening = op; say('opening', { opening: op }, { mood: 'nod' }); return; }
+  const k = ex.key;
+  const always = ['wins', 'fork', 'castle', 'checkWins', 'threatens', 'promote', 'underpromote', 'enPassant'];
+  if (always.includes(k)) say(k, ex.vars, { pri: 1, mood: k === 'fork' || k === 'wins' || k === 'enPassant' ? 'dance' : 'happy', note });
+  else if (['develop', 'center', 'earlyQueen'].includes(k) && chance(k === 'earlyQueen' ? 0.8 : 0.45)) say(k, ex.vars, { pri: 0, mood: k === 'earlyQueen' ? 'think' : 'nod' });
+  else if (k === 'check' && chance(0.5)) say('check', {}, { pri: 0, mood: 'happy' });
+  else if (k === 'best' && chance(0.4)) say('best', {}, { pri: 0, mood: chance(0.5) ? 'happy' : 'nod' });
+  else if (k === 'good' && chance(0.2)) say('good', {}, { pri: 0, mood: 'nod' });
   else julio?.react('nod');
 }
 
@@ -1393,19 +1410,25 @@ async function botTurn() {
   waitForYou();
   if (G.state === 'over') { sayEnd(); return; }
   if (!G.coached) return;
-  // what Julio thinks of that
-  if (m?.captured === 'q') say('loseQueen', {}, { pri: 2, mood: 'shock' });
-  else if (C.inCheck() && chance(0.6)) say('inCheck', {}, { pri: 1, mood: 'shock' });
-  else if (m?.captured && chance(0.35)) say('theyCapture', {}, { pri: 0, mood: 'wince' });
-  // did the bot just leave something? (only worth a nudge if you weren't already winning)
+  // what Julio thinks of that, and whether you're in trouble or they slipped
+  let spoke = false;
+  if (m?.captured === 'q') { say('loseQueen', {}, { pri: 2, mood: 'shock' }); spoke = true; }
   const now = await analyze(ply + 1), was = await analyze(ply);
   if (!G || G.id !== id || G.moves.length !== ply + 1) return;
   const j = judge(was?.top, now?.top, uci);
   verdicts.set(ply + 1, j ? { kind: j.kind, best: was?.top?.move } : undefined);
-  if (j && (j.kind === 'blunder' || j.kind === 'mistake') && j.now < 75 && 100 - j.now > 62 && j.was > 35) {
-    say('freebie', {}, { pri: 1, mood: 'think' });
-    sound('nudge');
+  const fen = C.fen();
+  // they left something: say what, not where (finding it is the fun part)
+  if (j && (j.kind === 'blunder' || j.kind === 'mistake') && j.now < 75 && j.was > 30) {
+    const g = (() => { try { return gift(fen, now?.top); } catch { return null; } })();
+    if (g) { say('freebie', g, { pri: 1, mood: 'think' }); sound('nudge'); return; }
   }
+  if (spoke) return;
+  if (now?.top?.mate != null && now.top.mate < 0 && now.top.mate >= -2) { say('mateThreat', {}, { pri: 2, mood: 'shock' }); return; }
+  const d = (() => { try { return danger(fen); } catch { return null; } })();
+  if (d && d.square !== lastDanger) { lastDanger = d.square; say('underAttack', { piece: d.piece }, { pri: 1, mood: 'wince', note: `Your ${d.piece} on ${d.square} can be taken.` }); return; }
+  if (C.inCheck() && chance(0.5)) say('inCheck', {}, { pri: 1, mood: 'shock' });
+  else if (m?.captured && chance(0.3)) say('theyCapture', {}, { pri: 0, mood: 'wince' });
 }
 
 async function giveHint() {
@@ -1487,7 +1510,9 @@ async function startReview() {
     if (after?.over) j = { kind: after.mate === 0 ? 'best' : 'good', loss: 0 };
     else j = judge(before?.over ? null : before, after, G.moves[i]);
     if (!j) continue;
-    verdicts.set(i + 1, { kind: j.kind, best: before?.move, loss: j.loss });
+    let ex = null;
+    if (turnOf(i) === G.you && ['inaccuracy', 'mistake', 'blunder'].includes(j.kind)) { try { ex = explain(toChess(G.moves.slice(0, i)).fen(), G.moves[i], before, after?.over ? null : after, j); } catch { /* just the verdict */ } }
+    verdicts.set(i + 1, { kind: j.kind, best: before?.move, loss: j.loss, ex });
     losses[turnOf(i)].push(j.loss);
   }
   const avg = (a) => (a.length ? Math.round(a.reduce((s, l) => s + accOf(l), 0) / a.length) : 100);
@@ -1518,7 +1543,7 @@ function keyMoment(k) {
   overShown = G.id;
   sound('move', { dist: 1 });
   refresh(true);
-  say(v.kind, {}, { pri: 2, mood: v.kind === 'blunder' ? 'shock' : 'think' });
+  say(v.ex?.key || v.kind, v.ex?.vars || {}, { pri: 2, mood: v.kind === 'blunder' ? 'shock' : 'think', note: v.ex?.note || '' });
 }
 
 // ---- looking back (the arrows under the moves, or the arrow keys) ----

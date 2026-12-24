@@ -200,7 +200,9 @@
   .coachbox { flex: none; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: 4px; height: 172px; }
   .coachbox .jbox { grid-column: 1; grid-row: 1; height: 172px; }
   .coachbox .bubble-wrap { grid-column: 2; grid-row: 1; margin-left: 10px; }
-  .coachbox .bubble { font-size: 15.5px; line-height: 1.36; padding: 12px 14px 13px; min-height: 0; max-height: 128px; overflow: hidden; }
+  .coachbox .bubble { font-size: 15.5px; line-height: 1.36; padding: 12px 14px 13px; min-height: 0; max-height: 172px; overflow: hidden; }
+  .bubble .note-line { display: block; margin-top: 7px; padding-top: 7px; border-top: 1px solid rgb(42 29 18 / .1); font-size: 13.5px; line-height: 1.35; color: var(--ink-2); animation: rise .3s var(--ease); }
+  .bubble .note-line[hidden] { display: none; }
   .coachbox .bubble.has-mute { padding-right: 38px; }
   .coachbox .mute { right: 5px; top: 5px; }
   .coachbox .tail { left: -15px; bottom: auto; top: calc(50% - 9px); transform: rotate(90deg); }
