@@ -692,7 +692,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
               )}
             </AnimatePresence>
           </div>
-          <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>
+          <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} inGame /></span>
         </div>
       </motion.header>
 

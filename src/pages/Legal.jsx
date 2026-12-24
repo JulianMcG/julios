@@ -9,7 +9,7 @@ import Contact from './Contact.jsx';
 import Head from './LegalHead.jsx';
 import { GlidePills } from '../components/PillGlide.jsx';
 
-const UPDATED = 'December 23, 2026';
+const UPDATED = 'December 24, 2026';
 
 // a box of rows, like the panel's settings
 const Rows = ({ items }) => (
@@ -76,6 +76,7 @@ const DOCS = {
           ['Your friends', 'Requests, who you’ve blocked, and your notifications'],
           ['Whether you’re online, and what you’re playing', 'So friends can see it, if you let them'],
           ['Your Julio’s Emulator saves', 'Never the games themselves'],
+          ['Your Julio’s Chess games', 'The moves, who played and how it ended, so you can pick a game back up and see your record'],
           ['Which games you open from a search', 'Never the words you type, and only for about a week, to show what people are searching for'],
         ]} />
         <p>If you continue with Google, it’s only used to confirm who you are. We never see your Google password.</p>
@@ -85,6 +86,10 @@ const DOCS = {
         <p>If you’re signed in, your saves are kept with your account so they follow you to other devices: the saves you make in the Saves menu, with a picture of that moment, and the save the game makes itself. Each game’s saves are filed under a code worked out from its file, so the same game finds them on another device. The code can’t be turned back into the game. Signed out, your saves stay in your browser.</p>
         <p>Deleting a save in the Saves menu deletes it from your account too, and deleting your account deletes all of them. Only you can see your saves.</p>
         <p>To find a game’s box art, the emulator looks up its name in a public picture library on GitHub. The emulator itself loads from EmulatorJS, an open-source project, and some of its parts from jsDelivr. Like any site, these see your internet address when they send something to your browser.</p>
+      </>],
+      ['Julio’s Chess', <>
+        <p>Signed in, your chess games are kept with your account: the moves, who played each side, how the game ended, and how many hints and take-backs you used against the bots. Your friend sees the games you play with them, and nobody else does. Unfinished games against the bots are deleted after 60 days, and challenges nobody answered after 14 days. Deleting your account deletes all of them.</p>
+        <p>Signed out, your games against the bots stay in your browser. The bots, and Julio’s coaching, run in your browser too: your moves aren’t sent anywhere to be worked out.</p>
       </>],
       ['When you write to us', <>
         <p>When you use <b>Report a problem</b> or <b>Contact us</b>, we get an email with what you sent, which game it was about, your username if you’re signed in, your kind of browser, and your rough location (like the city). Your internet address isn’t kept with it.</p>

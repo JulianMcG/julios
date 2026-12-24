@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { DEVS, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../src/names.js';
 import { SAVED } from '../src/merge.js';
 import { Oops, publishGames, toGitHub } from './_publish.js';
+import { Chess } from 'chess.js';
 
 const MAX_BODY = 2_000_000;       // room for the two uploaded pictures
 const MAX_GAME = 4_000_000;       // or a game (Vercel takes a little more than this)
@@ -214,6 +215,20 @@ async function makeTable(q) {
     game text, body jsonb not null, mailed boolean not null default false
   )`;
   await q`create index if not exists inbox_at on inbox (at)`;
+  // Julio's Chess: one row a game, against a friend or one of the bots. A side with no
+  // player is the bot's. The moves are kept as written (e2e4 e7e5 …), and checked here.
+  await q`create table if not exists chess_games (
+    id text primary key,
+    white text references players (user_id) on delete cascade,
+    black text references players (user_id) on delete cascade,
+    bot text, moves text not null default '', state text not null,
+    result text, why text, asked_by text, draw text,
+    coached boolean not null default false, hints integer not null default 0, undos integer not null default 0,
+    at timestamptz not null default now(), moved timestamptz not null default now(),
+    v integer not null default 0
+  )`;
+  await q`create index if not exists chess_white on chess_games (white)`;
+  await q`create index if not exists chess_black on chess_games (black)`;
 }
 
 // ---- Report a problem and Contact us: each one is an email to Julian, by Resend
@@ -682,6 +697,201 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
     async clear(q, me, { id = null }) { await q`delete from notices where user_id = ${me} and (${id === null ? null : String(id)}::text is null or id::text = ${id === null ? null : String(id)}::text)`; },
   };
 
+  // ---- Julio's Chess. Like friends, people only go by their username; ids stay here. ----
+  const BOTS = ['pebble', 'biscuit', 'marlowe', 'vesper', 'atlas', 'julio'];
+  const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+  const CHESS_GAME = /^[a-z0-9]{12}$/;
+  // the game so far, for chess.js (moves as written: e2e4 e7e5 …)
+  const board = (moves) => {
+    const c = new Chess();
+    for (const m of moves) c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+    return c;
+  };
+  // is it over? [result, why] or null
+  const ending = (c) => {
+    if (c.isCheckmate()) return [c.turn() === 'w' ? '0-1' : '1-0', 'checkmate'];
+    if (c.isStalemate()) return ['1/2-1/2', 'stalemate'];
+    if (c.isInsufficientMaterial()) return ['1/2-1/2', 'material'];
+    if (c.isThreefoldRepetition()) return ['1/2-1/2', 'repetition'];
+    if (c.isDrawByFiftyMoves()) return ['1/2-1/2', 'fifty'];
+    return null;
+  };
+  const chessRows = (q, where) => q`
+    select g.*, w.username as wname, b.username as bname,
+      case when w.data->'avatar'->>'game' is not null then jsonb_build_object('game', w.data->'avatar'->>'game')
+        when w.data->'avatar'->>'own' = 'true' and w.data->>'ownAvatar' is not null then jsonb_build_object('own', left(md5(w.data->>'ownAvatar'), 12)) end as wavatar,
+      case when b.data->'avatar'->>'game' is not null then jsonb_build_object('game', b.data->'avatar'->>'game')
+        when b.data->'avatar'->>'own' = 'true' and b.data->>'ownAvatar' is not null then jsonb_build_object('own', left(md5(b.data->>'ownAvatar'), 12)) end as bavatar,
+      floor(extract(epoch from now() - g.moved))::int as ago
+    from chess_games g left join players w on w.user_id = g.white left join players b on b.user_id = g.black
+    where ${where}`;
+  // what a player may see of a game: no ids, only names (and whose side is whose)
+  const chessView = (g, me) => {
+    const you = g.white === me ? 'w' : g.black === me ? 'b' : null;
+    const side = (id, name, avatar) => (id ? { name: name || 'Someone', avatar: avatar || null } : { bot: g.bot });
+    const who = (id) => (id === g.white ? 'w' : id === g.black ? 'b' : null);
+    return {
+      id: g.id, you, white: side(g.white, g.wname, g.wavatar), black: side(g.black, g.bname, g.bavatar),
+      moves: g.moves ? g.moves.split(' ') : [], state: g.state, result: g.result, why: g.why,
+      asked: who(g.asked_by), draw: who(g.draw), bot: g.bot, coached: g.coached, hints: g.hints, undos: g.undos, ago: g.ago, v: g.v,
+    };
+  };
+  const oneGame = async (q, me, id) => {
+    if (typeof id !== 'string' || !CHESS_GAME.test(id)) return null;
+    const [g] = await chessRows(q, q`g.id = ${id} and (g.white = ${me} or g.black = ${me})`);
+    return g || null;
+  };
+  const newChessId = () => randomBytes(9).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '').padEnd(12, '0').slice(0, 12);
+  const friendsWith = async (q, me, them) => (await q`select 1 from friends where accepted and ((from_id = ${me} and to_id = ${them}) or (from_id = ${them} and to_id = ${me}))`).length > 0;
+  const blockedBetween = async (q, me, them) => (await q`select 1 from blocks where (by_id = ${me} and who_id = ${them}) or (by_id = ${them} and who_id = ${me})`).length > 0;
+  // a changed game, saved only over the version it was changed from (else someone got in first)
+  const putGame = async (q, g, set) => {
+    const rows = await q`update chess_games set
+        moves = ${set.moves ?? g.moves}, state = ${set.state ?? g.state}, result = ${set.result === undefined ? g.result : set.result},
+        why = ${set.why === undefined ? g.why : set.why}, draw = ${set.draw === undefined ? g.draw : set.draw},
+        hints = ${set.hints ?? g.hints}, undos = ${set.undos ?? g.undos},
+        moved = case when ${!!set.touch} then now() else moved end, v = v + 1
+      where id = ${g.id} and v = ${g.v} returning id`;
+    return rows.length > 0;
+  };
+  // each gives back what went wrong, or nothing; out.game: the game it made or changed
+  const playing = {
+    // a new game against one of the bots. color: 'w', 'b' or 'random'
+    async bot(q, me, { bot, color, coached = true }, out) {
+      if (!BOTS.includes(bot)) return 'Pick a bot.';
+      const side = color === 'w' || color === 'b' ? color : Math.random() < 0.5 ? 'w' : 'b';
+      const id = newChessId();
+      await q`insert into chess_games (id, white, black, bot, state, coached) values (${id}, ${side === 'w' ? me : null}, ${side === 'b' ? me : null}, ${bot}, 'on', ${!!coached})`;
+      // (only your few latest unfinished bot games wait for you)
+      await q`delete from chess_games where id in (select id from chess_games where bot is not null and state = 'on' and (white = ${me} or black = ${me}) order by moved desc offset 6)`;
+      out.game = await oneGame(q, me, id);
+    },
+    // ask a friend for a game: it waits for them in Julio's Chess, and they get an invite
+    async challenge(q, me, { name, color }, out) {
+      const them = await find(q, name);
+      if (!them || them.id === me) return 'Nobody has that username.';
+      if (!(await friendsWith(q, me, them.id)) || await blockedBetween(q, me, them.id)) return 'You’re not friends yet.';
+      if (await tries(q, `chess ${me}`) > 40) return 'That’s a lot of games. Wait a bit.';
+      const [{ n }] = await q`select count(*)::int as n from chess_games where bot is null and state <> 'over' and (white = ${me} or black = ${me})`;
+      if (n >= 30) return 'You have a lot of games going. Finish a few first.';
+      // (a new ask takes the place of one still waiting between you two)
+      await q`delete from chess_games where state = 'asked' and asked_by = ${me} and (white = ${them.id} or black = ${them.id})`;
+      const side = color === 'w' || color === 'b' ? color : Math.random() < 0.5 ? 'w' : 'b';
+      const id = newChessId();
+      await q`insert into chess_games (id, white, black, state, asked_by) values (${id}, ${side === 'w' ? me : them.id}, ${side === 'w' ? them.id : me}, 'asked', ${me})`;
+      await q`delete from notices where user_id = ${them.id} and ((from_id = ${me} and kind = 'invite') or at < now() - interval '30 days')`;
+      await tell(q, them.id, me, 'invite', 'julios-chess');
+      out.game = await oneGame(q, me, id);
+    },
+    // yes or no to a friend's game
+    async answer(q, me, { id, yes }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || g.state !== 'asked') return 'That game is gone.';
+      if (g.asked_by === me) return 'Wait for them to say yes.';
+      if (!yes) { await q`delete from chess_games where id = ${g.id}`; return; }
+      if (!(await putGame(q, g, { state: 'on', touch: true }))) return 'Something changed. Try again.';
+      out.game = await oneGame(q, me, g.id);
+    },
+    // ply: how many moves the game had when you moved (so a move can't land twice)
+    async move(q, me, { id, move, ply }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g) return 'That game is gone.';
+      if (g.state !== 'on') { out.game = g; return 'That game isn’t going.'; }
+      const moves = g.moves ? g.moves.split(' ') : [];
+      if (ply !== moves.length) { out.game = g; return 'The game moved on. Here it is now.'; }
+      if (typeof move !== 'string' || !UCI.test(move)) return 'That isn’t a move.';
+      let c;
+      try { c = board(moves); } catch { return 'This game can’t go on.'; }
+      const turn = c.turn() === 'w' ? g.white : g.black;
+      // (against a bot, your page plays the bot's moves too)
+      if (!g.bot && turn !== me) { out.game = g; return 'It’s their move.'; }
+      try { c.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] }); } catch { out.game = g; return 'That move isn’t allowed.'; }
+      const over = ending(c);
+      // moving turns down a draw they offered
+      const ok = await putGame(q, g, { moves: [...moves, move].join(' '), draw: null, touch: true, ...(over ? { state: 'over', result: over[0], why: over[1] } : null) });
+      out.game = await oneGame(q, me, g.id);
+      if (!ok) return 'The game moved on. Here it is now.';
+    },
+    async resign(q, me, { id }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || g.state === 'over') return 'That game isn’t going.';
+      if (g.state === 'asked') { await q`delete from chess_games where id = ${g.id}`; return; }
+      if (!(await putGame(q, g, { state: 'over', result: g.white === me ? '0-1' : '1-0', why: 'resigned', draw: null, touch: true }))) return 'Something changed. Try again.';
+      out.game = await oneGame(q, me, g.id);
+    },
+    // offer a draw, or take theirs
+    async draw(q, me, { id }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || g.state !== 'on' || g.bot) return 'That game isn’t going.';
+      const theirs = g.draw && g.draw !== me;
+      if (!(await putGame(q, g, theirs ? { state: 'over', result: '1/2-1/2', why: 'agreed', draw: null, touch: true } : { draw: me }))) return 'Something changed. Try again.';
+      out.game = await oneGame(q, me, g.id);
+    },
+    async nodraw(q, me, { id }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || !g.draw || g.draw === me) return;
+      await putGame(q, g, { draw: null });
+      out.game = await oneGame(q, me, g.id);
+    },
+    // a game that's barely started (or a bot game) can go without counting
+    async abort(q, me, { id }) {
+      const g = await oneGame(q, me, id);
+      if (!g) return;
+      const n = g.moves ? g.moves.split(' ').length : 0;
+      if (g.state === 'over') return 'That game is over.';
+      if (!g.bot && g.state === 'on' && n >= 2) return 'It’s too late to call it off. You can resign.';
+      await q`delete from chess_games where id = ${g.id}`;
+    },
+    // against a bot, with Julio coaching: take your last move back
+    async undo(q, me, { id, ply }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || !g.bot || g.state !== 'on') return 'You can only take moves back against a bot.';
+      const moves = g.moves ? g.moves.split(' ') : [];
+      if (ply !== moves.length) { out.game = g; return 'The game moved on. Here it is now.'; }
+      const mine = g.white === me ? 0 : 1;
+      // back to the last time it was your move, before your last move
+      let n = moves.length - 1;
+      while (n >= 0 && n % 2 !== mine) n--;
+      if (n < 0) return 'Nothing to take back.';
+      if (!(await putGame(q, g, { moves: moves.slice(0, n).join(' '), undos: g.undos + 1, touch: true }))) return 'Something changed. Try again.';
+      out.game = await oneGame(q, me, g.id);
+    },
+    async hint(q, me, { id }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || !g.bot || g.state !== 'on') return 'Julio only gives hints against a bot.';
+      await putGame(q, g, { hints: g.hints + 1 });
+      out.game = await oneGame(q, me, g.id);
+    },
+    // the same again, sides swapped
+    async rematch(q, me, { id }, out) {
+      const g = await oneGame(q, me, id);
+      if (!g || g.state !== 'over') return 'That game isn’t over.';
+      const was = g.white === me ? 'w' : 'b', next = was === 'w' ? 'b' : 'w';
+      if (g.bot) return playing.bot(q, me, { bot: g.bot, color: next, coached: g.coached }, out);
+      const them = g.white === me ? g.bname : g.wname;
+      return playing.challenge(q, me, { name: them, color: next }, out);
+    },
+  };
+  // your games, your friends and how you've done, for Julio's Chess's first screen
+  const chessHome = async (q, me) => {
+    const [rows, people, [mine], record] = await Promise.all([
+      chessRows(q, q`(g.white = ${me} or g.black = ${me}) and (g.state <> 'over' or g.moved > now() - interval '30 days') order by g.moved desc limit 40`),
+      circle(q, me),
+      q`select username as name from players where user_id = ${me}`,
+      q`select coalesce(bot, '') as bot,
+          count(*) filter (where (result = '1-0' and white = ${me}) or (result = '0-1' and black = ${me}))::int as won,
+          count(*) filter (where (result = '0-1' and white = ${me}) or (result = '1-0' and black = ${me}))::int as lost,
+          count(*) filter (where result = '1/2-1/2')::int as drawn
+        from chess_games where state = 'over' and (white = ${me} or black = ${me}) group by coalesce(bot, '')`,
+    ]);
+    if (Math.random() < 0.01) await q`delete from chess_games where (state = 'asked' and at < now() - interval '14 days') or (bot is not null and state = 'on' and moved < now() - interval '60 days')`;
+    return {
+      me: mine?.name || null, games: rows.map((g) => chessView(g, me)),
+      friends: people.friends.map(({ name, avatar, online, game }) => ({ name, avatar, online, playing: game === 'julios-chess' })),
+      record: Object.fromEntries(record.map((r) => [r.bot || 'friends', { won: r.won, lost: r.lost, drawn: r.drawn }])),
+    };
+  };
+
   return {
     friends: guard(async (q, me, body) => {
       if (!Object.hasOwn(befriend, body.do)) return reply({ error: 'Bad request.' }, 400);
@@ -691,6 +901,23 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       if (body.do === 'profile' || body.do === 'look') return reply(oops ? { error: oops } : out, oops ? 400 : 200);
       return reply({ ...(await circle(q, me)), ...(oops ? { error: oops } : null) }, oops ? 400 : 200);
     }),
+
+    // Julio's Chess. GET: your games, friends and record, or one game (?id=, and ?v= to hear
+    // only when it changed). POST { do: … }: start, answer, move, resign, draw and the rest.
+    chess: guard(async (q, me, body, req) => {
+      if (!body) {
+        const ask = new URL(req.url).searchParams;
+        if (!ask.get('id')) return reply(await chessHome(q, me));
+        const g = await oneGame(q, me, ask.get('id'));
+        if (!g) return reply({ error: 'That game is gone.' }, 404);
+        return reply(String(g.v) === ask.get('v') ? { same: true } : { game: chessView(g, me) });
+      }
+      if (!Object.hasOwn(playing, body.do)) return reply({ error: 'Bad request.' }, 400);
+      const out = {};
+      const oops = await playing[body.do](q, me, body, out);
+      const game = out.game ? chessView(out.game, me) : undefined;
+      return reply(oops ? { error: oops, game } : { game }, oops ? (game ? 409 : 400) : 200);
+    }, false, 20_000),
 
     // an uploaded picture (or banner: `k`), for friends, and either side of a request. (`v` changes when it does, so it keeps for good)
     picture: guard(async (q, me, body, req) => {

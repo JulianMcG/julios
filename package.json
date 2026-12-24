@@ -17,6 +17,7 @@
     "@lisse/core": "^0.7.3",
     "@lisse/react": "^0.7.3",
     "@neondatabase/serverless": "^1.2.2",
+    "chess.js": "^1.4.0",
     "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

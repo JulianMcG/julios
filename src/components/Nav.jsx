@@ -347,7 +347,10 @@ export default function Nav({ active, position }) {
 
 // Your picture, or a Sign up button if you don't have an account. Either opens the panel.
 let asked = false;
-export function ProfileButton({ size = 44, main = false }) {
+// (`inGame`: the one in the player's bar, which a game page of Julio's own can open, like
+// Julio's Chess's Sign in, with a 'julios:game-sign-in' event on this window)
+export const GAME_SIGN_IN = 'julios:game-sign-in';
+export function ProfileButton({ size = 44, main = false, inGame = false }) {
   const [open, setOpen] = useState(false);
   const user = useStore((s) => s.user);
   const { claim } = useAccount();
@@ -364,6 +367,12 @@ export function ProfileButton({ size = 44, main = false }) {
     window.addEventListener(SIGN_UP, go);
     return () => window.removeEventListener(SIGN_UP, go);
   }, [main]);
+  useEffect(() => {
+    if (!inGame) return undefined;
+    const go = () => setOpen(true);
+    window.addEventListener(GAME_SIGN_IN, go);
+    return () => window.removeEventListener(GAME_SIGN_IN, go);
+  }, [inGame]);
   return (
     <div className="profile">
       {user ? (
