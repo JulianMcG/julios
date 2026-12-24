@@ -610,7 +610,9 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
             fade={closing ? CLOSE_MS : OPEN_MS}
             // the page's stroke while it stands in for the page's nav; with the game's
             // ambient light on, the controls' glass look
-            border={asPage && light ? '#e3e3e8' : glow ? '#ffffff' : '#202228'}
+            // (going back to the page, it takes the page nav's own edge: in dark mode that's
+            // the dark one, never the ambient white at full strength)
+            border={asPage ? (light ? '#e3e3e8' : '#202228') : glow ? '#ffffff' : '#202228'}
             borderOpacity={asPage ? 1 : glow ? 0.05 : 1}
             onSelect={(it) => (it.id === 'search' ? setSpot(true) : onNavigate(it.path))} />
         ) : (

@@ -96,8 +96,10 @@ function useCorners(ref, corners, effects, fade = 0) {
     const t0 = performance.now();
     const step = (now) => {
       const k = Math.min(1, (now - t0) / fade), e = cssEase(k);   // CSS's own 'ease', like the colours fading beside it
-      const mix = a.map((v, i) => Math.round(v + (b[i] - v) * e));
+      // mixed as the colour actually seen: weighted by each end's opacity, so a faint
+      // white edge turning into a solid dark one never passes through a bright grey
       const op = from.opacity + (to.opacity - from.opacity) * e;
+      const mix = a.map((v, i) => Math.round((v * from.opacity * (1 - e) + b[i] * to.opacity * e) / (op || 1)));
       opts.current = { corners: opts.current.corners, effects: { ...effects, innerBorder: { ...to, color: `rgb(${mix.join(',')})`, opacity: op } } };
       draw(s, true);
       if (k < 1) raf = requestAnimationFrame(step);
