@@ -1051,7 +1051,7 @@ async function review() {
   if (counts.mistake) parts.push(`${counts.mistake} mistake${counts.mistake > 1 ? 's' : ''}`);
   if (counts.inaccuracy) parts.push(`${counts.inaccuracy} inaccurac${counts.inaccuracy > 1 ? 'ies' : 'y'}`);
   let text;
-  if (!parts.length) text = `No real mistakes from you. ${counts.best} of your moves were exactly what I’d play.`;
+  if (!parts.length) text = n < 10 ? 'Short one. Nothing I’d call a mistake from you.' : `No real mistakes from you. ${counts.best === 1 ? '1 of your moves was' : `${counts.best} of your moves were`} exactly what I’d play.`;
   else {
     text = `You had ${parts.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
     if (worst && worst.loss >= 14) {
@@ -1061,7 +1061,7 @@ async function review() {
       text += ` The big one was ${Math.ceil(worst.ply / 2)}${worst.ply % 2 ? '.' : '…'} ${sans[worst.ply - 1]}. ${bestSan} was better.`;
     }
   }
-  coach(text, null, worst ? `<button class="btn small" data-r="pill" data-jump="${worst.ply}"><span class="lbl">Show me</span></button>` : '');
+  coach(text, null, worst && worst.loss >= 14 ? `<button class="btn small" data-r="pill" data-jump="${worst.ply}"><span class="lbl">Show me</span></button>` : '');
   refresh(false);
 }
 
