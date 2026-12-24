@@ -11,10 +11,18 @@ import { VERIFIED } from '../names.js';
 // The hook clips the element itself (no wrapper box). Automatic outlines are off;
 // pass `border` to draw a hairline that follows the squircle. `radius` can also be
 // one for each corner: { topLeft, topRight, bottomRight, bottomLeft }.
-export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border, borderOpacity = 1, as: Tag = 'div', ...rest }, outer) {
+// With Higher contrast on, every squircle gets an outline, like iOS's Increase Contrast:
+// the colour of the text around it (white on dark, black on light), a little see-through.
+// (`stroke={false}` leaves one bare; the game icons keep their own hairline, made stronger.)
+export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 0.6, border: own, borderOpacity: ownOpacity = 1, ring, stroke = true, fade = 0, as: Tag = 'div', ...rest }, outer) {
   const ref = useRef(null);
+  const hc = useStore((s) => s.contrast) && stroke;
+  const border = hc && own !== 'currentColor' ? 'currentColor' : own;
+  const borderOpacity = hc && own !== 'currentColor' ? 0.55 : ownOpacity;
   const corners = typeof radius === 'number' ? { radius, smoothing } : Object.fromEntries(Object.entries(radius).map(([k, n]) => [k, { radius: n, smoothing }]));
-  useCorners(ref, corners, border ? { innerBorder: { width: 1, color: border, opacity: borderOpacity } } : undefined);
+  // `ring`: a second hairline just outside the shape ({ color, opacity, width })
+  const fx = border || ring ? { ...(border && { innerBorder: { width: 1, color: border, opacity: borderOpacity } }), ...(ring && { outerBorder: { width: 1, ...ring } }) } : undefined;
+  useCorners(ref, corners, fx, fade);
   const outerRef = useRef(outer);
   outerRef.current = outer;
   const setRef = useCallback((el) => {
@@ -32,7 +40,7 @@ export const Squircle = forwardRef(function Squircle({ radius = 12, smoothing = 
 // drawing with Lisse's own parts, but only measures when the size really changes
 // (Lisse's shared resize watcher, which reads everything first and then writes)
 // and redraws from that measurement when the corners or the stroke change.
-function useCorners(ref, corners, effects) {
+function useCorners(ref, corners, effects, fade = 0) {
   const key = JSON.stringify(corners) + '|' + JSON.stringify(effects ?? null);
   const opts = useRef({ corners, effects });
   opts.current = { corners, effects };
@@ -71,9 +79,44 @@ function useCorners(ref, corners, effects) {
       st.current = null;
     };
   }, [ref, !!effects]); // eslint-disable-line react-hooks/exhaustive-deps
-  // new corners or a new stroke colour: redraw at the size already measured
-  useLayoutEffect(() => { if (st.current) draw(st.current, true); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // new corners or a new stroke colour: redraw at the size already measured. With `fade`
+  // (ms), a stroke that only changes colour, from one hex colour to another (as the game
+  // bar's pill does as a game opens from the light page), fades over that time with the
+  // pill's background, rather than snapping: Lisse sets it as an SVG attribute, which CSS
+  // can't fade.
+  const was = useRef(effects);
+  useLayoutEffect(() => {
+    const s = st.current;
+    const from = was.current?.innerBorder, to = effects?.innerBorder;
+    was.current = effects;
+    if (!s) return undefined;
+    const a = hex(from?.color), b = hex(to?.color);
+    if (!fade || !a || !b || (a.join() === b.join() && from.opacity === to.opacity) || from.width !== to.width || matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(s, true); return undefined; }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / fade), e = cssEase(k);   // CSS's own 'ease', like the colours fading beside it
+      // mixed as the colour actually seen: weighted by each end's opacity, so a faint
+      // white edge turning into a solid dark one never passes through a bright grey
+      const op = from.opacity + (to.opacity - from.opacity) * e;
+      const mix = a.map((v, i) => Math.round((v * from.opacity * (1 - e) + b[i] * to.opacity * e) / (op || 1)));
+      opts.current = { corners: opts.current.corners, effects: { ...effects, innerBorder: { ...to, color: `rgb(${mix.join(',')})`, opacity: op } } };
+      draw(s, true);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else { opts.current = { corners: opts.current.corners, effects }; draw(s, true); }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+// CSS's 'ease' curve, cubic-bezier(0.25, 0.1, 0.25, 1): the progress at time t (0 to 1)
+function cssEase(t) {
+  const bez = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 24; i++) { u = (lo + hi) / 2; if (bez(0.25, 0.25, u) < t) lo = u; else hi = u; }
+  return bez(0.1, 1, u);
+}
+const hex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null);
 
 export function Icon({ icon, size = 20, stroke = 1.8, ...rest }) {
   return <HugeiconsIcon icon={icon} size={size} strokeWidth={stroke} color="currentColor" {...rest} />;

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, frame, cancelFrame } from 'motion/react';
-import { Search01Icon, CompassIcon } from '@hugeicons/core-free-icons';
+import { CompassIcon } from '@hugeicons/core-free-icons';
 import GradualBlur from './GradualBlur.jsx';
 // Favorites bubble (src/components/Favorites.jsx) is switched off for now.
 import { Avatar, Icon, Logo, LogoMark, Squircle } from './ui.jsx';
@@ -40,19 +40,26 @@ const CompassFilled = [
 // door, stem, needle) and look small. So in the sidebar Home and the compass are
 // drawn a little larger and Search a little smaller (sideSize), and even() keeps
 // every line the same thickness on screen whatever the size.
-const even = (stroke, it) => stroke * 21 / (it.sideSize || 21);
+export const even = (stroke, it) => stroke * 21 / (it.sideSize || 21);
+
+// Hugeicons' search-01 as one shape: its ring and handle in a single path, so where they
+// meet the line is drawn once (as two paths, a see-through colour, like the game bar's,
+// showed the overlap darker)
+export const SearchIcon = [['path', { key: '0', d: 'M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11ZM17 17L21 21', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }]];
+// beside the nav's words it's a little bolder, to match their weight
+export const SEARCH_STROKE = 2.1;
 
 export function navItems(user) {
   return [
     ...(user ? [{ id: 'foryou', label: 'For You', path: '/', sideIcon: Home07Line, sideOn: { icon: Home07Filled }, sideSize: 22.5 }] : []),
     { id: 'explore', label: 'Explore', path: '/explore', sideIcon: CompassIcon, sideOn: { icon: CompassFilled, stroke: 0 }, sideSize: 22.5 },
-    { id: 'search', label: 'Search', path: '/search', icon: Search01Icon, sideOn: { stroke: 2.4 }, sideSize: 20 },   // selected: bolder, not filled
+    { id: 'search', label: 'Search', path: '/search', icon: SearchIcon, sideOn: { stroke: 2.4 }, sideSize: 20 },   // selected: bolder, not filled
   ];
 }
 
 // The sidebar's tab pill: icons only; rest the pointer on it for a moment and it
 // widens to show each page's name under its icon (like a tab bar).
-export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', border = '#202228', borderOpacity = 1, collapse = false }) {
+export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', border = '#202228', borderOpacity = 1, collapse = false, fade = 0 }) {
   const [open, setWide] = useState(false);
   // `collapse`: the player is closing. The tabs fold shut at once (no animation,
   // no nudge) so the icons glide from where they'll really be into the page nav.
@@ -69,6 +76,14 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
   });
   const nav = glide.ref;
   const shown = glide.held ?? active;
+  // `fade` (ms), for the game bar: when no tab is chosen the highlight doesn't vanish, it
+  // fades out where it was (and fades back in there), and the filled icon under it with it
+  const [ghost, setGhost] = useState(shown);
+  if (fade && shown && shown !== ghost) setGhost(shown);
+  const lit = fade ? ghost : shown;
+  const out = !!fade && !shown;
+  const outRef = useRef(out);
+  outRef.current = out;
   const point = useRef(null);     // last pointer position over the pill
   const shift = useRef(0);        // how far the pill is nudged to keep a tab still
   const raf = useRef(0);
@@ -168,10 +183,12 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
       if (!h || !h.width) { top.style.clipPath = 'inset(50%)'; base.style.clipPath = ''; return; }
       const b = box.getBoundingClientRect();
       const x = h.left - b.left, y = h.top - b.top, w = h.width, ht = h.height;
+      // (fading out: the outline shows whole, under the filled icon as it fades)
+      if (outRef.current) base.style.clipPath = '';
       const r = Math.min(21, w / 2, ht / 2);
       const round = `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + ht - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + ht}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + ht - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
       top.style.clipPath = `path('${round}')`;
-      base.style.clipPath = `path(evenodd, 'M-100 -100H${b.width + 100}V${b.height + 100}H-100Z${round}')`;
+      if (!outRef.current) base.style.clipPath = `path(evenodd, 'M-100 -100H${b.width + 100}V${b.height + 100}H-100Z${round}')`;
     });
   };
   // Keeps tracing for at least `ms`, and then on until the highlight has sat still
@@ -210,7 +227,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
     const off = Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
     if (off > 1) { hl.style.transform = 'none'; trace(); }
   };
-  useLayoutEffect(() => { follow(); }, [shown, wide, collapse, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { follow(); }, [shown, lit, wide, collapse, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => glide.lean.on('change', () => follow(400)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const again = () => follow(400);
@@ -218,7 +235,7 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
     return () => { window.removeEventListener('resize', again); if (masking.current) cancelFrame(masking.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Squircle ref={nav} as="nav" radius={26} className={`nav-pill side-tabs${wide ? ' wide' : ''}${collapse ? ' snap' : ''}`} border={border} borderOpacity={borderOpacity} onPointerEnter={enter} onPointerLeave={leave} {...glide.handlers}
+    <Squircle ref={nav} as="nav" radius={26} className={`nav-pill side-tabs${wide ? ' wide' : ''}${collapse ? ' snap' : ''}`} border={border} borderOpacity={borderOpacity} fade={fade} onPointerEnter={enter} onPointerLeave={leave} {...glide.handlers}
       // (a tab finished growing or shrinking: line the highlight and icons up with it)
       onTransitionEnd={(e) => { if (e.propertyName === 'width' || e.propertyName === 'height') follow(150); }} onPointerMove={(e) => { point.current = { x: e.clientX, y: e.clientY }; glide.handlers.onPointerMove(e); }}>
       {items.map((it) => (
@@ -233,8 +250,9 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           onClick={() => { if (!wide) clearTimeout(timer.current); onSelect(it); }}
           aria-label={it.label}
         >
-          {shown === it.id && (
-            <motion.span layoutId={highlightId} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+          {lit === it.id && (
+            <motion.span layoutId={highlightId} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38, opacity: { duration: fade / 1000, ease: [0.25, 0.1, 0.25, 1] } }}
+              initial={false} animate={fade ? { opacity: out ? 0 : 1 } : undefined}
               onLayoutAnimationStart={() => { gliding.current = true; }}
               onLayoutAnimationComplete={() => { gliding.current = false; follow(200); }}>
               <PillFill glide={glide} axis="y" />
@@ -243,7 +261,14 @@ export function SideTabs({ items, active, onSelect, highlightId = 'nav-active', 
           <span className="nav-label side-tab-label">
             <span className="side-tab-icon" style={{ display: 'grid' }}>
               <Icon icon={it.sideIcon || it.icon} size={it.sideSize || 21} stroke={even(1.8, it)} style={{ gridArea: '1 / 1' }} />
-              <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+              {fade ? (
+                // (the filled icon fades with the highlight, on the same clock and curve)
+                <motion.span style={{ gridArea: '1 / 1', display: 'grid', clipPath: 'inset(50%)' }} initial={false} animate={{ opacity: out ? 0 : 1 }} transition={{ duration: fade / 1000, ease: [0.25, 0.1, 0.25, 1] }} aria-hidden="true">
+                  <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} />
+                </motion.span>
+              ) : (
+                <Icon icon={it.sideOn?.icon || it.sideIcon || it.icon} stroke={even(it.sideOn?.stroke ?? 1.8, it)} size={it.sideSize || 21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+              )}
             </span>
             <span className="side-tab-name">{it.label}</span>
           </span>
@@ -304,7 +329,7 @@ export default function Nav({ active, position }) {
                   <PillFill glide={glide} />
                 </motion.span>
               )}
-              <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} /> : it.label}</span>
+              <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} stroke={SEARCH_STROKE} /> : it.label}</span>
             </button>
           ))}
         </Squircle>

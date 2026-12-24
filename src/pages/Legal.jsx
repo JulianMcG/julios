@@ -1,13 +1,15 @@
-// /terms and /privacy: the rules, and what Julio's keeps about you. Plain pages
-// built from the panel's own pieces: its summary line, its boxes of rows, and its
-// sliding pill to switch between the two.
-import { motion } from 'motion/react';
-import { Squircle } from '../components/ui.jsx';
+// /terms, /privacy and /contact: the rules, what Julio's keeps about you, and a way to
+// write in. One centered column each, built from the panel's own pieces: its boxes of
+// rows, and the nav's gliding pill to switch between the three.
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Icon, Squircle } from '../components/ui.jsx';
 import { Words } from '../components/Panel.jsx';
 import { navigate } from '../router.js';
+import Contact from './Contact.jsx';
+import Head from './LegalHead.jsx';
+import { GlidePills } from '../components/PillGlide.jsx';
 
-const UPDATED = 'December 19, 2026';
-const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
+const UPDATED = 'December 23, 2026';
 
 // a box of rows, like the panel's settings
 const Rows = ({ items }) => (
@@ -41,7 +43,7 @@ const DOCS = {
       </>],
       ['The games', <>
         <p>The games on Julio’s are made by other people and companies, and they own them. We can’t promise every game works, stays up, or suits everyone, and some load things from their own sites, which have their own rules.</p>
-        <p>If a game is broken or shouldn’t be here, use <b>Report a problem</b> in the game’s menu. If you made a game on Julio’s and want it changed or taken down, tell us and we’ll sort it out.</p>
+        <p>If a game is broken or shouldn’t be here, use <b>Report a problem</b> in the game’s menu. If you made a game on Julio’s and want it changed or taken down, <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('/contact'); }}>tell us</a> and we’ll sort it out.</p>
       </>],
       ['Julio’s Emulator', <>
         <p>Julio’s Emulator plays game files that you add yourself. It doesn’t come with any games, and Julio’s doesn’t provide, host or share game files.</p>
@@ -63,6 +65,7 @@ const DOCS = {
       ['Without an account', <>
         <p>Your favorites, play history, stats and settings are saved in your own browser, and stay on your device.</p>
         <p>To work out what’s trending, we count which games are played and for how long, along with a random code your browser makes up. It isn’t tied to your name, an account or your internet address.</p>
+        <p>To show what people are searching for, we count which game you open from a search, with that same code. The words you type are never sent to us, and these counts are deleted after about a week. Your search history, the games you opened from a search, is saved only in your browser.</p>
       </>],
       ['With an account', <>
         <p>Signing in keeps a copy of all that in the cloud, so it follows you to other devices. We also keep:</p>
@@ -73,6 +76,7 @@ const DOCS = {
           ['Your friends', 'Requests, who you’ve blocked, and your notifications'],
           ['Whether you’re online, and what you’re playing', 'So friends can see it, if you let them'],
           ['Your Julio’s Emulator saves', 'Never the games themselves'],
+          ['Which games you open from a search', 'Never the words you type, and only for about a week, to show what people are searching for'],
         ]} />
         <p>If you continue with Google, it’s only used to confirm who you are. We never see your Google password.</p>
       </>],
@@ -81,6 +85,10 @@ const DOCS = {
         <p>If you’re signed in, your saves are kept with your account so they follow you to other devices: the saves you make in the Saves menu, with a picture of that moment, and the save the game makes itself. Each game’s saves are filed under a code worked out from its file, so the same game finds them on another device. The code can’t be turned back into the game. Signed out, your saves stay in your browser.</p>
         <p>Deleting a save in the Saves menu deletes it from your account too, and deleting your account deletes all of them. Only you can see your saves.</p>
         <p>To find a game’s box art, the emulator looks up its name in a public picture library on GitHub. The emulator itself loads from EmulatorJS, an open-source project, and some of its parts from jsDelivr. Like any site, these see your internet address when they send something to your browser.</p>
+      </>],
+      ['When you write to us', <>
+        <p>When you use <b>Report a problem</b> or <b>Contact us</b>, we get an email with what you sent, which game it was about, your username if you’re signed in, your kind of browser, and your rough location (like the city). Your internet address isn’t kept with it.</p>
+        <p>You don’t have to give an email. If you add one so we can reply, we only use it to answer you. Messages are kept for up to 180 days, and the emails are sent through Resend.</p>
       </>],
       ['Who can see what', <>
         <p>Anyone can see your username, picture and banner. Friends can also see when you’re online, what you’re playing and your top games, unless you turn that off in <b>Account</b>, in your menu. You choose whether anyone can add you.</p>
@@ -100,34 +108,35 @@ const DOCS = {
         ]} />
       </>],
       ['Kids', <>
-        <p>If you’re under 13, ask a parent or guardian before making an account. If you think a child’s information is here and shouldn’t be, tell us and we’ll remove it.</p>
+        <p>If you’re under 13, ask a parent or guardian before making an account. If you think a child’s information is here and shouldn’t be, <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('/contact'); }}>tell us</a> and we’ll remove it.</p>
       </>],
     ],
   },
 };
-const ORDER = ['terms', 'privacy'];
+const ORDER = [['terms', 'Terms'], ['privacy', 'Privacy'], ['contact', 'Contact']];
 
 export default function Legal({ doc }) {
   const d = DOCS[doc];
   return (
     <div className="page-inner legal">
-      <Squircle radius={22} className="p-pick legal-pick" role="group" aria-label="Legal">
-        {ORDER.map((k) => (
-          <button key={k} type="button" aria-pressed={k === doc} className={k === doc ? 'on' : ''} onClick={() => navigate(`/${k}`, { replace: true })}>
-            {k === doc && <motion.span layoutId="legal-pick" className="nav-active" transition={spring}><Squircle radius={17} className="nav-active-fill" /></motion.span>}
-            <span className="lbl">{DOCS[k].title}</span>
-          </button>
-        ))}
-      </Squircle>
-      <h1 className="page-title">{d.title}</h1>
-      <p className="muted legal-date">Updated {UPDATED}</p>
-      <p className="p-sum legal-sum">{d.sum}</p>
-      {d.sections.map(([h, body]) => (
-        <section key={h} className="legal-sec">
-          <h2>{h}</h2>
-          {body}
-        </section>
-      ))}
+      <div className="legal-col">
+        <GlidePills layout="legal-pick" className="legal-pick" label="Terms, privacy and contact" value={doc} onChange={(k) => { if (k !== doc) { window.scrollTo(0, 0); navigate(`/${k}`, { replace: true }); } }} options={ORDER} />
+        {doc === 'contact' ? <Contact /> : <>
+          <Head title={d.title} sum={d.sum}><p className="muted legal-date">Updated {UPDATED}</p></Head>
+          {d.sections.map(([h, body]) => (
+            <section key={h} className="legal-sec">
+              <h2>{h}</h2>
+              {body}
+            </section>
+          ))}
+          <Squircle radius={20} className="p-box legal-ask">
+            <button type="button" className="p-row p-go" onClick={() => { window.scrollTo(0, 0); navigate('/contact', { replace: true }); }}>
+              <Words name="Still have a question?" note="Send us a message, no email needed" />
+              <Icon icon={ArrowRight01Icon} size={18} />
+            </button>
+          </Squircle>
+        </>}
+      </div>
     </div>
   );
 }

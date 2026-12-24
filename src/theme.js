@@ -11,13 +11,19 @@ export function useLight() {
   return theme === 'light' || (theme === 'auto' && device);
 }
 
+// Text size: five steps. (It used to be on or off; "on" was 1.14, the middle step.)
+export const TEXT_ZOOM = [1, 1.07, 1.14, 1.21, 1.28];
+export const textLevel = (v) => (typeof v === 'number' ? Math.max(0, Math.min(TEXT_ZOOM.length - 1, Math.round(v))) : v ? 2 : 0);
+
 export function useSettings() {
   const st = useStore((s) => s);
   const light = useLight();
   useLayoutEffect(() => {
     const el = document.documentElement;
     el.dataset.theme = light ? 'light' : 'dark';
-    el.classList.toggle('big-text', st.bigText);
+    const size = textLevel(st.bigText);
+    el.classList.toggle('big-text', size > 0);
+    el.style.setProperty('--text-zoom', String(TEXT_ZOOM[size]));
     el.classList.toggle('contrast', st.contrast);
     el.classList.toggle('calm', st.calm);
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f5f5f7' : '#101115');

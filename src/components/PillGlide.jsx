@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { motion, frame, cancelFrame, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { Squircle } from './ui.jsx';
 import { useStore } from '../store.js';
 
@@ -9,9 +9,9 @@ import { useStore } from '../store.js';
 // slide: the highlight follows you from tab to tab, leaning toward your finger, and
 // letting go opens the tab you're on. Slide well off the bar first and letting go
 // there changes nothing more.
-const AWAY = 48;      // how far off the bar you can slide before it counts as "never mind"
-const LEAN = 0.3;     // how much of the way toward your finger the highlight leans
-const LIFT = 1.06;    // how much it grows while you hold it
+export const AWAY = 48;      // how far off the bar you can slide before it counts as "never mind"
+export const LEAN = 0.3;     // how much of the way toward your finger the highlight leans
+export const LIFT = 1.06;    // how much it grows while you hold it
 
 export function usePillGlide({ axis = 'x', active, onPick, onPress }) {
   const ref = useRef(null);
@@ -135,4 +135,71 @@ export function PillFill({ glide, axis = 'x', radius = 21, className = 'nav-acti
       <Squircle radius={radius} className={className} />
     </motion.span>
   );
+}
+
+// A row of choices in a pill (the panel's p-pick) with the nav bar's tap-and-glide.
+// `options`: [[value, label]]. `layout`: the sliding highlight's layoutId.
+export function GlidePills({ layout, options, value, onChange, radius = 22, fill = 17, className = '', label }) {
+  // (choices can be true and false: the bar knows them by name, and gives back the value)
+  const of = (id) => options.find(([v]) => String(v) === id)?.[0];
+  const glide = usePillGlide({ axis: 'x', active: String(value), onPick: (id) => onChange(of(id)) });
+  const shown = glide.held ?? String(value);
+  return (
+    <Squircle ref={glide.ref} radius={radius} className={`p-pick glide-pills ${className}`} role="group" aria-label={label} {...glide.handlers}>
+      {options.map(([v, name]) => (
+        <button key={String(v)} type="button" data-nav-id={String(v)} aria-pressed={v === value} className={shown === String(v) ? 'on' : ''} onClick={() => onChange(v)}>
+          {shown === String(v) && <motion.span layoutId={layout} className="nav-active" transition={{ type: 'spring', stiffness: 500, damping: 38 }}><PillFill glide={glide} radius={fill} /></motion.span>}
+          <span className="lbl">{name}</span>
+        </button>
+      ))}
+    </Squircle>
+  );
+}
+
+// Each tab's icon drawn twice (its outline, then its selected look on top) inside a
+// `.glide-icon`. The selected look shows only where the icon sits under the sliding
+// highlight, and the outline only outside it, like a mask, so the icons change as the
+// highlight passes over them: the left nav's treatment. Call `follow()` whenever the
+// highlight may move; it re-clips every frame until the highlight has settled.
+export function useIconMask(ref, { radius = 21, lean } = {}) {
+  const masking = useRef(0);
+  const trace = () => {
+    const el = ref.current; if (!el) return;
+    const h = el.querySelector('.nav-active-fill')?.getBoundingClientRect();
+    el.querySelectorAll('.glide-icon').forEach((box) => {
+      const [base, top] = box.children;
+      if (!top) return;
+      if (!h || !h.width) { top.style.clipPath = 'inset(50%)'; base.style.clipPath = ''; return; }
+      const b = box.getBoundingClientRect();
+      const x = h.left - b.left, y = h.top - b.top, w = h.width, ht = h.height;
+      const r = Math.min(radius, w / 2, ht / 2);
+      const round = `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + ht - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + ht}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + ht - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+      top.style.clipPath = `path('${round}')`;
+      base.style.clipPath = `path(evenodd, 'M-100 -100H${b.width + 100}V${b.height + 100}H-100Z${round}')`;
+    });
+  };
+  // (each trace runs in motion's own frame, just after it has moved the highlight, so the
+  // fill never trails it)
+  const follow = (ms = 1000) => {
+    trace();
+    if (masking.current) cancelFrame(masking.current);
+    const end = performance.now() + ms;
+    let last = '', still = 0;
+    const step = () => {
+      trace();
+      const h = ref.current?.querySelector('.nav-active-fill')?.getBoundingClientRect();
+      const at = h ? `${h.left.toFixed(1)},${h.top.toFixed(1)},${h.width.toFixed(1)},${h.height.toFixed(1)}` : '';
+      still = at === last ? still + 1 : 0;
+      last = at;
+      masking.current = performance.now() < end || still < 6 ? frame.postRender(step) : 0;
+    };
+    masking.current = frame.postRender(step);
+  };
+  useEffect(() => (lean ? lean.on('change', () => follow(400)) : undefined), [lean]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const again = () => follow(400);
+    window.addEventListener('resize', again);
+    return () => { window.removeEventListener('resize', again); if (masking.current) cancelFrame(masking.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return follow;
 }

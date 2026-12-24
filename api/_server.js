@@ -191,6 +191,13 @@ async function makeTable(q) {
     guest text not null, day text not null, slug text not null, secs integer not null,
     primary key (guest, day, slug)
   )`;
+  // which games people opened from a search, for the search page's 'What people are
+  // searching for': who is an account's id or a guest's random browser id, never an
+  // address, and the words they typed are never sent at all
+  await q`create table if not exists search_picks (
+    who text not null, day text not null, slug text not null, at timestamptz not null default now(),
+    primary key (who, day, slug)
+  )`;
   // Julio's Emulator saves: the game files themselves never come here, only the saves, filed
   // under a fingerprint of the game file so the same game on another computer finds them.
   // kind 'sram': the game's own save (one per game); 'state': a save from the saves menu
@@ -200,6 +207,48 @@ async function makeTable(q) {
     data text not null, thumb text, size integer not null,
     primary key (user_id, game, key)
   )`;
+  // what people send from Report a problem and Contact us, kept even when the email to
+  // Julian can't go (no address of theirs is kept: only what they wrote, and where from)
+  await q`create table if not exists inbox (
+    id text primary key, kind text not null, at timestamptz not null default now(),
+    game text, body jsonb not null, mailed boolean not null default false
+  )`;
+  await q`create index if not exists inbox_at on inbox (at)`;
+}
+
+// ---- Report a problem and Contact us: each one is an email to Julian, by Resend
+// (RESEND_API_KEY). With no key yet they're still kept, in the inbox table. ----
+const MAIL_TO = () => process.env.MAIL_TO || 'julianmcg08@gmail.com';
+// (from julios.games, which is set up in Resend; MAIL_FROM can change it)
+const MAIL_FROM = () => process.env.MAIL_FROM || 'Julio’s <messages@julios.games>';
+const MAILS_A_DAY = 90;           // Resend's free plan sends 100 a day; the rest wait in the inbox
+const TOPICS = { idea: 'An idea', bug: 'Something’s broken', game: 'About a game', other: 'Something else' };
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const EMAILISH = /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i;
+
+// a browser's long name, cut down to what helps find a bug: "Chrome 131 on ChromeOS"
+function browserOf(ua = '') {
+  const os = /CrOS/.test(ua) ? 'ChromeOS' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'something else';
+  const b = ua.match(/(Edg|OPR|Firefox|CriOS|Chrome|Version)\/(\d+)/);
+  const name = !b ? 'A browser' : { Edg: 'Edge', OPR: 'Opera', CriOS: 'Chrome', Version: /Safari/.test(ua) ? 'Safari' : 'A browser' }[b[1]] || b[1];
+  return `${name}${b ? ` ${b[2]}` : ''} on ${os}`;
+}
+
+async function sendMail({ subject, lines, text, replyTo }) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return false;
+  const html = `<div style="font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111">
+${text ? `<p style="white-space:pre-wrap;margin:0 0 20px;font-size:16px">${esc(text)}</p>` : ''}
+<table style="border-collapse:collapse;font-size:14px">${lines.map(([k, v]) => `<tr><td style="padding:3px 16px 3px 0;color:#888">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join('')}</table></div>`;
+  const plain = `${text ? `${text}\n\n` : ''}${lines.map(([k, v]) => `${k}: ${v}`).join('\n')}`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: MAIL_FROM(), to: [MAIL_TO()], subject, html, text: plain, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) console.error('Resend said', res.status, await res.text().catch(() => ''));
+  return res.ok;
 }
 
 // Julio's Emulator saves, per account: all of them together stay under this (the game's own
@@ -670,6 +719,28 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       }
     },
 
+    // GET: the games most people opened from a search in the last day (then the last
+    // week, to fill a quiet day). Only games come out, never who picked them.
+    searched: async () => {
+      try {
+        const q = getSql();
+        const ask = () => q`
+          select slug from search_picks where at > now() - interval '7 days'
+          group by slug
+          order by count(distinct who) filter (where at > now() - interval '1 day') desc, count(distinct who) desc, max(at) desc
+          limit 30`;
+        let rows = [];
+        try { rows = await ask(); } catch (e) {
+          if (e.code !== '42P01') throw e;
+          try { await makeTable(q); rows = await ask(); } catch (x) { console.warn(x); }
+        }
+        return Response.json({ games: rows.map((r) => r.slug) }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=60' } });
+      } catch (e) {
+        console.error(e);
+        return reply({ error: 'Something went wrong.' }, 500);
+      }
+    },
+
     explore: async () => {
       const span = week();
       try {
@@ -687,6 +758,18 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         return reply({ error: 'Something went wrong.' }, 500);
       }
     },
+
+    // POST: someone opened a game from a search: { guest, slug }. One count per person,
+    // game and day, and one address can only send so often.
+    pick: guard(async (q, me, { guest, slug: game }, req) => {
+      if (!slug(game) || (!me && (typeof guest !== 'string' || !/^[a-f0-9]{32}$/.test(guest)))) return reply({ error: 'Bad request.' }, 400);
+      if (await tries(q, `searched ${ipOf(req)}`) > 120) return reply(SLOW_DOWN, 429);
+      const day = new Date().toISOString().slice(0, 10);
+      await q`insert into search_picks (who, day, slug) values (${me ? `user ${me}` : `guest ${guest}`}, ${day}, ${game})
+        on conflict (who, day, slug) do update set at = now()`;
+      if (Math.random() < 0.02) await q`delete from search_picks where at < now() - interval '8 days'`;
+      return reply({});
+    }, true, 2000),
 
     // What someone who isn't signed in played today: { guest, day, games: { slug: secs } }.
     // Each game only ever goes up, and one address can only send so often.
@@ -803,6 +886,63 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
         returning at`;
       return row ? reply({ at: Number(row.at) }) : reply({ error: 'A newer save is already there.', newer: true }, 409);
     }, false, MAX_GAME),
+
+    // Report a problem (kind 'report') and Contact us (kind 'contact'). Both say yes
+    // to anything that looks like a bot, and quietly keep it out of the email.
+    message: guard(async (q, me, body, req) => {
+      const { kind, hp, ms } = body;
+      if (kind !== 'report' && kind !== 'contact') return reply({ error: 'Bad request.' }, 400);
+      const ip = ipOf(req), ua = req.headers.get('user-agent') || '';
+      const where = [req.headers.get('x-vercel-ip-city'), req.headers.get('x-vercel-ip-country')].filter(Boolean).map((x) => decodeURIComponent(x)).join(', ');
+      const [who] = me ? await q`select username from players where user_id = ${me}` : [];
+      const from = who?.username ? `@${who.username}` : 'Someone not signed in';
+      const site = new URL(req.url).host;
+      let row, mail;
+      if (kind === 'report') {
+        const { slug: s, name, page, emu } = body;
+        if (typeof s !== 'string' || !slug(s) || (name != null && typeof name !== 'string')) return reply({ error: 'Bad request.' }, 400);
+        if (await tries(q, `report ${ip}`) > 40) return reply(SLOW_DOWN, 429);      // (a whole class can share one address)
+        const game = String(name || s).slice(0, 120), system = typeof emu === 'string' ? emu.slice(0, 20) : null;
+        // the same game from the same place again within 15 minutes: kept, but only the first is an email
+        const again = await tries(q, `report ${s} ${ip}`) > 1;
+        const [{ n }] = await q`select count(*)::int as n from inbox where kind = 'report' and game = ${s} and at > now() - interval '1 day'`;
+        row = { kind, game: s, body: { name: game, system, page: typeof page === 'string' ? page.slice(0, 300) : null, from, browser: browserOf(ua), where }, skip: again };
+        mail = {
+          subject: `Report: ${game}`,
+          lines: [
+            ['Game', `${game} (${s})`], ...(system ? [['System', system]] : []),
+            ['Page', `https://${site}${typeof page === 'string' && page.startsWith('/') ? page.slice(0, 300) : `/play/${s}`}`],
+            ['From', from], ['Browser', browserOf(ua)], ...(where ? [['Where', where]] : []),
+            ['Reports today', String(n + 1)],
+          ],
+        };
+      } else {
+        const { topic, text, reach } = body;
+        if (typeof text !== 'string' || (reach != null && typeof reach !== 'string') || !(topic in TOPICS)) return reply({ error: 'Bad request.' }, 400);
+        const words = text.trim().slice(0, 3000), back = (reach || '').trim().slice(0, 200);
+        if (words.length < 2) return reply({ error: 'Write a little more first.' }, 400);
+        if (await tries(q, `contact ${ip}`) > 15) return reply({ error: 'That’s a lot of messages. Wait a few minutes and try again.' }, 429);
+        // a bot: filled in the box people can't see, sent faster than anyone types, or mostly links
+        const bot = (typeof hp === 'string' && hp !== '') || !(Number(ms) > 2500) || (words.match(/https?:\/\//g) || []).length > 3;
+        row = { kind, game: null, body: { topic, text: words, reach: back || null, from, browser: browserOf(ua), where }, skip: bot };
+        mail = {
+          subject: `${TOPICS[topic]}${who?.username ? ` from @${who.username}` : ''}: ${words.replace(/\s+/g, ' ').slice(0, 60)}${words.length > 60 ? '…' : ''}`,
+          text: words,
+          replyTo: EMAILISH.test(back) ? back : undefined,
+          lines: [['About', TOPICS[topic]], ['Reply to', back || 'They didn’t say'], ['From', from], ['Browser', browserOf(ua)], ...(where ? [['Where', where]] : []), ['Sent from', site]],
+        };
+      }
+      const id = randomUUID();
+      await q`insert into inbox (id, kind, game, body) values (${id}, ${row.kind}, ${row.game}, ${JSON.stringify({ ...row.body, ...(row.skip ? { held: kind === 'report' ? 'again' : 'bot' } : {}) })}::jsonb)`;
+      if (row.skip) return reply({});
+      const [{ today }] = await q`select count(*)::int as today from inbox where mailed and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`;
+      if (today >= MAILS_A_DAY) return reply({});
+      try {
+        if (await sendMail(mail)) await q`update inbox set mailed = true where id = ${id}`;
+      } catch (e) { console.error(e); }     // (it's kept either way)
+      if (Math.random() < 0.02) await q`delete from inbox where at < now() - interval '180 days'`;
+      return reply({});
+    }, true, 20_000),
 
     // Saves only what changed, and only on top of the version it was changed from;
     // otherwise another device got in first: 409, with what's there now.

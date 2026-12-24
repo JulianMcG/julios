@@ -1,10 +1,13 @@
-// The ... menu over a game: three buttons, then a plain list. Info and Controls
-// open as a page of their own, with a way back. Pause and mute are at the top of
-// the list, for games that can be paused and muted from here.
-import { useEffect, useRef, useState } from 'react';
+// The ... menu over a game. It opens on the game itself (its icon, name and kinds, a
+// tap away from its info) with the heart beside it, then short groups of commands,
+// most used first: playing it, sharing and help, how it looks, and last, reporting a
+// problem. Info and Controls open as a page of their own, with a way back. Pause and
+// mute join the first group for games that can be paused and muted from here.
+// Controls shows the game's controls along the bottom again.
+import { forwardRef, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, RefreshIcon, Sun03Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
@@ -12,6 +15,7 @@ import { Icon, Squircle } from '../components/ui.jsx';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import { label } from '../data.js';
+import { Thumb } from '../components/GameCard.jsx';
 
 // pops and throws off a few sparks, but only when it's just been pressed
 function Heart({ on }) {
@@ -22,7 +26,7 @@ function Heart({ on }) {
     <span className="m-heart">
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
         animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={22} fill={on ? 'currentColor' : 'none'} />
+        <Icon icon={FavouriteIcon} size={18} stroke={2} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
       {on && burst > 0 && (
         <span key={burst} aria-hidden="true">
@@ -37,24 +41,27 @@ function Heart({ on }) {
   );
 }
 
-function Tile({ icon, name, on, ...rest }) {
+// the menu's corners are 18 and it's padded 6, so its rows' corners are 12
+const ROW_RADIUS = 12;
+const Item = forwardRef(function Item({ icon, name, children, ...rest }, ref) {
   return (
-    <button type="button" className={`m-tile${on ? ' on' : ''}`} {...rest}>
-      {icon === FavouriteIcon ? <Heart on={on} /> : <Icon icon={icon} size={22} />}<span>{name}</span>
-    </button>
-  );
-}
-function Item({ icon, name, children, ...rest }) {
-  return (
-    <Squircle as="button" type="button" radius={10} className="m-item" {...rest}>
-      <Icon icon={icon} size={18} /><span className="lbl">{name}</span>{children}
+    <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
+      <Icon icon={icon} size={16} stroke={2} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
-}
+});
+const Switch = ({ on }) => (
+  <Squircle as="span" radius={11} className={`p-switch small${on ? ' on' : ''}`} aria-hidden="true">
+    <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
+  </Squircle>
+);
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onTour, startPage = null }) {
+export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onShowControls, onTour, startPage = null }) {
   const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
   const [reported, setReported] = useState(false);
+  // Controls shows the game's controls again along the bottom, as when it opened (your
+  // own emulated games open their controls menu instead); with none listed, it's greyed out
+  const noControls = !onControls && !onShowControls;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
@@ -64,19 +71,19 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
   return (
     <motion.div
       className="menu-wrap more-menu"
-      initial={{ opacity: 0, scale: 0.95, y: side ? 5 : -5 }}
+      initial={{ opacity: 0, scale: 0.97, y: side ? 3 : -3 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
-      transition={{ type: 'spring', stiffness: 560, damping: 38 }}
+      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }}
+      transition={{ duration: 0.13, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <Squircle radius={16} className="m-menu" border="#2a2b31">
+      <Squircle radius={18} className="m-menu" border="#2a2b31">
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={18} /><span className="lbl">{game.name}</span></div>
+              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={2} /><span className="lbl">{game.name}</span></div>
             ) : (
-              <Squircle as="button" type="button" radius={10} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={18} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+              <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => setPage(null)}>
+                <Icon icon={ArrowLeft01Icon} size={16} stroke={2} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
@@ -90,35 +97,41 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
           </>
         ) : (
           <>
-            <div className="m-tiles">
-              <Tile icon={FavouriteIcon} name={favorite ? 'Favorited' : 'Favorite'} on={favorite} aria-pressed={favorite} onClick={() => { onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' }); }} />
-              <Tile icon={InformationCircleIcon} name="Info" onClick={() => setPage('info')} />
-              <Tile icon={KeyboardIcon} name="Controls" onClick={() => (onControls ? onControls() : setPage('controls'))} />
+            {/* the game itself: a tap shows its info; the heart sits beside it */}
+            <div className="m-game">
+              <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
+                <Thumb game={game} size={36} />
+                <span className="m-game-text">
+                  <span className="m-game-name lbl">{game.name}</span>
+                  <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>
+                </span>
+              </Squircle>
+              <button type="button" className={`m-fav${favorite ? ' on' : ''}`} aria-pressed={favorite} aria-label={favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+                onClick={() => { onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' }); }}>
+                <Heart on={favorite} />
+              </button>
             </div>
             <div className="m-line" />
             {controls && <>
-              <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume game' : 'Pause game'} onClick={controls.onPause} />
+              <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
-            <Item icon={RefreshIcon} name="Restart game" onClick={onRestart} />
-            <Item icon={Link01Icon} name="Copy link" onClick={copy} />
-            {onTour && <Item icon={HelpCircleIcon} name="Show the walkthrough" onClick={onTour} />}
-            <Item icon={Sun03Icon} name="Ambient mode" role="switch" aria-checked={ambient} onClick={onAmbient}>
-              <Squircle as="span" radius={11} className={`p-switch small${ambient ? ' on' : ''}`} aria-hidden="true">
-                <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
-              </Squircle>
-            </Item>
+            <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
+            <Item icon={KeyboardIcon} name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
+              aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
+              onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
+            <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
+            {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
+            {filter && <div className="m-line" />}
             {filter && (
-              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen filter' : `${filter.name} look`} role="switch" aria-checked={filter.on}
+              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen Filter' : `${filter.name} Look`} role="switch" aria-checked={filter.on}
                 aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
-                <Squircle as="span" radius={11} className={`p-switch small${filter.on ? ' on' : ''}`} aria-hidden="true">
-                  <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
-                </Squircle>
+                <Switch on={filter.on} />
               </Item>
             )}
             <div className="m-line" />
-            <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a problem'} aria-disabled={reported || undefined}
+            <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a Problem'} className="m-item m-quiet" aria-disabled={reported || undefined}
               onClick={() => { if (!reported) { onReport(); setReported(true); toast(Flag02Icon, 'Game reported, thanks', { game }); } }} />
           </>
         )}

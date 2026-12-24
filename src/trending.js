@@ -8,7 +8,7 @@ import { EMULATOR } from './emulations.js';
 // ---- counting people who aren't signed in: a random id this browser keeps, and
 // how long each game was played today. Nothing else about them is sent. ----
 const GUEST = 'julios-guest', EVERY = 60000;
-let guest = null;
+export let guest = null;
 try { guest = localStorage.getItem(GUEST); if (!/^[a-f0-9]{32}$/.test(guest || '')) { guest = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(GUEST, guest); } } catch { guest = null; }
 let told = '', wait = 0;
 function tell(leaving = false) {

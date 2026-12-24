@@ -1,17 +1,18 @@
 // `start`: the friend whose page it opens on.
 // Your panel: slides in from the side your picture is on. The nav's own tab pill
 // along the top, and one plain page of settings under it at a time.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
-import { UserIcon, UserMultipleIcon, PaintBoardIcon, SquareLock02Icon, UniversalAccessIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
-import { Avatar, AvatarImg, Icon, Name, Squircle } from './ui.jsx';
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { InformationCircleIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Avatar, AvatarImg, Icon, Logo, LogoMark, Name, Squircle } from './ui.jsx';
+import { SEARCH_STROKE, SearchIcon, even, navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
 import GradualBlur from './GradualBlur.jsx';
-import { Thumb } from './GameCard.jsx';
+import { Thumb, warmIcons } from './GameCard.jsx';
 import { switchNav } from '../navMove.js';
-import { useLight } from '../theme.js';
+import { TEXT_ZOOM, textLevel, useLight } from '../theme.js';
 import { useGames } from '../data.js';
 import { actions, getState, setState, useStore } from '../store.js';
 import { useFriends } from '../friends.js';
@@ -19,19 +20,24 @@ import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 import { PREVIEW, startDemo } from '../demo.js';
+import { GlidePills, LEAN, LIFT, PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
+import { TAB_ICONS } from './tabIcons.js';
 
 const TABS = [
-  { id: 'you', name: 'You', icon: UserIcon },
-  { id: 'friends', name: 'Friends', icon: UserMultipleIcon },
-  { id: 'look', name: 'Look', icon: PaintBoardIcon },
-  { id: 'privacy', name: 'Account', icon: SquareLock02Icon },
-  { id: 'access', name: 'Comfort', icon: UniversalAccessIcon },
-];
+  { id: 'you', name: 'You' },
+  { id: 'friends', name: 'Friends' },
+  { id: 'look', name: 'Look' },
+  { id: 'privacy', name: 'Account' },
+  { id: 'access', name: 'Comfort' },
+].map((t) => ({ ...t, ...TAB_ICONS[t.id] }));
 const EDIT = [
   { id: 'picture', name: 'Picture' },
   { id: 'banner', name: 'Banner' },
 ];
 const spring = { type: 'spring', stiffness: 500, damping: 38 };   // the nav's
+const BOX = 20;       // a settings box's corners
+const BLUR_STEPS = [0.5, 1, 2];   // the blur behind the panel, step by step toward it
+const ROW_BTN = 16;   // a row's buttons are pills (32 tall)
 
 export function duration(secs) {
   if (secs < 60) return secs > 0 ? 'Under 1 min' : '0 min';
@@ -43,44 +49,130 @@ export function duration(secs) {
 export const Group = ({ title, children }) => (
   <section className="p-group">
     {title && <h3>{title}</h3>}
-    <Squircle radius={20} className="p-box">{children}</Squircle>
+    <Squircle radius={BOX} className="p-box">{children}</Squircle>
   </section>
 );
-export const Words = ({ name, note }) => <span className="p-words"><span>{name}</span>{note && <small>{note}</small>}</span>;
+// A setting's name; `tip` explains it in a little grey (i) after the name (hover it, or tap
+// it on a phone), and `note` is for news under it, like a mistake or "Saved".
+export const Words = ({ name, note, tip }) => (
+  <span className="p-words"><span>{name}{tip && <Tip text={tip} />}</span>{note && <small>{note}</small>}</span>
+);
+export function Tip({ text }) {
+  const light = useLight();
+  const ref = useRef(null);
+  const [at, setAt] = useState(null);
+  const timer = useRef(0);
+  const show = (touch) => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    setAt({ x: Math.min(Math.max(r.left + r.width / 2, 124), window.innerWidth - 124), y: r.top });
+    clearTimeout(timer.current);
+    if (touch) timer.current = setTimeout(() => setAt(null), 3500);
+  };
+  useEffect(() => {
+    if (!at) return undefined;
+    const hide = () => setAt(null);
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [at]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <span ref={ref} className="p-tip" onPointerEnter={(e) => { if (e.pointerType === 'mouse') show(false); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setAt(null); }}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (at) setAt(null); else show(true); }}>
+      <Icon icon={InformationCircleIcon} size={15} />
+      <span className="p-tip-say">{text}</span>
+      {createPortal(
+        <AnimatePresence>
+          {at && (
+            <motion.span key="tip" role="tooltip" className="p-tip-pop" style={{ left: at.x, top: at.y }}
+              initial={{ opacity: 0, scale: 0.94, y: 4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
+              transition={{ type: 'spring', stiffness: 560, damping: 38 }}>
+              <Squircle as="span" radius={14} className="p-tip-bubble" border={light ? '#e3e3e8' : '#2a2b31'}>{text}</Squircle>
+            </motion.span>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </span>
+  );
+}
 
 // a row that leaves the panel for a page of the site
-function Go({ name, note, to, onClose }) {
+function Go({ name, note, tip, to, onClose }) {
   return (
     <button type="button" className="p-row p-go" onClick={() => { onClose(); window.scrollTo(0, 0); navigate(to); }}>
-      <Words name={name} note={note} />
+      <Words name={name} note={note} tip={tip} />
       <Icon icon={ArrowRight01Icon} size={18} />
     </button>
   );
 }
 
-function Toggle({ name, note, on, onChange }) {
+// A switch with the nav bar's feel: press it and the knob lifts a little; keep holding and
+// slide, and the knob leans after your finger and crosses over when you pass the middle
+// (the green comes and goes with it). Letting go keeps where it is; a plain tap flips it.
+function Toggle({ name, note, tip, on, onChange }) {
+  const box = useRef(null);
+  const press = useRef(null);       // { id, x, moved }
+  const skip = useRef(false);       // the click after a press is already handled
+  const [held, setHeld] = useState(null);
+  const [down, setDown] = useState(false);
+  const calm = useStore((st) => st.calm);
+  const still = useReducedMotion() || calm;
+  const raw = useMotionValue(0);
+  const lean = useSpring(raw, { stiffness: 700, damping: 45 });
+  const shown = held ?? !!on;
+  const end = (keep) => {
+    const p = press.current;
+    press.current = null;
+    setDown(false);
+    raw.set(0);
+    if (!p) return;
+    skip.current = true;
+    setTimeout(() => { skip.current = false; }, 400);
+    if (keep && p.moved) { if (held !== null && held !== !!on) onChange(held); }
+    else if (keep) onChange(!on);
+    setHeld(null);
+  };
+  const move = (e) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.id) return;
+    if (Math.abs(e.clientX - p.x) > 3) p.moved = true;
+    if (!p.moved) return;
+    const r = box.current.getBoundingClientRect();
+    const right = e.clientX > r.left + r.width / 2;
+    setHeld(right);
+    const knob = right ? r.right - 3 - 17.5 : r.left + 3 + 17.5;
+    raw.set(still ? 0 : Math.max(-6, Math.min(6, (e.clientX - knob) * LEAN)));
+  };
   return (
-    <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => onChange(!on)}>
-      <Words name={name} note={note} />
-      <Squircle as="span" radius={14} className={`p-switch${on ? ' on' : ''}`} aria-hidden="true">
-        <span className="p-knob"><Squircle as="span" radius={11} /></span>
+    <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => { if (!skip.current) onChange(!on); }}>
+      <Words name={name} note={note} tip={tip} />
+      <Squircle as="span" ref={box} radius={14} className={`p-switch${shown ? ' on' : ''}`} aria-hidden="true"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          press.current = { id: e.pointerId, x: e.clientX, moved: false };
+          setDown(true);
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* (a tap still works) */ }
+        }}
+        onPointerMove={move}
+        onPointerUp={(e) => { if (press.current?.id === e.pointerId) end(true); }}
+        onPointerCancel={(e) => { if (press.current?.id === e.pointerId) end(false); }}
+        onLostPointerCapture={(e) => { if (press.current?.id === e.pointerId) end(true); }}>
+        <motion.span className="p-knob" initial={false} animate={{ x: shown ? 19 : 0 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}>
+          <motion.span className="p-knob-in" style={{ x: lean }} animate={{ scale: down && !still ? LIFT + 0.06 : 1 }} transition={{ type: 'spring', stiffness: 520, damping: 30 }}>
+            <Squircle as="span" radius={11} />
+          </motion.span>
+        </motion.span>
       </Squircle>
     </button>
   );
 }
 
-function Pick({ id, name, note, value, options, onChange }) {
+function Pick({ id, name, note, tip, value, options, onChange }) {
   return (
     <div className="p-row">
-      <Words name={name} note={note} />
-      <Squircle as="span" radius={18} className="p-pick" role="group" aria-label={name}>
-        {options.map(([v, l]) => (
-          <button key={String(v)} type="button" aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
-            {v === value && <motion.span layoutId={`pick-${id}`} className="nav-active" transition={spring}><Squircle radius={14} className="nav-active-fill" /></motion.span>}
-            <span className="lbl">{l}</span>
-          </button>
-        ))}
-      </Squircle>
+      <Words name={name} note={note} tip={tip} />
+      <GlidePills layout={`pick-${id}`} label={name} value={value} options={options} onChange={onChange} radius={18} fill={14} />
     </div>
   );
 }
@@ -90,7 +182,7 @@ export const Button = ({ className = '', radius = 17, children, ...rest }) => (
 );
 
 // a button that asks once more before it does anything
-export function Sure({ name, note, empty, button = 'Clear', onSure }) {
+export function Sure({ name, note, tip, empty, button = 'Clear', onSure }) {
   const [sure, setSure] = useState(0);     // when it asked
   useEffect(() => { if (!sure) return undefined; const t = setTimeout(() => setSure(0), 4000); return () => clearTimeout(t); }, [sure]);
   const click = () => {
@@ -99,8 +191,8 @@ export function Sure({ name, note, empty, button = 'Clear', onSure }) {
   };
   return (
     <div className="p-row">
-      <Words name={name} note={note} />
-      <Button className={sure ? 'sure' : ''} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
+      <Words name={name} note={note} tip={tip} />
+      <Button radius={ROW_BTN} className={`in-row${sure ? ' sure' : ''}`} disabled={empty} onClick={click}>{sure ? 'Are you sure?' : button}</Button>
     </div>
   );
 }
@@ -112,6 +204,18 @@ export default function Panel({ open, onClose, start }) {
 
 function Sheet({ onClose, start = null }) {
   const st = useStore((s) => s);
+  // the Look tab's pictures: their game icons load as the panel opens, so the pictures
+  // are already drawn by the time the tab is picked
+  const games = useGames();
+  useEffect(() => {
+    if (!games) return undefined;
+    // (once the panel has slid in, so the loading doesn't compete with the slide)
+    const t = setTimeout(() => {
+      warmIcons(STAGE_ROWS.flatMap(([, x]) => x).map((x) => games.bySlug[x]?.icon));
+      warmIcons([AMBIENT_GAMES.map((x) => games.bySlug[x]).find((g) => g?.banner)?.banner]);
+    }, 450);
+    return () => clearTimeout(t);
+  }, [games]);
   const [tab, setTab] = useState(start ? 1 : 0);
   const [friend, setFriend] = useState(start);     // whose page is open
   const { friends, incoming, outgoing } = useFriends();
@@ -143,8 +247,12 @@ function Sheet({ onClose, start = null }) {
     };
     window.addEventListener('keydown', key, true);
     const root = document.documentElement;
+    // the page stops scrolling while this is open; where scrollbars take up room, keep the
+    // scrollbar's space so the page doesn't jump sideways as it goes away
+    const bar = window.innerWidth - root.clientWidth > 0;
+    if (bar) root.style.scrollbarGutter = 'stable';
     root.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', key, true); root.style.overflow = ''; if (was?.isConnected) was.focus?.({ preventScroll: true }); };
+    return () => { window.removeEventListener('keydown', key, true); root.style.overflow = ''; if (bar) root.style.scrollbarGutter = ''; if (was?.isConnected) was.focus?.({ preventScroll: true }); };
   }, []);
 
   const tabKeys = (e) => {
@@ -156,6 +264,12 @@ function Sheet({ onClose, start = null }) {
     sheet.current.querySelectorAll('.p-tab')[i]?.focus();
   };
   const id = tabs[at].id;
+  // the nav bar's tap-and-glide: press a tab and it opens; hold and slide, and the highlight follows
+  const glide = usePillGlide({ axis: 'x', active: id, onPick: (t) => { const i = tabs.findIndex((x) => x.id === t); if (i >= 0) pick(i); } });
+  const shown = glide.held ?? id;
+  // and the left nav's icons: filled under the highlight, outlined outside it
+  const follow = useIconMask(glide.ref, { radius: editing ? 18 : 21, lean: glide.lean });
+  useLayoutEffect(() => { follow(); }, [shown, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const { claim } = useAccount();
   const guest = !st.user?.username || !!claim;      // no account, or an old one that needs a password
   const off = side === 'left' ? '-104%' : '104%';
@@ -165,7 +279,18 @@ function Sheet({ onClose, start = null }) {
   return (
     <div className="panel-layer">
       <motion.div className="panel-dim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
-      <motion.div className={`panel-slide ${side}`} initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off, transition: { duration: 0.17, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
+      {/* a slight progressive blur over the page: a band along the panel's edge (436px is the
+          panel and its margin), strongest by the panel and gone within about 280px. Each step is its own layer, faded on its own (a fading parent would
+          stop its children's blur from seeing the page). */}
+      <div className={`panel-blur ${side}`} aria-hidden="true">
+        {BLUR_STEPS.map((b, i) => (
+          <motion.span key={i} style={{ backdropFilter: `blur(${b}px)`, WebkitBackdropFilter: `blur(${b}px)`, '--to': `${(BLUR_STEPS.length - 1 - i) * 30}px` }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.17 } }} transition={{ duration: 0.22 }} />
+        ))}
+      </div>
+      {/* (a whole transform rather than x, so the browser runs the slide itself, off the main
+          thread: the panel's first render can't stall it into a jump) */}
+      <motion.div className={`panel-slide ${side}`} initial={{ transform: `translateX(${off})` }} animate={{ transform: 'translateX(0%)' }} exit={{ transform: `translateX(${off})`, transition: { duration: 0.17, ease: [0.4, 0, 0.7, 0.2] } }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}>
         <Squircle ref={sheet} radius={32} tabIndex={-1} role="dialog" aria-modal="true" aria-label={guest ? 'Sign up' : 'Account and settings'} className="panel">
           {guest ? <Welcome claim={claim} naming={!!st.user && !st.user.username} onClose={onClose} /> : <>
           {/* (yours stays where it was, underneath a friend's) */}
@@ -192,11 +317,19 @@ function Sheet({ onClose, start = null }) {
           </header>
 
           <div className={`p-main${editing ? ' editing' : ''}`}>
-          <Squircle key={editing ? 'edit' : 'all'} radius={editing ? 22 : 26} className="p-tabs" role="tablist" aria-label="Sections" onKeyDown={tabKeys}>
+          <Squircle key={editing ? 'edit' : 'all'} ref={glide.ref} radius={editing ? 22 : 26} className="p-tabs" role="tablist" aria-label="Sections" onKeyDown={tabKeys} {...glide.handlers}>
             {tabs.map((t, i) => (
-              <button key={t.id} type="button" role="tab" id={`pt-${t.id}`} aria-selected={i === at} tabIndex={i === at ? 0 : -1} className={`p-tab${i === at ? ' on' : ''}`} onClick={() => pick(i)}>
-                {i === at && <motion.span layoutId={editing ? 'edit-tab' : 'panel-tab'} className="nav-active" transition={spring}><Squircle radius={editing ? 18 : 21} className="nav-active-fill" /></motion.span>}
-                <span className="p-tab-in">{t.icon && <Icon icon={t.icon} size={21} />}<span>{t.name}</span></span>
+              <button key={t.id} type="button" role="tab" id={`pt-${t.id}`} data-nav-id={t.id} aria-selected={i === at} tabIndex={i === at ? 0 : -1} className={`p-tab${shown === t.id ? ' on' : ''}`} onClick={() => pick(i)}>
+                {shown === t.id && <motion.span layoutId={editing ? 'edit-tab' : 'panel-tab'} className="nav-active" transition={spring} onLayoutAnimationComplete={() => follow(200)}><PillFill glide={glide} radius={editing ? 18 : 21} /></motion.span>}
+                <span className="p-tab-in">
+                  {t.icon && (
+                    <span className="glide-icon" style={{ display: 'grid' }}>
+                      <Icon icon={t.icon} size={21} style={{ gridArea: '1 / 1' }} />
+                      <Icon icon={t.on} size={21} style={{ gridArea: '1 / 1', clipPath: 'inset(50%)' }} aria-hidden="true" />
+                    </span>
+                  )}
+                  <span>{t.name}</span>
+                </span>
               </button>
             ))}
           </Squircle>
@@ -233,9 +366,14 @@ export const WALL = [
   ['cut-the-rope', 'google-snake', 'angry-birds', 'red-ball-4', 'plants-vs-zombies', 'bloxorz'],
   ['fruit-ninja', '8-ball-pool', 'stickman-hook', 'getaway-shootout', 'brawl-stars', 'house-of-hazards'],
 ];
+// Google's G, in its own colours
+// (`mono`: one colour, the text's, for a small mark beside words)
+export const GoogleG = ({ size = 16, mono, ...rest }) => (
+  <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className={mono ? 'g-mono' : undefined} {...rest}><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+);
 const GoogleButton = ({ className = '', children, ...rest }) => (
   <Squircle as="button" type="button" radius={18} className={`p-btn j-google ${className}`} onClick={() => withGoogle()} {...rest}>
-    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+    <GoogleG size={20} />
     <span className="lbl">{children}</span>
   </Squircle>
 );
@@ -332,14 +470,14 @@ function Username({ name }) {
   const [done, setDone] = useState(false);
   const checked = VERIFIED.includes(name.toLowerCase()) || DEVS.includes(name.toLowerCase());
   const left = renames ? renames.left : RENAMES;
-  const note = checked ? 'Names with a blue check stay as they are'
-    : (done ? 'Saved. ' : '') + (!left && renames?.again ? `You can change it again on ${day(renames.again)}`
-      : `${left} ${left === 1 ? 'change' : 'changes'} left. You get ${RENAMES} every ${RENAME_DAYS} days.`);
+  const tip = checked ? 'Names with a blue check stay as they are'
+    : !left && renames?.again ? `You can change it again on ${day(renames.again)}`
+      : `${left} ${left === 1 ? 'change' : 'changes'} left. You get ${RENAMES} every ${RENAME_DAYS} days.`;
   return (
     <div className="p-pass">
       <div className="p-row">
-        <Words name="Username" note={note} />
-        {!checked && <Button disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
+        <Words name="Username" note={done ? 'Saved' : undefined} tip={tip} />
+        {!checked && <Button radius={ROW_BTN} className="in-row" disabled={!open && !left} onClick={() => { setDone(false); setOpen(!open); }}>{open ? 'Cancel' : 'Change'}</Button>}
       </div>
       {open && (
         <NameForm now={name} button="Save" placeholder="New username" focus onName={async (next) => {
@@ -379,7 +517,7 @@ function Password({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Password" note={note?.done} />
-        <Button onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
+        <Button radius={ROW_BTN} className="in-row" onClick={() => { setNote(null); if (open) close(); else setOpen(true); }}>{open ? 'Cancel' : hasPassword ? 'Change' : 'Add'}</Button>
       </div>
       {open && (
         <form onSubmit={submit} noValidate className="j-form">
@@ -390,10 +528,10 @@ function Password({ name }) {
           <Button type="submit" radius={14} className="strong" disabled={busy}>Save password</Button>
         </form>
       )}
-      {(google || canGoogle) && (
+      {canGoogle && !google && (
         <div className="p-row">
-          <Words name="Google" note={oops || (google ? 'Connected' : 'A way back in if you forget your password')} />
-          {!google && <Button onClick={() => withGoogle(true)}>Connect</Button>}
+          <Words name="Google" note={oops} tip="A way back in if you forget your password" />
+          <Button radius={ROW_BTN} className="in-row" onClick={() => withGoogle(true)}>Connect</Button>
         </div>
       )}
     </div>
@@ -420,7 +558,7 @@ function DeleteAccount({ name }) {
     <div className="p-pass">
       <div className="p-row">
         <Words name="Delete account" note={open ? 'Your favorites, stats and username will be gone for good.' : undefined} />
-        <Button onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
+        <Button radius={ROW_BTN} className="in-row" onClick={() => { setOpen(!open); setProof(''); setOops(''); }}>{open ? 'Cancel' : 'Delete'}</Button>
       </div>
       {open && (
         <form onSubmit={submit} noValidate className="j-form">
@@ -464,45 +602,119 @@ function You({ st, onClose }) {
   );
 }
 
-// A drawing of the site: its nav, the featured card and a row of games.
-const INK = {
-  dark: { page: '#101115', nav: '#26272e', on: '#4a4b55', block: '#2c2d35', soft: '#1e1f25', text: '#f0f0f1' },
-  light: { page: '#f5f5f7', nav: '#ffffff', on: '#d3d3db', block: '#d6d6de', soft: '#e6e6ec', text: '#26272c' },
-};
-function Drawing({ look, left, mark, className }) {
-  const c = INK[look];
-  const x = left ? 20 : 8, y = left ? -12 : 0;      // the page sits further in, and higher, beside a side nav
+// Ambient mode as it looks: a close-up of a game's top left corner with the bar beside it
+// (along the top, or down the left with the sidebar). With it on, the glow is made the
+// player's way: the game's picture laid behind the game, stretched (1.18 wide, 1.4 tall),
+// blurred and saturated, at a quarter strength (GLOW in Ambient.jsx), on the player's dark.
+const AMBIENT_GAMES = ['slime-rancher', 'minecraft', 'paper-io-2', 'slope'];
+function AmbientShow({ on, left }) {
+  const data = useGames();
+  const src = AMBIENT_GAMES.map((x) => data?.bySlug[x]).find((g) => g?.banner)?.banner;
+  const pic = src && <img src={src} alt="" draggable={false} />;
   return (
-    <svg viewBox="0 0 120 80" className={className} aria-hidden="true">
-      <rect width="120" height="80" fill={c.page} />
-      <rect x="-14" y={28 + y} width="36" height="26" rx="4" fill={c.soft} />
-      <rect x="98" y={28 + y} width="36" height="26" rx="4" fill={c.soft} />
-      <rect x="28" y={24 + y} width="64" height="34" rx="5" fill={c.block} />
-      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={x + i * 23} y={66 + y} width="19" height="19" rx="4.5" fill={c.block} />)}
-      {left ? (
-        <>
-          <rect width="16" height="80" fill={c.page} />
-          <rect x="6.5" y="6" width="5" height="7" rx="1.5" fill={c.text} />
-          <rect x="4" y="18" width="10" height="31" rx="5" fill={mark ? c.text : c.nav} />
-          <rect x="5.5" y="28.5" width="7" height="10" rx="3.5" fill={mark ? c.page : c.on} />
-          <circle cx="9" cy="71" r="4" fill={c.on} />
-        </>
-      ) : (
-        <>
-          <rect x="8" y="8" width="17" height="6" rx="2" fill={c.text} />
-          <rect x="39" y="6" width="42" height="10" rx="5" fill={mark ? c.text : c.nav} />
-          <rect x="53" y="7.5" width="14" height="7" rx="3.5" fill={mark ? c.page : c.on} />
-          <circle cx="108" cy="11" r="4" fill={c.on} />
-        </>
-      )}
-    </svg>
+    <div className={`p-amb${on ? ' on' : ''}${left ? ' left' : ''}`} aria-hidden="true">
+      <Squircle as="span" radius={BOX - 8} className="p-amb-page" border="#ffffff" borderOpacity={0.1}>
+        <span className="p-amb-glow">{pic}</span>
+        {left ? (
+          <span className="p-amb-side">
+            <LogoMark height={34} />
+            <span className="p-amb-tabs">
+              {navItems(true).map((it) => <Icon key={it.id} icon={it.sideIcon || it.icon} size={17} />)}
+            </span>
+          </span>
+        ) : (
+          <span className="p-amb-bar">
+            <Logo height={26} />
+            <span className="p-amb-links"><span>For You</span><span>Explore</span><Icon icon={SearchIcon} size={15} stroke={SEARCH_STROKE} /></span>
+          </span>
+        )}
+        <Squircle as="span" radius={10} className="p-amb-game" border="#ffffff" borderOpacity={0.1}>{pic}</Squircle>
+      </Squircle>
+    </div>
+  );
+}
+// The Theme and Navigation pictures: Julio's itself, built from the site's own parts at
+// their real sizes (the nav pill or the sidebar, the logo, rows of game cards with their
+// icons, strokes and names) on a 520 × 347 page, then scaled down to fit the picture.
+const STAGE = 520;
+const STAGE_ROWS = [
+  ['Picked for you', ['slope', 'geometry-dash', 'crossy-road', 'temple-run', 'retro-bowl']],
+  ['Trending', ['minecraft', 'fruit-ninja', 'cut-the-rope', 'subway-surfers', '2048', 'stickman-hook']],
+];
+const STAGE_EDGE = { dark: '#202228', light: '#e3e3e8' };
+function useFit() {
+  const ref = useRef(null);
+  const [k, setK] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const fit = () => setK(el.clientWidth / STAGE);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, k];
+}
+const Fill = () => <span className="nav-active"><span className="pill-lean"><Squircle radius={21} className="nav-active-fill" /></span></span>;
+function MiniPage({ look, left, className = '' }) {
+  const data = useGames();
+  const [box, k] = useFit();
+  const items = navItems(true);
+  return (
+    <span ref={box} className={`p-mini ${className}`}>
+      <span className="p-stage" data-theme={look} style={{ width: STAGE, transform: `scale(${k})` }} inert="">
+        {left ? (
+          <span className="p-stage-side">
+            <LogoMark />
+            <Squircle as="span" radius={26} className="nav-pill side-tabs" border={STAGE_EDGE[look]}>
+              {items.map((it, i) => (
+                <span key={it.id} className={`nav-item icon-only side-tab${i ? '' : ' on'}`} style={{ '--s': `${it.sideSize || 21}px` }}>
+                  {!i && <Fill />}
+                  <span className="nav-label side-tab-label">
+                    <span className="side-tab-icon" style={{ display: 'grid' }}>
+                      <Icon icon={i ? it.sideIcon || it.icon : it.sideOn?.icon || it.sideIcon || it.icon} size={it.sideSize || 21} stroke={even(i ? 1.8 : it.sideOn?.stroke ?? 1.8, it)} />
+                    </span>
+                  </span>
+                </span>
+              ))}
+            </Squircle>
+          </span>
+        ) : (
+          <span className="p-stage-top">
+            <span className="nav-logo"><Logo light={look === 'light'} /></span>
+            <Squircle as="span" radius={26} className="nav-pill" border={STAGE_EDGE[look]}>
+              {items.map((it, i) => (
+                <span key={it.id} className={`nav-item${i ? '' : ' on'}${it.icon ? ' icon-only' : ''}`}>
+                  {!i && <Fill />}
+                  <span className="nav-label">{it.icon ? <Icon icon={it.icon} size={21} stroke={SEARCH_STROKE} /> : it.label}</span>
+                </span>
+              ))}
+            </Squircle>
+          </span>
+        )}
+        <span className="p-stage-page" style={{ '--lead': left ? 'calc(var(--side) + 12px)' : 'var(--gutter)' }}>
+          {STAGE_ROWS.map(([title, slugs]) => (
+            <span key={title} className="row">
+              <span className="row-head"><h2>{title}</h2></span>
+              <span className="row-scroll">
+                {slugs.map((x) => data?.bySlug[x]).filter((g) => g?.icon).map((g) => (
+                  <span key={g.slug} className="card"><Thumb game={g} eager /><span className="card-name">{g.name}</span></span>
+                ))}
+              </span>
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
   );
 }
 function Shot({ art, half }) {
+  const Art = art.as || MiniPage;
   return (
-    <Squircle as="span" radius={13} className="p-shot">
-      <Drawing {...art} />
-      {half && <Drawing {...half} className="half" />}
+    <Squircle as="span" radius={13} className="p-shot" border={useLight() ? '#000000' : '#ffffff'} borderOpacity={0.1}>
+      <Art {...art} />
+      {half && <Art {...half} className="half" />}
     </Squircle>
   );
 }
@@ -512,7 +724,7 @@ function Shots({ title, value, options, onChange }) {
       <h3>{title}</h3>
       <div className="p-shots">
         {options.map(([v, l, art, half]) => (
-          <button key={v} type="button" aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+          <button key={String(v)} type="button" aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
             <Squircle as="span" radius={18} className="p-shot-ring"><Squircle as="span" radius={16} className="p-shot-gap"><Shot art={art} half={half} /></Squircle></Squircle>
             <span>{l}</span>
           </button>
@@ -527,15 +739,16 @@ function Look({ st }) {
   const at = st.navPosition;
   const left = at === 'left';
   return (
-    <>
+    <div className="p-look">
       <Shots title="Theme" value={st.theme} onChange={(theme) => setState({ theme })}
         options={[['dark', 'Dark', { look: 'dark', left }], ['light', 'Light', { look: 'light', left }], ['auto', 'Auto', { look: 'dark', left }, { look: 'light', left }]]} />
-      <Shots title="Menu" value={at} onChange={switchNav}
-        options={[['top', 'Top', { look, mark: true }], ['left', 'Left', { look, left: true, mark: true }]]} />
+      <Shots title="Navigation" value={at} onChange={switchNav}
+        options={[['top', 'Top', { look }], ['left', 'Left', { look, left: true }]]} />
       <Group title="Games">
-        <Toggle name="Ambient mode" note="A soft glow around the game" on={st.ambient} onChange={actions.toggleAmbient} />
+        <Toggle name="Ambient mode" tip="The game’s colors glow softly around it while you play" on={st.ambient} onChange={(ambient) => setState({ ambient })} />
+        <AmbientShow on={!!st.ambient} left={left} />
       </Group>
-    </>
+    </div>
   );
 }
 
@@ -703,7 +916,7 @@ function BannerPicker({ st }) {
 }
 
 function Privacy({ st, onClose }) {
-  const { off: none, demo } = useAccount();
+  const { off: none, demo, google } = useAccount();
   const off = none || demo;      // (the demo account has no username or password to change)
   const [stuck, setStuck] = useState(false);
   return (
@@ -712,7 +925,7 @@ function Privacy({ st, onClose }) {
         <Group>
           {!off && <Username name={st.user.username} />}
           {!off && <Password name={st.user.username} />}
-          <Sure name={st.user.username} note={stuck ? 'Couldn’t sign out. Check your internet.' : demo ? 'Demo account, on this preview only' : 'Signed in'} button="Sign out" onSure={async () => {
+          <Sure name={google ? <span className="p-with">Signed in <span className="p-with-g" title="Connected to Google" aria-label="with Google"><GoogleG size={12.5} mono /></span></span> : 'Signed in'} note={stuck ? 'Couldn’t sign out. Check your internet.' : undefined} tip={demo ? 'A demo account, on this preview only' : undefined} button="Sign out" onSure={async () => {
             if (none) actions.signOut();
             else if (!await leave()) { setStuck(true); return; }
             if (!window.location.pathname.startsWith('/play/')) navigate('/explore');
@@ -720,20 +933,60 @@ function Privacy({ st, onClose }) {
         </Group>
       )}
       <Group title="Your activity">
-        <Toggle name="Save what I play" note="Used for your stats and recommendations" on={st.remember} onChange={(remember) => setState({ remember })} />
-        <Sure name="Play history" note="Also clears your stats" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
+        <Toggle name="Save what I play" tip="Used for your stats and the games we pick for you" on={st.remember} onChange={(remember) => setState({ remember })} />
+        <Sure name="Play history" tip="Clearing it clears your stats too" empty={!st.history.length && !Object.keys(st.playtime).length} onSure={actions.clearHistory} />
         <Sure name="Favorites" empty={!st.favorites.length} onSure={() => setState({ favorites: [] })} />
       </Group>
       <Group title="Friends">
         <Pick id="add" name="Who can add me" value={st.whoAdds} onChange={(whoAdds) => setState({ whoAdds })} options={[['all', 'Anyone'], ['none', 'No one']]} />
         <Toggle name="Show when I’m online" on={st.showOnline} onChange={(showOnline) => setState({ showOnline })} />
-        <Toggle name="Show what I’m playing" note="And my top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
-      </Group>
-      <Group title="Legal">
-        <Go name="Terms of Service" to="/terms" onClose={onClose} />
-        <Go name="Privacy Policy" note="What we keep, and what we don’t" to="/privacy" onClose={onClose} />
+        <Toggle name="Show what I’m playing" tip="Friends also see your top games and playtime" on={st.showPlaying} onChange={(showPlaying) => setState({ showPlaying })} />
       </Group>
       {st.user && !off && <Group><DeleteAccount name={st.user.username} /></Group>}
+      <nav className="p-links" aria-label="Help and legal">
+        {[['Contact us', '/contact'], ['Terms', '/terms'], ['Privacy', '/privacy']].map(([name, to]) => (
+          <button key={to} type="button" onClick={() => { onClose(); window.scrollTo(0, 0); navigate(to); }}>{name}</button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+// Text size, the way a phone shows it: a bit of Julio's at the size you pick, over a slider
+// from a small A to a big one. The page's own big-text style sizes the sample.
+function TextSize({ level, onChange }) {
+  const track = useRef(null);
+  const last = TEXT_ZOOM.length - 1;
+  const pick = (e) => {
+    const r = track.current.getBoundingClientRect();
+    const at = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * last);
+    if (at !== level) onChange(at);
+  };
+  const key = (e) => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); onChange(e.key === 'Home' ? 0 : last); }
+    else if (step) { e.preventDefault(); onChange(Math.max(0, Math.min(last, level + step))); }
+  };
+  return (
+    <>
+      <div className="p-size-show" aria-hidden="true">
+        <span className="p-words"><span>Games, menus and settings</span><small>will use this size on Julio’s.</small></span>
+      </div>
+      <div className="p-size">
+        <span className="p-size-a" aria-hidden="true">A</span>
+        <div ref={track} className="p-size-track" role="slider" tabIndex={0} aria-label="Text size" aria-valuemin={0} aria-valuemax={last} aria-valuenow={level}
+          aria-valuetext={level ? `${Math.round(TEXT_ZOOM[level] * 100)}%` : 'Normal'}
+          onKeyDown={key}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e); }}
+          onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) pick(e); }}>
+          <span className="p-size-line" />
+          {TEXT_ZOOM.map((_, i) => <span key={i} className="p-size-tick" style={{ left: `${(i / last) * 100}%` }} />)}
+          <motion.span className="p-size-knob" initial={false} animate={{ left: `${(level / last) * 100}%` }} transition={spring}>
+            <span><Squircle as="span" radius={11} /></span>
+          </motion.span>
+        </div>
+        <span className="p-size-a big" aria-hidden="true">A</span>
+      </div>
     </>
   );
 }
@@ -741,11 +994,11 @@ function Privacy({ st, onClose }) {
 function Comfort({ st }) {
   return (
     <>
-      <Group title="Text">
-        <Pick id="text" name="Text size" value={st.bigText} onChange={(bigText) => setState({ bigText })} options={[[false, 'Normal'], [true, 'Large']]} />
-        <Toggle name="Higher contrast" on={st.contrast} onChange={(contrast) => setState({ contrast })} />
+      <Group title="Text size">
+        <TextSize level={textLevel(st.bigText)} onChange={(bigText) => setState({ bigText })} />
       </Group>
-      <Group title="Motion">
+      <Group>
+        <Toggle name="Higher contrast" on={st.contrast} onChange={(contrast) => setState({ contrast })} />
         <Toggle name="Reduce motion" on={st.calm} onChange={(calm) => setState({ calm })} />
       </Group>
     </>

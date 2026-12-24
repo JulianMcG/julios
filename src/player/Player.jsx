@@ -11,19 +11,20 @@ import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
 import { EMULATOR, markPlayed } from '../emulations.js';
+import { reportGame } from '../inbox.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
 // while animating, and reverses back into the thumbnail when closed.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   PauseIcon, FullScreenIcon, MinimizeScreenIcon,
-  MoreHorizontalIcon, MoreVerticalIcon, Search01Icon,
+  MoreHorizontalIcon, MoreVerticalIcon,
   FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { visible } from '../visible.js';
-import { ProfileButton, SideTabs, navItems } from '../components/Nav.jsx';
+import { ProfileButton, SEARCH_STROKE, SearchIcon, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
@@ -115,6 +116,12 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const barRef = useRef(null);
   const bgRef = useRef(null);
   const [ghost, setGhost] = useState(null);       // the nav pill, travelling with the links as it fades
+  // In the sidebar the bar's pill sits right where the page's was, so it starts out looking
+  // like the page's (its stroke, and the highlight on the page's tab), and fades into the
+  // player's own look as the game opens; on close it fades back, so the page's nav takes
+  // over with nothing snapping. `asPage` is the page's tab while it looks like the page's.
+  const pageTab = () => document.querySelector('.nav .side-tab.on')?.dataset.navId || null;
+  const [asPage, setAsPage] = useState(() => (side && !swap ? pageTab() || 'none' : null));
   const ghostRef = useRef(null);
 
   // The pill travels with the links to their place in the bar, fading as it goes
@@ -175,6 +182,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   const [glow, setGlow] = useState(false);       // is the ambient light on? the bar matches it
   const moreRef = useRef(null);
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
+  const [cardRun, setCardRun] = useState(0);     // (each showing again starts its own few seconds)
   const told = useRef(false);
   const canControl = !game.external;
   // what plays, time and favourites count toward (one of your own games in Julio's Emulator counts as the emulator)
@@ -203,6 +211,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     }
     anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
     if (!swap) handOff('open');
+    // (now, in the same frame as the colours handOff fades, so they all start together)
+    setAsPage(null);
     actions.played(counts);
     if (game.emulation && getState().remember !== false) markPlayed(game.slug);   // (not when they've turned history off)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -220,7 +230,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     if (!card) return undefined;
     const t = setTimeout(() => setCard(false), 6000);
     return () => clearTimeout(t);
-  }, [card]);
+  }, [card, cardRun]);
 
   // Glide the logo, links and avatar between the page nav and the bar, fade the
   // nav pill out (or back in) where it was, and fade the controls.
@@ -284,10 +294,9 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const sidePill = bar.querySelector('.side-tabs'), pagePill = pageNav.querySelector('.side-tabs');
     if (light && sidePill && pagePill) {
       melt(sidePill, 'backgroundColor', paint(pagePill, 'backgroundColor'), paint(sidePill, 'backgroundColor'));
-      // its outline, drawn beside it, is a dark line
-      const at = sidePill.getBoundingClientRect();
-      [...bar.querySelectorAll('svg')].filter((s) => !sidePill.contains(s) && Math.abs(s.getBoundingClientRect().top - at.top) < 2 && Math.abs(s.getBoundingClientRect().height - at.height) < 3)
-        .forEach((s) => melt(s, 'opacity', 0, 1));
+      // the highlight's grey, on the same clock (its outline, the highlight's opacity and
+      // the filled icon fade themselves: see `asPage`)
+      melt(sidePill.querySelector('.nav-active-fill'), 'backgroundColor', '#e6e6eb', getComputedStyle(bar).getPropertyValue('--surface-2').trim());
     }
     // in the sidebar the bar's pill sits exactly where the page's does, so it
     // simply stays (and turns back to the page colours); no stand-in needed
@@ -386,6 +395,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       anim = frame.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
     }
     handOff('close');
+    if (side) setAsPage(pageTab() || 'none');
     anim.finished.then(onClosed).catch(onClosed);
   }, [closing]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -609,7 +619,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
       <motion.header
         ref={barRef}
         onClick={barClicked}
-        className={`player-bar${side ? ' player-side' : ''}${immersive ? ' floating' : ''}${glow ? ' glow' : ''}`}
+        className={`player-bar${side ? ' player-side' : ''}${immersive ? ' floating' : ''}${glow ? ' glow' : ''}${asPage && light ? ' as-page' : ''}`}
         initial={false}
         animate={side ? { opacity: showBar ? 1 : 0, x: showBar ? 0 : -SIDE, y: 0 } : { opacity: showBar ? 1 : 0, y: showBar ? 0 : -BAR, x: 0 }}
         transition={{ duration: 0.25 }}
@@ -618,18 +628,22 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         {side ? (
           <SideTabs
             items={navItems(user)}
-            active={null}
+            active={asPage && asPage !== 'none' ? asPage : null}
             highlightId="player-active"
             collapse={!!closing}
-            // with the game's ambient light on, the nav uses the controls' glass look
-            border={glow ? '#ffffff' : '#202228'}
-            borderOpacity={glow ? 0.05 : 1}
+            fade={closing ? CLOSE_MS : OPEN_MS}
+            // the page's stroke while it stands in for the page's nav; with the game's
+            // ambient light on, the controls' glass look
+            // (going back to the page, it takes the page nav's own edge: in dark mode that's
+            // the dark one, never the ambient white at full strength)
+            border={asPage ? (light ? '#e3e3e8' : '#202228') : glow ? '#ffffff' : '#202228'}
+            borderOpacity={asPage ? 1 : glow ? 0.05 : 1}
             onSelect={(it) => (it.id === 'search' ? setSpot(true) : onNavigate(it.path))} />
         ) : (
         <nav className="player-links">
           {navItems(user).map((it) => (
             <button key={it.id} type="button" data-nav-id={it.id} onClick={() => (it.id === 'search' ? setSpot(true) : onNavigate(it.path))} aria-label={it.label}>
-              {it.icon ? <Icon icon={Search01Icon} size={21} /> : <span className="lbl">{it.label}</span>}
+              {it.icon ? <Icon icon={SearchIcon} size={21} stroke={SEARCH_STROKE} /> : <span className="lbl">{it.label}</span>}
             </button>
           ))}
         </nav>
@@ -689,9 +703,11 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
                   // your own games: the screen filter is a switch in here
                   filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
                   onRestart={restart}
-                  onReport={() => actions.report(counts)}
+                  onReport={() => { actions.report(counts); reportGame(game); }}
                   // your own emulated games have a controls menu of their own
                   onControls={consoleGame ? () => setMenu('controls') : undefined}
+                  // the controls along the bottom again, as when the game opened
+                  onShowControls={!consoleGame && keys ? () => { setMenu(false); setCardRun((n) => n + 1); setCard(true); } : undefined}
                   // and a way to see the walkthrough again
                   onTour={game.emulation ? () => { setMenu(false); setTour(true); } : undefined}
                   // pause and mute move into this menu only when the sidebar has no room for them
@@ -708,6 +724,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         {spot && (
           <Spotlight
             current={game.slug}
+            glow={glow}
             onClose={() => setSpot(false)}
             onPick={(slug) => { setSpot(false); onSwitch(slug); }}
             onSearchPage={(q) => { setSpot(false); onNavigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : '/search'); }}
@@ -766,6 +783,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
         <AnimatePresence>
           {card && !paused && phase === 'open' && (
             <motion.div
+              key={cardRun}
               className="k-bar-wrap"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}

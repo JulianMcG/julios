@@ -6,7 +6,7 @@
 //   /play/<slug>      Game player (opened over the current page)
 //   /dev              The developer panel, for developers
 //   /terms, /privacy  Terms of Service, Privacy Policy
-//   /terms, /privacy  Terms of Service, Privacy Policy
+//   /contact          Contact us: a message to Julian
 //   anything else     A 404
 //   /header           The header effect on its own, for working on it
 //   /toasts           Every toast, for working on them (temporary)
@@ -38,7 +38,7 @@ export function parse(loc = window.location) {
   if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
   if (parts[0] === 'toasts') return { page: 'toasts' };
-  if ((parts[0] === 'terms' || parts[0] === 'privacy') && !parts[1]) return { page: 'legal', doc: parts[0] };
+  if ((parts[0] === 'terms' || parts[0] === 'privacy' || parts[0] === 'contact') && !parts[1]) return { page: 'legal', doc: parts[0] };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
   return { page: 'missing' };
 }

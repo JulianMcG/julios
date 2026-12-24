@@ -15,6 +15,17 @@ export const PlayerContext = createContext({ openGame: () => {} });
 // themselves instead of a flat background. One that hasn't loaded yet shows its
 // colours first (a still picture: there can be hundreds waiting off screen).
 const seen = new Set();     // icons that have already loaded this visit
+// Load icons ahead of time (for pictures that should appear already drawn): once one is
+// decoded it counts as seen, so it shows straight away with no entrance.
+export function warmIcons(urls) {
+  for (const url of urls) {
+    if (!url || seen.has(url)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    img.decode().then(() => seen.add(url), () => {});
+  }
+}
 // The entrance only plays for an icon you actually waited on: one that came from the
 // browser's cache, or quickly, just appears. How long it took is the browser's own
 // record of fetching that picture (there are hundreds, so keep room for all of them).
@@ -116,13 +127,13 @@ function FreshTab({ game, kind }) {
   );
 }
 
-export function Thumb({ game, size, tag }) {
+export function Thumb({ game, size, tag, eager }) {
   const radius = size ? iconRadius(size) : 12;
   return (
     // the wrapper holds the icon and its 10% stroke together, so they lift as one
     <span className="thumb-wrap" style={size ? { width: size, height: size } : null}>
       <Squircle radius={radius} className="thumb" border="currentColor" style={size ? { width: size, height: size } : null} data-thumb={game.slug}>
-        {game.icon ? <IconImg game={game} lazy /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
+        {game.icon ? <IconImg game={game} lazy={!eager} /> : <span className="thumb-ph">{game.name.slice(0, 2)}</span>}
         {tag}
         <span className="thumb-glare" aria-hidden="true" />
       </Squircle>
@@ -188,7 +199,7 @@ export const GameCard = memo(function GameCard({ game }) {
 // `startOver`: when this changes, the row goes back to its first game. (When one
 // is added at the front the browser keeps hold of the card that was first, which
 // leaves the new one scrolled out of sight.)
-export function Row({ title, adornment, games, seeAll, empty, startOver }) {
+export function Row({ title, adornment, games, seeAll, action, empty, startOver }) {
   const light = useLight();
   const scroller = useRef(null);
   useLayoutEffect(() => {
@@ -205,6 +216,9 @@ export function Row({ title, adornment, games, seeAll, empty, startOver }) {
       <header className="row-head">
         {/* (the adornment hangs off the last letter, wherever the title wraps) */}
         <h2>{adornment ? <span className="title-text">{title}<span className="title-end">{'\u2060'}{adornment}</span></span> : title}</h2>
+        {action && (
+          <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={action.onClick}><span className="lbl">{action.label}</span></Squircle>
+        )}
         {seeAll && (
           <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={() => navigate(seeAll)}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></Squircle>
         )}
