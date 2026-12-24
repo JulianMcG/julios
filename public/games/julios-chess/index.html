@@ -107,7 +107,12 @@
   .gcard { flex-direction: row; align-items: center; gap: 14px; }
   .gcard .mini { width: 86px; height: 86px; flex: none; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 4px #5b3a22, 0 6px 10px rgb(0 0 0 / .35); }
   .gcard .mini svg { width: 100%; height: 100%; display: block; }
-  .gcard .who { display: flex; flex-direction: column; gap: 8px; }
+  .gcard .who { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+  .gcard .top { gap: 10px; }
+  .gcard .face { width: 40px; height: 40px; }
+  .gcard .face.bot { border-radius: 12px; }
+  .gcard .nm, .gcard .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cards.wide { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
   .tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; background: rgb(42 29 18 / .1); color: var(--ink-2); width: fit-content; }
   .tag.you { background: #f2c230; color: #3b2a06; box-shadow: 0 2px 0 #a87a0a; }
   .tag.win { background: #5fd394; color: #0f3b23; box-shadow: 0 2px 0 #2c8a57; }

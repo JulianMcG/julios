@@ -245,10 +245,10 @@ function renderHome(greeting) {
         <div class="speech"><span class="txt"></span></div>
       </div>
     </div>
-    ${live.length ? `<section><h2>Your games <span>${live.length}</span></h2><div class="cards">${live.map(gameCard).join('')}</div></section>` : ''}
+    ${live.length ? `<section><h2>Your games <span>${live.length}</span></h2><div class="cards wide">${live.map(gameCard).join('')}</div></section>` : ''}
     <section><h2>Play a bot</h2><div class="cards">${BOTS.map(botCard).join('')}</div></section>
     <section><h2>Play a friend</h2>${friendsBlock(signedIn)}</section>
-    ${done.length ? `<section><h2>Finished</h2><div class="cards">${done.map(gameCard).join('')}</div></section>` : ''}
+    ${done.length ? `<section><h2>Finished</h2><div class="cards wide">${done.map(gameCard).join('')}</div></section>` : ''}
     <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js.</p>
   </div>`);
   app.replaceChildren(node);
