@@ -451,8 +451,8 @@ class Board {
       const r = Math.floor(i / 8), f = i % 8;
       const rank = this.flip ? r + 1 : 8 - r, file = this.flip ? 7 - f : f;
       const sq = FILES[file] + rank;
-      const d = (file + rank) % 2 === 0;
-      const cell = el(`<div class="sq${d ? ' d' : ''}" data-sq="${sq}"></div>`);
+      const d = (file + rank) % 2 === 1;   // (a1 is dark)
+      const cell = el(`<div class="sq${d ? ' d' : ''}" data-sq="${sq}" role="button" aria-label="${sq}"></div>`);
       if (r === 7) cell.appendChild(el(`<span class="co f">${FILES[file]}</span>`));
       if (f === 0) cell.appendChild(el(`<span class="co r">${rank}</span>`));
       this.squares.appendChild(cell);
@@ -507,6 +507,11 @@ class Board {
     // pieces taken
     for (const [, n] of had) { n.classList.add('gone'); setTimeout(() => n.remove(), 220); }
     this.els = next;
+    // (each square says what's on it, for screen readers)
+    for (const [sq, c] of Object.entries(this.cells)) {
+      const p = chess.get(sq);
+      c.setAttribute('aria-label', p ? `${sq}, ${p.color === 'w' ? 'white' : 'black'} ${PIECE_NAMES[p.type]}` : sq);
+    }
     for (const c of Object.values(this.cells)) c.classList.remove('last', 'check', 'hint');
     if (last) { this.cells[last[0]]?.classList.add('last'); this.cells[last[1]]?.classList.add('last'); }
     if (chess.inCheck()) {
