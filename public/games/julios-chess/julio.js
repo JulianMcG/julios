@@ -149,25 +149,13 @@ export class Julio {
       const jaw = this.jawPiece();
       x.drawImage(head, jx - 4, jy - 2, jw + 8, 1, jx - 4, jy - 1, jw + 8, d + 2);   // his face carries on above the dropped jaw
       x.drawImage(jaw, jx - JAW_FEATHER, jy + d);
-      // the opening: lips meeting at the corners, a curved top lip, a rounder bottom one;
-      // a little narrower the wider he opens, like an "oh"
-      const cx = jx + jw / 2, mw = jw * (0.66 - 0.14 * Math.min(1, open)), l = cx - mw / 2, r = cx + mw / 2;
-      const top = jy + 2.4, bot = jy + d + 2.6;
-      const mouth = new Path2D();
-      mouth.moveTo(l, top + 0.6);
-      mouth.bezierCurveTo(l + mw * 0.3, top - 1.6, r - mw * 0.3, top - 1.6, r, top + 0.6);
-      mouth.bezierCurveTo(r - mw * 0.06, bot - d * 0.2, cx + mw * 0.3, bot + 0.8, cx, bot + 0.8);
-      mouth.bezierCurveTo(cx - mw * 0.3, bot + 0.8, l + mw * 0.06, bot - d * 0.2, l, top + 0.6);
+      // the gap the jaw leaves: just a dark, gaping mouth, as wide as the cut, soft at the edges
       x.save();
-      // soft shadow round the opening, so it sits in his face
-      x.shadowColor = 'rgba(70, 30, 0, .55)'; x.shadowBlur = 2.5;
-      const g = x.createLinearGradient(0, top, 0, bot);
-      g.addColorStop(0, '#240705'); g.addColorStop(1, '#4d150d');
-      x.fillStyle = g; x.fill(mouth);
-      x.shadowBlur = 0;
-      x.clip(mouth);
-      if (d > 3.5) { x.fillStyle = 'rgba(250, 244, 228, .9)'; x.beginPath(); x.ellipse(cx, top - 0.4, mw * 0.36, 1.9, 0, 0, Math.PI); x.fill(); }   // teeth
-      if (d > 5) { x.fillStyle = '#a5402f'; x.beginPath(); x.ellipse(cx, bot + 1.2, mw * 0.3, Math.min(4.2, d * 0.32), 0, Math.PI, 0); x.fill(); }   // tongue
+      x.shadowColor = 'rgba(60, 25, 0, .6)'; x.shadowBlur = 2;
+      const g = x.createLinearGradient(0, jy, 0, jy + d + 3);
+      g.addColorStop(0, '#1e0604'); g.addColorStop(1, '#3d100a');
+      x.fillStyle = g;
+      x.beginPath(); x.roundRect(jx + 3, jy + 1.5, jw - 6, d + 1.5, Math.min(3, (d + 1.5) / 2)); x.fill();
       x.restore();
     }
     // eyelids
