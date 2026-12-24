@@ -50,14 +50,21 @@ Image.fromarray(fr.astype(np.uint8)).save(D + 'julio-can-front.webp', lossless=T
 # the back of the can: the rim behind him, and a dark inside where he was
 bk = a.copy()
 for x in range(W): bk[int(front(x)) - 1:, x] = 0
-for y in range(H):
-    for x in range(W):
-        inside = ((x - CX) / (RX - 3)) ** 2 + ((y - CY) / (RY - 2.5)) ** 2 < 1
-        if head[y, x] or (inside and y > back(x) + 3):
-            if inside:
-                v = 72 - 42 * (y - (CY - RY)) / (2 * RY)
-                bk[y, x] = [v, v, v * 1.05, 255]
-            else: bk[y, x, 3] = 0
+# behind his head the can's inside (the back rim and the inner wall) is hidden: rebuild it from
+# the columns just beside him, stretched to fit the opening at each column, blended left to right
+rows = range(int(CY - RY) - 6, int(CY + RY) + 2)
+cols = [x for x in range(W) if any(head[y, x] for y in rows)]
+xl, xr = max(0, min(cols) - 2), min(W - 1, max(cols) + 2)
+def sample(xref, x, y):
+    k = (y - (back(x) - 3)) / ((front(x) - back(x)) + 3)
+    yy = (back(xref) - 3) + k * ((front(xref) - back(xref)) + 3)
+    y0 = int(math.floor(yy)); f = yy - y0
+    return a[y0, xref] * (1 - f) + a[min(H - 1, y0 + 1), xref] * f
+for x in range(xl + 1, xr):
+    t = (x - xl) / (xr - xl)
+    for y in range(int(back(x)) - 4, int(front(x)) - 1):
+        c = sample(xl, x, y) * (1 - t) + sample(xr, x, y) * t
+        bk[y, x] = c
 for x in range(W): bk[:max(0, int(back(x)) - 4), x, 3] = 0   # (nothing of his edges left above the rim)
 Image.fromarray(bk.clip(0, 255).astype(np.uint8)).save(D + 'julio-can-back.webp', lossless=True)
 print('body', x0, x1)
