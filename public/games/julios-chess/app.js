@@ -112,6 +112,7 @@ function wakeJulio(root) {
   stopTalk?.(); stopTalk = null; talkPri = -1;
   const cv = root.querySelector('canvas.julio');
   julio = cv ? new Julio(cv) : null;
+  if (julio && new URLSearchParams(location.search).get('debug') === 'mouth') julio.holdMouth = true;   // (test copies: hold his mouth open, to look at it)
   cv?.addEventListener('click', () => { julio?.react('poke'); say('poke', {}, { pri: 1 }); });
 }
 // Julio says something: a key in lines.js (or { text } for words with no clip of their own)

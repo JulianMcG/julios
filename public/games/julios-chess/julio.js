@@ -111,7 +111,7 @@ export class Julio {
     this.lift.t = lift; this.lean.t = lean; this.squash.t = squash; this.can.t = 0;
     this.canLean.t = this.lean.v * 0.5;
     // the jaw: open on the loud bits; a little bounce of his head as each sound starts
-    const jt = this.speaking ? this.jawTarget : 0;
+    const jt = this.speaking ? this.jawTarget : this.holdMouth ? 1 : 0;
     if (jt - this.jaw.t > 0.35 && !still) { this.squash.kick(0.9); this.lift.kick(40); }
     this.jaw.t = jt;
     for (const s of [this.lift, this.lean, this.squash, this.can, this.canLean, this.jaw]) s.step(dt);
@@ -188,17 +188,11 @@ export class Julio {
     const { back, front } = this.art;
     const base = c.getTransform();
     const STEP = 2;
-    // the can bends too, from its bottom: how far a row of it is pushed over, and tipped
-    const cl = this.canLean.v, CB = TOP + CAN_H, RIM = TOP + 133;
-    const canAt = (yb) => { const t = Math.max(0, Math.min(1.15, (CB - yb) / (CB - RIM))); return [cl * t * t, (2 * cl * t) / (CB - RIM) * 0.9]; };
-    const canStrips = (img, y0, y1) => {
-      for (let y = y0; y < y1; y += STEP) {
-        const [off, ang] = canAt(TOP + y);
-        c.setTransform(base); c.translate(W / 2 + off, TOP + y); c.rotate(ang);
-        c.drawImage(img, 0, y, W, STEP, -W / 2, 0, W, STEP + 0.6);
-      }
-    };
-    canStrips(back, 90, 170);
+    // the can leans too, pivoting on its bottom (a shear: its bottom stays put, its rim swings over)
+    const cl = this.canLean.v, CB = TOP + CAN_H, RIM = TOP + 133, shear = cl / (CB - RIM);
+    const canAt = (yb) => [shear * (CB - yb), Math.atan(shear)];
+    const drawCan = (img) => { c.setTransform(base); c.transform(1, 0, -shear, 1, shear * CB, 0); c.drawImage(img, 0, TOP); };
+    drawCan(back);
     // his head and body, bent from the rim in thin strips, riding on the can's rim
     const rimY = TOP + PIVOT;                   // where the rim is, in his box
     const [rimOff, rimAng] = canAt(RIM);
@@ -217,7 +211,7 @@ export class Julio {
       c.scale(y < PIVOT ? sx : 1, 1);
       c.drawImage(this.hc, 0, y, W, STEP, -W / 2, 0, W, STEP * (y < PIVOT ? sy : 1) + 0.7);
     }
-    canStrips(front, 140, CAN_H);
+    drawCan(front);
     c.setTransform(base);
   }
 
