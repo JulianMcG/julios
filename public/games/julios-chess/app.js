@@ -1434,11 +1434,14 @@ function onPopChange(e) {
   if (k === 'sfx' && t.checked) sound('move', { dist: 2 });
 }
 function onPopClick(e) {
-  if (DEBUG) engineLog.push(`pop click on ${e.target.tagName}.${e.target.className} copy=${e.target.closest('[data-copy]')?.dataset.copy}`);
+  if (DEBUG) engineLog.push(`pop click on ${e.target.tagName}.${e.target.className} copy=${e.target.closest('[data-copy]')?.dataset.copy} G=${!!G} pops=${document.querySelectorAll('.pop').length}`);
   const w = e.target.closest('[data-wood]');
   if (w) { prefs.wood = w.dataset.wood; savePrefs(); w.parentElement.querySelectorAll('[data-wood]').forEach((x) => x.setAttribute('aria-checked', x === w)); return; }
   const c = e.target.closest('[data-copy]');
-  if (!c || !G) return;
+  if (!c) return;
+  closePop();
+  if (!G) return;
+  try {
   if (c.dataset.copy === 'download') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([pgnText()], { type: 'application/x-chess-pgn' }));
@@ -1449,7 +1452,7 @@ function onPopClick(e) {
     const text = c.dataset.copy === 'pgn' ? pgnText() : toChess(G.moves.slice(0, viewPly ?? G.moves.length)).fen();
     copyText(text).then((ok) => toast(ok ? (c.dataset.copy === 'pgn' ? 'Copied the game.' : 'Copied the position.') : 'Couldn’t copy here.'));
   }
-  closePop();
+  } catch (err) { engineLog.push(`more menu: ${err.message}`); toast('Couldn’t do that here.'); }
 }
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
 function pgnText() {
