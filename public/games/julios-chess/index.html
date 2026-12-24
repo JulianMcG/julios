@@ -98,7 +98,9 @@
   .pane-play .stack { width: min(100%, calc(100vh - 205px)); min-width: 300px; margin: 0 auto; }
   .pane-play .plate .lvl { margin-left: auto; font-size: 13.5px; color: var(--text-2); }
   .pane-play .board-wrap { cursor: default; }
-  .side-col { display: flex; flex-direction: column; gap: 14px; }
+  .side-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .panel, .bots, .bot { min-width: 0; }
+  .bot span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side-col .coach { padding: 0; }
   .side-col .coach .bubble-wrap { margin-top: 0; margin-bottom: calc(-0.18 * min(230px, 27vh)); }
   .side-col .coach .jbox { height: min(230px, 27vh); }
