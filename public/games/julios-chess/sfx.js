@@ -47,7 +47,7 @@ export const slideMs = (d) => Math.round(90 + 52 * Math.sqrt(Math.max(1, d)));
 // the pitch for a move that far: a step sits low, the whole board's length sits high
 const pitch = (d) => Math.min(1.2, 0.93 + 0.04 * (Math.max(1, d) - 1));
 
-// kind: 'move' | 'capture' | 'castle' | 'check' | 'promote' | 'end' | 'nudge' | 'nope'
+// kind: 'move' | 'capture' | 'castle' | 'check' | 'promote' | 'end' | 'nudge' | 'nope' | 'hover' | 'select'
 // dist: how far the piece went; delay: ms from now (when the piece lands)
 export function sound(kind, { dist = 1, delay = 0, capture = false } = {}) {
   load();
@@ -63,6 +63,8 @@ export function sound(kind, { dist = 1, delay = 0, capture = false } = {}) {
   else if (kind === 'end') { land(); tap('capture', at + 0.32, 0.78, 0.8); tap('move2', at + 0.47, 0.72, 0.6); }
   else if (kind === 'nudge') { tap('tick', at, 1, 0.6); tap('tick', at + 0.12, 1.12, 0.5); }
   else if (kind === 'nope') tap('tick', at, 0.7, 0.35);
+  else if (kind === 'hover') tap('tick', at, 1.45, 0.14);
+  else if (kind === 'select') { tap(moveTap(), at, 1.08, 0.7); }
 }
 // the sound a chess.js move makes
 export function moveSound(m, { over = false, check = false, delay = 0 } = {}) {

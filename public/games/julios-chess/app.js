@@ -274,68 +274,111 @@ function gameStatus(g) {
   if (turn === g.you) return '<span class="chip you" data-r="9">Your move</span>';
   return `<span class="chip" data-r="9">${g.bot ? 'Their move' : `${esc(nameOf(them))}’s move`}</span>`;
 }
-function gameRow(g) {
+const sides = (pick) => `<div class="seg" role="group" aria-label="Your pieces">${['w', 'random', 'b'].map((c) => `<button type="button" data-side="${c}" aria-pressed="${c === pick}" data-r="12"><span class="sw ${c}"></span><span class="lbl">${{ w: 'White', random: 'Either', b: 'Black' }[c]}</span></button>`).join('')}</div>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const movesIn = (g) => (g.moves.length ? `${plural(Math.ceil(g.moves.length / 2), 'move', 'moves')} in` : 'Just started');
+// a game you can go back to: a little board on a card
+function gameTile(g, i) {
   const them = g.you === 'w' ? g.black : g.white;
   const answer = g.state === 'asked' && g.asked !== g.you;
-  const sub = g.bot ? `${g.moves.length ? `${Math.ceil(g.moves.length / 2)} moves in` : 'Just started'}` : `You have ${g.you === 'w' ? 'white' : 'black'}`;
-  return `<div class="row clicky" data-open="${esc(g.id)}" role="button" tabindex="0" data-r="16">
-    <span class="mini" data-r="9">${miniBoard(g.moves, g.you)}</span>
-    <div><div class="nm">${esc(nameOf(them))}</div><div class="sub">${esc(sub)}</div></div>
-    <div class="side">${answer ? `<span class="as"><button class="btn small strong" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button> <button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button></span>` : gameStatus(g)}</div>
-  </div>`;
+  const turn = g.moves.length % 2 === 0 ? 'w' : 'b';
+  const yours = g.state === 'on' && turn === g.you;
+  return `<div class="tile sh" style="--i:${i}"><div class="tile-in${yours ? ' yours' : ''}" data-open="${esc(g.id)}" role="button" tabindex="0" data-r="20">
+    <span class="tboard" data-r="12">${miniBoard(g.moves, g.you)}</span>
+    <div class="tmeta">${face(them, 30)}<div><div class="nm">${esc(nameOf(them))}</div><div class="sub">${esc(g.bot ? movesIn(g) : `You have ${g.you === 'w' ? 'white' : 'black'}`)}</div></div></div>
+    <div class="tstatus">${answer ? `<span class="as"><button class="btn small strong" data-yes="${esc(g.id)}"><span class="lbl">Play</span></button><button class="btn small" data-no="${esc(g.id)}"><span class="lbl">No thanks</span></button></span>` : gameStatus(g)}</div>
+  </div></div>`;
 }
-const sides = (pick) => ['w', 'random', 'b'].map((c) => `<button class="btn small" type="button" data-side="${c}" aria-pressed="${c === pick}"><span class="lbl">${{ w: 'White', random: 'Either', b: 'Black' }[c]}</span></button>`).join('');
-function botRow(b) {
-  const rec = recordLine(home.record[b.id]);
-  const pick = localStorage.getItem('julios-chess-side') || 'w';
-  return `<div class="row clicky" data-bot="${b.id}" role="button" tabindex="0" aria-expanded="false" data-r="16">
-    ${face({ bot: b.id })}
-    <div><div class="nm">${esc(b.name)}</div><div class="sub">${esc(b.about)}</div></div>
-    <div class="side"><span class="level">${esc(b.level)}</span>${rec ? `<div class="sub">${rec}</div>` : ''}</div>
-    <div class="pick"><div class="as"><span class="say">You play</span>${sides(pick)}<button class="btn strong" data-play="${b.id}"><span class="lbl">Play ${esc(b.name)}</span></button></div><p class="err"></p></div>
-  </div>`;
+// how hard a bot is, as six pips
+const pips = (n) => `<span class="pips" aria-label="${n} of 6">${[1, 2, 3, 4, 5, 6].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+function botArt(b) {
+  return b.julio ? `<img class="art-julio" src="${JULIO_FACE}" alt="">` : pieceSvg('w', b.piece);
 }
-function friendRow(p) {
-  return `<div class="row clicky" data-friend="${esc(p.name)}" role="button" tabindex="0" aria-expanded="false" data-r="16">
-    <span class="dotwrap">${face(p)}${p.online ? '<span class="dot"></span>' : ''}</span>
-    <div><div class="nm">${esc(p.name)}</div><div class="sub">${p.playing ? 'Playing Julio’s Chess' : p.online ? 'Online' : 'Offline'}</div></div>
-    <div class="side"><span class="level">Challenge</span></div>
-    <div class="pick"><div class="as"><span class="say">You play</span>${sides('random')}<button class="btn strong" data-send="${esc(p.name)}"><span class="lbl">Send challenge</span></button></div><p class="err"></p></div>
-  </div>`;
+// a bot, as a card to pick
+function botCard(b, i) {
+  const rec = home.record[b.id];
+  const won = rec?.won || 0;
+  return `<div class="card-wrap sh" style="--i:${i}"><button type="button" class="card${pickId === b.id ? ' picked' : ''}" data-bot="${b.id}" data-r="24" style="--c1:${b.color[0]};--c2:${b.color[1]}" aria-pressed="${pickId === b.id}">
+    <span class="glow"></span>
+    <span class="art" style="--d:${(i * 0.37).toFixed(2)}s">${botArt(b)}</span>
+    <span class="ctxt"><span class="nm">${esc(b.name)}</span>${pips(BOTS.indexOf(b) + 1)}<span class="lv">${esc(b.level)}</span></span>
+    ${won ? `<span class="beat" data-r="pill" title="Games you’ve won against ${esc(b.name)}">${won} ${won === 1 ? 'win' : 'wins'}</span>` : ''}
+  </button></div>`;
 }
-function friendsBlock() {
-  if (!cloud) {
-    return `<div class="signin"><p>Sign in and Julio remembers your games. Then you can play your friends, too.</p>${inJulios ? '<button class="btn strong" data-signin><span class="lbl">Sign in</span></button>' : ''}</div>`;
-  }
-  if (!home.friends.length) {
-    return `<div class="signin"><p>Add friends on Julio’s and you can play them here.</p>${inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : ''}</div>`;
-  }
+// a friend, as a card to pick
+function friendCard(p, i) {
+  return `<div class="card-wrap sh" style="--i:${i}"><button type="button" class="card friend${pickId === 'f:' + p.name ? ' picked' : ''}" data-friend="${esc(p.name)}" data-r="24" aria-pressed="${pickId === 'f:' + p.name}">
+    <span class="glow"></span>
+    <span class="art pic">${face(p, 74)}${p.online ? '<span class="dot"></span>' : ''}</span>
+    <span class="ctxt"><span class="nm">${esc(p.name)}</span><span class="lv">${p.playing ? 'Playing chess' : p.online ? 'Online' : 'Offline'}</span></span>
+  </button></div>`;
+}
+function friendsShelf() {
+  if (!cloud) return `<div class="note-card" data-r="20"><p>Sign in and Julio remembers your games. Then you can play your friends here, too.</p>${inJulios ? '<button class="btn strong" data-signin><span class="lbl">Sign in</span></button>' : ''}</div>`;
+  if (!home.friends.length) return `<div class="note-card" data-r="20"><p>Add friends on Julio’s and you can play them here.</p>${inJulios ? '<button class="btn" data-signin><span class="lbl">Find friends</span></button>' : ''}</div>`;
   const sorted = [...home.friends].sort((a, b) => (b.playing - a.playing) || (b.online - a.online) || a.name.localeCompare(b.name));
-  const rec = recordLine(home.record.friends);
-  return `${rec ? `<p class="note">You against friends: ${rec}</p>` : ''}<div class="rows">${sorted.map(friendRow).join('')}</div>`;
+  return `<div class="deck">${sorted.map(friendCard).join('')}</div>`;
 }
-
+// the stage: you against whoever you picked, and the button to start
+function versus() {
+  const friend = pickId?.startsWith('f:') ? home.friends.find((p) => p.name === pickId.slice(2)) : null;
+  const b = friend ? null : botById(pickId);
+  const side = friend ? 'random' : (localStorage.getItem('julios-chess-side') || 'w');
+  const rec = friend ? recordLine(home.record.friends) : recordLine(home.record[b.id]);
+  const meSide = { name: me.name || 'You' };
+  return `<div class="vs" style="--c1:${b ? b.color[0] : '#9fd6b5'};--c2:${b ? b.color[1] : '#3f8f62'}">
+    <div class="fighter you">${face(meSide, 84)}<div class="fn">${esc(me.name || 'You')}</div></div>
+    <div class="vs-mark"><span>VS</span></div>
+    <div class="fighter them">
+      <div class="big-art" data-r="30">${friend ? face(friend, 84) : botArt(b)}</div>
+      <div class="fn">${esc(friend ? friend.name : b.name)}</div>
+    </div>
+    <div class="vs-about">${friend ? (friend.online ? 'Online now' : 'They’ll get your challenge next time they’re on') : esc(b.about)}${rec ? `<span class="rec">${rec}</span>` : ''}</div>
+    <div class="vs-go">
+      ${sides(side)}
+      ${friend ? `<button class="btn big strong go" data-send="${esc(friend.name)}"><span class="lbl">Send challenge</span></button>`
+        : `<button class="btn big green go" data-play="${b.id}"><span class="lbl">Play ${esc(b.name)}</span></button>`}
+    </div>
+    <p class="err"></p>
+  </div>`;
+}
+// faint pieces drifting up behind everything
+function drift() {
+  const kinds = ['n', 'q', 'p', 'b', 'r', 'k', 'p', 'n', 'b', 'q'];
+  return `<div class="drift" aria-hidden="true">${kinds.map((k, i) => `<span style="--x:${(i * 10.3 + 4) % 100}%;--s:${46 + (i * 23) % 50}px;--t:${26 + (i * 7) % 22}s;--dl:-${(i * 5.1).toFixed(1)}s">${pieceSvg(i % 2 ? 'b' : 'w', k)}</span>`).join('')}</div>`;
+}
+let pickId = null;
 function renderHome(keep) {
   view = 'home';
   clearTimeout(pollTimer);
+  try { pickId ||= localStorage.getItem('julios-chess-opp') || 'marlowe'; } catch { pickId ||= 'marlowe'; }
+  if (pickId.startsWith('f:') && !home.friends.some((p) => p.name === pickId.slice(2))) pickId = 'marlowe';
+  if (!pickId.startsWith('f:') && !BOTS.some((b) => b.id === pickId)) pickId = 'marlowe';
   const live = home.games.filter((g) => g.state !== 'over');
-  const done = home.games.filter((g) => g.state === 'over').slice(0, 5);
+  const done = home.games.filter((g) => g.state === 'over').slice(0, 8);
+  const tot = Object.entries(home.record).filter(([k]) => k !== 'friends').reduce((a, [, r]) => ({ won: a.won + (r.won || 0), n: a.n + (r.won || 0) + (r.lost || 0) + (r.drawn || 0) }), { won: 0, n: 0 });
   const said = keep ?? null;
   const node = el(`<div class="home">
-    <div class="stand"><h1 class="wordmark">Julio’s <span>Chess</span></h1>${stand()}</div>
-    <div class="sheet-wrap">
-      ${live.length ? `<div class="sh"><div class="paper" data-r="26"><h2>Pick up where you left off</h2><div class="rows">${live.map(gameRow).join('')}</div></div></div>` : ''}
-      <div class="sh"><div class="paper" data-r="26"><h2>Who do you want to play?</h2><div class="rows">${BOTS.map(botRow).join('')}</div></div></div>
-      <div class="sh"><div class="paper" data-r="26"><h2>Play a friend</h2>${friendsBlock()}</div></div>
-      ${done.length ? `<div class="sh"><div class="paper" data-r="26"><h2>Finished</h2><div class="rows">${done.map(gameRow).join('')}</div></div></div>` : ''}
-      <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0). The piece sounds are a recording from the Freesound community.</p>
-    </div>
+    ${drift()}
+    <header class="top"><h1 class="wordmark">Julio’s <span>Chess</span></h1>
+      ${tot.n ? `<div class="stats"><span class="stat" data-r="pill"><b>${tot.won}</b> ${tot.won === 1 ? 'win' : 'wins'}</span><span class="stat" data-r="pill"><b>${tot.n}</b> ${tot.n === 1 ? 'game' : 'games'}</span></div>` : ''}
+    </header>
+    <section class="arena">
+      <div class="stage"><div class="spot"></div>${stand()}</div>
+      <div class="vs-wrap sh"><div class="vs-panel" data-r="32">${versus()}</div></div>
+    </section>
+    <section class="shelf"><h2>Pick your opponent</h2><div class="deck bots">${BOTS.map(botCard).join('')}</div></section>
+    ${live.length ? `<section class="shelf"><h2>Your games <span class="count" data-r="pill">${live.length}</span></h2><div class="strip">${live.map(gameTile).join('')}</div></section>` : ''}
+    <section class="shelf"><h2>Friends</h2>${friendsShelf()}</section>
+    ${done.length ? `<section class="shelf"><h2>Finished</h2><div class="strip small">${done.map(gameTile).join('')}</div></section>` : ''}
+    <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0). The piece sounds are a recording from the Freesound community.</p>
   </div>`);
   app.replaceChildren(node);
   smoothIn(node);
   wakeJulio(node);
+  tilt(node);
   node.addEventListener('click', onHomeClick);
-  node.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.row.clicky')) { e.preventDefault(); e.target.click(); } });
+  node.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tile-in')) { e.preventDefault(); e.target.click(); } });
   if (said) node.querySelector('.bubble .txt').textContent = said;
   else {
     const late = new Date().getHours() >= 23 || new Date().getHours() < 5;
@@ -346,8 +389,40 @@ function renderHome(keep) {
   clearInterval(homeTimer);
   if (cloud) homeTimer = setInterval(refreshHome, 8000);
 }
+// cards lean toward the pointer, and tick as you pass over them
+function tilt(root) {
+  if (document.body.classList.contains('calm')) return;
+  root.querySelectorAll('.card, .tile-in').forEach((c) => {
+    c.addEventListener('pointerenter', () => { if (c.classList.contains('card')) sound('hover'); });
+    c.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      c.style.setProperty('--ry', `${(x * 14).toFixed(2)}deg`); c.style.setProperty('--rx', `${(-y * 12).toFixed(2)}deg`);
+      c.style.setProperty('--mx', `${((x + 0.5) * 100).toFixed(1)}%`); c.style.setProperty('--my', `${((y + 0.5) * 100).toFixed(1)}%`);
+    });
+    c.addEventListener('pointerleave', () => { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
+  });
+}
+// put whoever you picked on the stage
+function pick(id) {
+  if (pickId === id) return false;
+  pickId = id;
+  try { localStorage.setItem('julios-chess-opp', id); } catch { /* fine */ }
+  app.querySelectorAll('.card').forEach((c) => {
+    const on = (c.dataset.bot || 'f:' + c.dataset.friend) === id;
+    c.classList.toggle('picked', on); c.setAttribute('aria-pressed', on);
+  });
+  const panel = app.querySelector('.vs-panel');
+  if (panel) {
+    panel.innerHTML = versus();
+    panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap');
+    smoothIn(panel);
+  }
+  sound('select');
+  return true;
+}
 async function refreshHome() {
-  if (view !== 'home' || document.hidden || app.querySelector('.row.open')) return;
+  if (view !== 'home' || document.hidden || app.querySelector('.vs-go [disabled]')) return;
   const before = JSON.stringify([home.games.map((g) => [g.id, g.v, g.state]), home.friends]);
   await loadHome();
   if (view !== 'home') return;
@@ -361,15 +436,6 @@ function signIn() {
   // the Julio's player bar opens your account panel
   try { window.parent.dispatchEvent(new Event('julios:game-sign-in')); } catch { /* not inside Julio's */ }
 }
-// open one row's choices (and close the others)
-function openRow(row) {
-  const was = row.classList.contains('open');
-  app.querySelectorAll('.row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
-  if (was) return false;
-  row.classList.add('open'); row.setAttribute('aria-expanded', 'true');
-  smoothIn(row);
-  return true;
-}
 async function onHomeClick(e) {
   const t = e.target.closest('[data-voice], [data-side], [data-play], [data-send], [data-yes], [data-no], [data-signin], [data-open], [data-bot], [data-friend]');
   if (!t) return;
@@ -377,21 +443,24 @@ async function onHomeClick(e) {
   if (t.dataset.signin !== undefined) return signIn();
   if (t.dataset.side) {
     t.parentElement.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', b === t));
+    sound('hover');
     return;
   }
-  const sideOf = (n) => n.closest('.row').querySelector('[data-side][aria-pressed="true"]')?.dataset.side || 'random';
+  const sideOf = () => app.querySelector('.vs [data-side][aria-pressed="true"]')?.dataset.side || 'random';
+  const err = (text) => { const p = app.querySelector('.vs .err'); if (p) p.textContent = text; };
   if (t.dataset.play) {
     t.disabled = true;
-    const b = botById(t.dataset.play), color = sideOf(t);
+    const b = botById(t.dataset.play), color = sideOf();
     try { localStorage.setItem('julios-chess-side', color); } catch { /* fine */ }
+    app.querySelector('.home')?.classList.add('leaving');
     const r = await act('bot', { bot: b.id, color, coached: true });
-    if (r.error || !r.game) { t.disabled = false; t.closest('.row').querySelector('.err').textContent = r.error || 'Couldn’t start a game. Try again.'; return; }
+    if (r.error || !r.game) { t.disabled = false; app.querySelector('.home')?.classList.remove('leaving'); err(r.error || 'Couldn’t start a game. Try again.'); return; }
     return openGame(r.game, true);
   }
   if (t.dataset.send) {
     t.disabled = true;
-    const r = await act('challenge', { name: t.dataset.send, color: sideOf(t) });
-    if (r.error || !r.game) { t.disabled = false; t.closest('.row').querySelector('.err').textContent = r.error || 'Couldn’t send it. Try again.'; return; }
+    const r = await act('challenge', { name: t.dataset.send, color: sideOf() });
+    if (r.error || !r.game) { t.disabled = false; err(r.error || 'Couldn’t send it. Try again.'); return; }
     return openGame(r.game, true);
   }
   if (t.dataset.yes || t.dataset.no) {
@@ -401,23 +470,29 @@ async function onHomeClick(e) {
     if (r.game) return openGame(r.game);
     await loadHome(); return renderHome();
   }
-  if (e.target.closest('.pick')) return;
   if (t.dataset.open) {
     const g = home.games.find((x) => x.id === t.dataset.open);
     if (g) openGame(g);
     return;
   }
   if (t.dataset.bot) {
-    if (openRow(t)) {
+    if (pick(t.dataset.bot)) {
       const b = botById(t.dataset.bot);
       julio?.lookAt(0.6);
       say(`meet${b.name}`, {}, { pri: 1, mood: b.julio ? 'shock' : 'nod' });
-      preload([`start-0`, `start-1`, `start-2`]);
+      preload(['start-0', 'start-1', 'start-2']);
     }
+    // on a narrow screen the stage is above: bring it into view
+    if (innerWidth < 900) app.querySelector('.vs-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-  if (t.dataset.friend) openRow(t);
+  if (t.dataset.friend) {
+    pick('f:' + t.dataset.friend);
+    if (innerWidth < 900) app.querySelector('.vs-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
+
+
 function toggleVoice(btn) {
   setVoice(!voiceOn());
   app.querySelectorAll('[data-voice]').forEach((b) => { b.innerHTML = speaker(); });
