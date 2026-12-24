@@ -10,12 +10,12 @@
 //   j.react('happy' | 'sad' | 'shock' | 'think' | 'poke' | 'dance' | 'nod' | 'wince')
 //   j.lookAt(-1..1)                   leans toward something (a bot you picked, the board)
 
-const W = 188, CAN_H = 374;
+const W = 197, CAN_H = 374;
 const TOP = 120;                    // room above the can for him to rise and stretch into
 const PIVOT = 150;                  // the head layer's row at the can's rim: he bends from here
-const JAW = { x: 68, y: 121, w: 58, h: 30, drop: 12 };
+const JAW = { x: 77, y: 121, w: 58, h: 30, drop: 12 };
 const JAW_FEATHER = 7;
-const EYES = [{ x: 76, y: 87.5, rx: 12, ry: 8.5 }, { x: 129, y: 92, rx: 11, ry: 8 }];
+const EYES = [{ x: 85, y: 87.5, rx: 12, ry: 8.5 }, { x: 138, y: 92, rx: 11, ry: 8 }];
 const calm = () => document.body.classList.contains('calm');
 
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -147,15 +147,28 @@ export class Julio {
     if (d > 0.4) {
       const { x: jx, y: jy, w: jw, h: jh } = JAW;
       const jaw = this.jawPiece();
-      // above the dropped jaw: his face carries on (the row just above, stretched), then a soft dark mouth
-      x.drawImage(head, jx - 4, jy - 2, jw + 8, 1, jx - 4, jy - 1, jw + 8, d + 2);
-      const mw = jw * 0.66, mx = jx + (jw - mw) / 2, mh = d + 2;
-      const g = x.createLinearGradient(0, jy, 0, jy + mh);
-      g.addColorStop(0, '#2b0906'); g.addColorStop(1, '#4a120c');
-      x.fillStyle = g;
-      x.beginPath(); x.roundRect(mx, jy - 1, mw, mh, Math.min(mh / 2, 6)); x.fill();
-      if (d > 5) { x.fillStyle = '#9a3a2e'; x.beginPath(); x.ellipse(jx + jw / 2, jy + mh - 1.5, mw * 0.32, Math.min(3.5, d * 0.3), 0, Math.PI, 0); x.fill(); }
+      x.drawImage(head, jx - 4, jy - 2, jw + 8, 1, jx - 4, jy - 1, jw + 8, d + 2);   // his face carries on above the dropped jaw
       x.drawImage(jaw, jx - JAW_FEATHER, jy + d);
+      // the opening: lips meeting at the corners, a curved top lip, a rounder bottom one;
+      // a little narrower the wider he opens, like an "oh"
+      const cx = jx + jw / 2, mw = jw * (0.66 - 0.14 * Math.min(1, open)), l = cx - mw / 2, r = cx + mw / 2;
+      const top = jy + 2.4, bot = jy + d + 2.6;
+      const mouth = new Path2D();
+      mouth.moveTo(l, top + 0.6);
+      mouth.bezierCurveTo(l + mw * 0.3, top - 1.6, r - mw * 0.3, top - 1.6, r, top + 0.6);
+      mouth.bezierCurveTo(r - mw * 0.06, bot - d * 0.2, cx + mw * 0.3, bot + 0.8, cx, bot + 0.8);
+      mouth.bezierCurveTo(cx - mw * 0.3, bot + 0.8, l + mw * 0.06, bot - d * 0.2, l, top + 0.6);
+      x.save();
+      // soft shadow round the opening, so it sits in his face
+      x.shadowColor = 'rgba(70, 30, 0, .55)'; x.shadowBlur = 2.5;
+      const g = x.createLinearGradient(0, top, 0, bot);
+      g.addColorStop(0, '#240705'); g.addColorStop(1, '#4d150d');
+      x.fillStyle = g; x.fill(mouth);
+      x.shadowBlur = 0;
+      x.clip(mouth);
+      if (d > 3.5) { x.fillStyle = 'rgba(250, 244, 228, .9)'; x.beginPath(); x.ellipse(cx, top - 0.4, mw * 0.36, 1.9, 0, 0, Math.PI); x.fill(); }   // teeth
+      if (d > 5) { x.fillStyle = '#a5402f'; x.beginPath(); x.ellipse(cx, bot + 1.2, mw * 0.3, Math.min(4.2, d * 0.32), 0, Math.PI, 0); x.fill(); }   // tongue
+      x.restore();
     }
     // eyelids
     const b = this.blink > 0.5 ? 1 : this.blink * 2;

@@ -1,4 +1,5 @@
-# Cuts Julio (public/games/julios-chess/julio.webp) into three layers for the animated Julio
+# Cuts Julio (public/games/julios-chess/julio.webp: the logo, public/logo.png, cropped to
+# x 662..859, y 28..402, with the L of the wordmark that peeks in at the bottom left removed) into three layers for the animated Julio
 # in Julio's Chess: the back of his can, his head (with a body under it, hidden in the can
 # until he rises), and the front of the can. Run from the repo root:
 #   python3 scripts/julio-voice/julio-layers.py
@@ -8,7 +9,7 @@ D = 'public/games/julios-chess/'
 src = Image.open(D + 'julio.webp').convert('RGBA'); a = np.array(src).astype(np.float32)
 H, W = a.shape[:2]
 R, G, B, A = [a[..., i] for i in range(4)]
-CX, CY, RX, RY = 94.0, 133.0, 94.0, 20.5          # the can's opening (an ellipse)
+CX, CY, RX, RY = 99.0, 133.0, 96.0, 20.5          # the can's opening (an ellipse)
 front = lambda x: CY + RY * math.sqrt(max(0, 1 - ((x - CX) / RX) ** 2))
 back = lambda x: CY - RY * math.sqrt(max(0, 1 - ((x - CX) / RX) ** 2))
 yellow = (A > 60) & (R > 110) & (R - B > 60)
