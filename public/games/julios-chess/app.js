@@ -673,7 +673,7 @@ function openGame(g, fresh = false) {
   const them = nameOf(opp());
   if (G.state === 'asked') coach(G.asked === G.you ? say('waitingFriend', { them }) : say('askedYou', { them }));
   else if (G.state === 'over') coach(endLine());
-  else if (G.bot) coach(G.coached ? (G.moves.length ? say(myTurn() ? 'good' : 'thinking', { bot: them }) : say(G.you === 'w' ? 'startBot' : 'startBotBlack', { bot: them })) : say('uncoached'));
+  else if (G.bot) coach(G.coached ? (G.moves.length ? say(myTurn() ? 'resume' : 'thinking', { bot: them }) : say(G.you === 'w' ? 'startBot' : 'startBotBlack', { bot: them })) : say('uncoached'));
   else coach(say(myTurn() ? 'startFriend' : 'theirMove', { them }));
   if (G.bot && G.state === 'on') {
     engines();
@@ -992,7 +992,7 @@ async function giveHint() {
     coach(a.top.mate > 0 ? say('hintMate') : say('hint1', { piece: PIECE_NAMES[m.piece], from: m.from }));
   } else {
     hintStage = 2;
-    coach(say('hint2', { piece: PIECE_NAMES[m.piece][0].toUpperCase() + PIECE_NAMES[m.piece].slice(1), to: m.to }));
+    coach(say('hint2', { piece: PIECE_NAMES[m.piece], Piece: PIECE_NAMES[m.piece][0].toUpperCase() + PIECE_NAMES[m.piece].slice(1), to: m.to }));
   }
   refresh(false);
 }
@@ -1183,7 +1183,7 @@ window.addEventListener('storage', (e) => {
 
 // ---- ?debug: what the engines are saying, in a corner ----
 if (new URLSearchParams(location.search).has('debug')) {
-  const pre = el('<pre style="position:fixed;left:8px;bottom:8px;z-index:99;max-width:46vw;max-height:40vh;overflow:auto;margin:0;padding:8px;font:11px/1.3 monospace;background:#000c;color:#9f9;border-radius:8px;white-space:pre-wrap"></pre>');
+  const pre = el('<pre style="position:fixed;right:8px;top:8px;z-index:99;max-width:30vw;max-height:30vh;pointer-events:none;opacity:.85;overflow:auto;margin:0;padding:8px;font:11px/1.3 monospace;background:#000c;color:#9f9;border-radius:8px;white-space:pre-wrap"></pre>');
   document.body.appendChild(pre);
   window.addEventListener('error', (e) => engineLog.push(`page error: ${e.message}`));
   window.addEventListener('unhandledrejection', (e) => engineLog.push(`rejected: ${e.reason?.message || e.reason}`));
