@@ -21,8 +21,8 @@ export class Engine {
     if (this.ready) return this.ready;
     this.ready = new Promise((ok, bad) => {
       try {
-        // (the address after # tells the engine where its .wasm is)
-        this.worker = new Worker(`${SCRIPT}#${encodeURIComponent(WASM)},worker`);
+        // (the address after # tells the engine where its .wasm is; ",worker" after it would mean a helper thread, which this one-thread build never starts)
+        this.worker = new Worker(`${SCRIPT}#${encodeURIComponent(WASM)}`);
       } catch (e) { bad(e); return; }
       this.worker.onmessage = (e) => {
         const line = typeof e.data === 'string' ? e.data : '';
