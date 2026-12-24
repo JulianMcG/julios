@@ -166,23 +166,18 @@
   .sq.check::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgb(255 70 50 / .9) 0%, rgb(255 70 50 / .45) 40%, rgb(255 70 50 / 0) 72%); }
   .sq.hint::before { content: ''; position: absolute; inset: 0; background: rgb(70 150 255 / .5); animation: glow 1s ease-in-out infinite alternate; }
   @keyframes glow { from { opacity: .45; } to { opacity: 1; } }
-  .sq .mv { position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; margin: -15% 0 0 -15%; border-radius: 50%; background: rgb(42 24 10 / .3); pointer-events: none; animation: dot .22s var(--pop); }
+  .sq .mv { position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; margin: -15% 0 0 -15%; border-radius: 50%; background: rgb(42 24 10 / .3); pointer-events: none; }
   .sq .mv.cap { width: 92%; height: 92%; margin: -46% 0 0 -46%; background: none; box-shadow: inset 0 0 0 5px rgb(42 24 10 / .3); }
-  @keyframes dot { from { transform: scale(0); } }
   .pieces { position: absolute; inset: 0; pointer-events: none; }
-  .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; transition: transform .22s var(--ease), opacity .2s; will-change: transform; }
-  .pc svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 2px rgb(30 15 5 / .42)); transform-origin: 50% 85%; }
-  .pc.land svg { animation: land .34s var(--pop); }
-  @keyframes land { 0% { transform: scale(1.12) translateY(-6%); } 55% { transform: scale(.95, 1.04); } 100% { transform: none; } }
+  .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; transition: transform .2s cubic-bezier(.22, .8, .32, 1), opacity .2s; transition-duration: .2s, .2s; will-change: transform; }
+  .pc svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 2px rgb(30 15 5 / .42)); transform-origin: 50% 88%; transition: transform .12s ease-out, filter .12s ease-out; }
+  .pc.moving { z-index: 3; }
+  .pc.land svg { animation: land .16s ease-out; }
+  @keyframes land { 0% { transform: scale(1.035); } 100% { transform: none; } }
   .pc.drag { transition: none; z-index: 5; }
-  .pc.drag svg { transform: scale(1.16) translateY(-6%); filter: drop-shadow(0 14px 10px rgb(20 10 4 / .45)); }
-  .pc.shake svg { animation: shake .5s ease; }
-  @keyframes shake { 20%, 60% { transform: rotate(-9deg); } 40%, 80% { transform: rotate(9deg); } }
-  .pc.gone { opacity: 0; }
-  .pc.gone svg { transform: scale(.5) rotate(30deg); transition: transform .2s; }
+  .pc.drag svg { transform: scale(1.1) translateY(-4%); filter: drop-shadow(0 10px 7px rgb(20 10 4 / .4)); cursor: grabbing; }
+  .pc.gone { opacity: 0; transition-duration: 0s, .08s; }
   .fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
-  .spark { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 2px; animation: spark .6s ease-out forwards; }
-  @keyframes spark { to { transform: translate(var(--dx), var(--dy)) rotate(200deg) scale(.3); opacity: 0; } }
   .arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
   .promo { position: absolute; z-index: 8; width: 12.5%; display: flex; flex-direction: column; background: #fffcf4; overflow: hidden; animation: pop-in .2s var(--pop); }
   .promo button { aspect-ratio: 1; display: block; padding: 6%; transition: background .12s; }

@@ -10,6 +10,7 @@ import { judge, threatOf, openingOf } from './coach.js';
 import { line } from './lines.js';
 import { speak, voiceOn, setVoice, preload, audio } from './voice.js';
 import { Julio } from './julio.js';
+import { sound, moveSound, slideMs, distance } from './sfx.js';
 
 const app = document.getElementById('app');
 const inJulios = window.parent !== window;
@@ -48,25 +49,6 @@ import('./lisse/path.js').then((m) => { lisse = m; smoothIn(); }).catch(() => {}
 new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) smoothIn(n); }).observe(document.body, { childList: true, subtree: true });
 
 // ---- sounds: small wooden taps made here (the Julio's player's mute reaches them) ----
-function sound(kind) {
-  const ac = audio();
-  if (!ac) return;
-  try {
-    const at = ac.currentTime;
-    const tap = (f, t0, len, vol = 0.16, type = 'triangle') => {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = type; o.frequency.setValueAtTime(f, at + t0); o.frequency.exponentialRampToValueAtTime(f * 0.6, at + t0 + len);
-      g.gain.setValueAtTime(0.0001, at + t0); g.gain.exponentialRampToValueAtTime(vol, at + t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + t0 + len);
-      o.connect(g); g.connect(ac.destination); o.start(at + t0); o.stop(at + t0 + len + 0.02);
-    };
-    if (kind === 'move') { tap(310, 0, 0.06); tap(900, 0, 0.02, 0.05, 'square'); }
-    else if (kind === 'capture') { tap(240, 0, 0.09, 0.2); tap(520, 0.03, 0.05, 0.1); }
-    else if (kind === 'check') { tap(660, 0, 0.08); tap(880, 0.09, 0.1); }
-    else if (kind === 'end') { tap(523, 0, 0.16, 0.1, 'sine'); tap(659, 0.12, 0.16, 0.1, 'sine'); tap(784, 0.24, 0.3, 0.1, 'sine'); }
-    else if (kind === 'nudge') tap(740, 0, 0.12, 0.08, 'sine');
-  } catch { /* no sound here */ }
-}
-
 // ---- the games' pictures, for faces (friends' pictures are game icons or their own) ----
 let icons = {};
 const iconsReady = fetch('/games.json').then((r) => r.json()).then((d) => { icons = Object.fromEntries(d.games.map((g) => [g.slug, g])); }).catch(() => {});
@@ -346,7 +328,7 @@ function renderHome(keep) {
       <div class="sh"><div class="paper" data-r="26"><h2>Who do you want to play?</h2><div class="rows">${BOTS.map(botRow).join('')}</div></div></div>
       <div class="sh"><div class="paper" data-r="26"><h2>Play a friend</h2>${friendsBlock()}</div></div>
       ${done.length ? `<div class="sh"><div class="paper" data-r="26"><h2>Finished</h2><div class="rows">${done.map(gameRow).join('')}</div></div></div>` : ''}
-      <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0).</p>
+      <p class="credits">The bots think with Stockfish, a free chess engine (GPL-3.0). Rules by chess.js. Julio’s voice is made with Kokoro (Apache-2.0). The piece sounds are a recording from the Freesound community.</p>
     </div>
   </div>`);
   app.replaceChildren(node);
@@ -472,6 +454,9 @@ class Board {
     this.sel = null;
     this.build();
     root.addEventListener('pointerdown', (e) => this.down(e));
+    // right-click: circle a square, or drag to draw an arrow (for your own thinking)
+    this.marks = { squares: new Set(), arrows: new Set() };
+    root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   build() {
     this.squares.replaceChildren();
@@ -508,11 +493,14 @@ class Board {
   place(n, sq) { const [x, y] = this.xy(sq); n.style.transform = `translate(${x}%, ${y}%)`; }
   // show a position. last: [from, to] to mark
   show(chess, { last = null, animate = true } = {}) {
+    if (this.shownFen && this.shownFen !== chess.fen()) { this.marks.squares.clear(); this.marks.arrows.clear(); }
+    this.shownFen = chess.fen();
     this.chess = chess;
     this.clearSel();
     const want = new Map();
     chess.board().forEach((row) => row.forEach((p) => { if (p) want.set(p.square, p.color + p.type); }));
     const had = new Map(this.els), next = new Map();
+    let slide = 0;
     const kindOf = (n) => n.dataset.k;
     // pieces that stayed
     for (const [sq, k] of want) { const n = had.get(sq); if (n && kindOf(n) === k) { next.set(sq, n); had.delete(sq); want.delete(sq); } }
@@ -525,7 +513,12 @@ class Board {
         if (d < bestD) { bestD = d; best = from; }
       }
       let n;
-      if (best) { n = had.get(best); had.delete(best); }
+      if (best) {
+        n = had.get(best); had.delete(best);
+        const ms = animate ? slideMs(distance(best, sq)) : 0;
+        n.style.transitionDuration = `${ms}ms, 200ms`;
+        if (ms) { slide = Math.max(slide, ms); n.classList.add('moving'); setTimeout(() => n.classList.remove('moving'), ms + 30); }
+      }
       else {
         n = el(`<div class="pc" data-k="${k}">${pieceSvg(k[0], k[1])}</div>`);
         n.style.transition = 'none';
@@ -538,7 +531,13 @@ class Board {
       next.set(sq, n);
     }
     // pieces taken
-    for (const [, n] of had) { n.classList.add('gone'); setTimeout(() => n.remove(), 220); }
+    // (a taken piece leaves as the piece taking it arrives)
+    for (const [, n] of had) {
+      n.style.transitionDuration = '0ms, 80ms';
+      n.style.transitionDelay = `0ms, ${Math.max(0, slide - 60)}ms`;
+      n.classList.add('gone');
+      setTimeout(() => n.remove(), slide + 200);
+    }
     this.els = next;
     // (each square says what's on it, for screen readers)
     for (const [sq, c] of Object.entries(this.cells)) {
@@ -547,35 +546,19 @@ class Board {
     }
     for (const c of Object.values(this.cells)) c.classList.remove('last', 'check', 'hint');
     if (last) { this.cells[last[0]]?.classList.add('last'); this.cells[last[1]]?.classList.add('last'); }
-    // the piece that just moved lands with a little bounce
-    if (animate && last) {
+    // the piece that just moved settles as it lands
+    if (animate && last && slide) {
       const n = this.els.get(last[1]);
-      if (n) { n.classList.remove('land'); setTimeout(() => { n.classList.add('land'); setTimeout(() => n.classList.remove('land'), 400); }, 200); }
+      if (n) { n.classList.remove('land'); setTimeout(() => { n.classList.add('land'); setTimeout(() => n.classList.remove('land'), 200); }, slide); }
     }
     if (chess.inCheck()) {
       const k = chess.board().flat().find((p) => p && p.type === 'k' && p.color === chess.turn());
-      if (k) {
-        this.cells[k.square].classList.add('check');
-        const n = this.els.get(k.square);
-        if (animate && n) setTimeout(() => { n.classList.add('shake'); setTimeout(() => n.classList.remove('shake'), 520); }, 220);
-      }
+      if (k) this.cells[k.square].classList.add('check');
     }
+    this.slide = slide;
   }
   // where a square is on the board, as % of its size: [x, y] of its middle
   centre(sq) { const [x, y] = this.xy(sq); return [x / 8 + 6.25, y / 8 + 6.25]; }
-  // bits of wood flying off a taken piece
-  burst(sq, color) {
-    const fx = this.root.querySelector('.fx');
-    if (!fx || document.body.classList.contains('calm')) return;
-    const [x, y] = this.centre(sq);
-    const shades = color === 'w' ? ['#fbf4e6', '#e9d9b8', '#d9c6a3'] : ['#4a372b', '#2c1f17', '#6b5442'];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5, d = 30 + Math.random() * 40;
-      const s = el(`<span class="spark" style="left:${x}%;top:${y}%;background:${shades[i % 3]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px"></span>`);
-      fx.appendChild(s);
-      setTimeout(() => s.remove(), 700);
-    }
-  }
   clearSel() {
     this.sel = null;
     for (const c of Object.values(this.cells)) { c.classList.remove('sel', 'hover'); c.querySelector('.mv')?.remove(); }
@@ -603,8 +586,30 @@ class Board {
     return this.chess.moves({ square: from, verbose: true }).some((m) => m.to === dest && /[kq]/.test(m.flags)) ? dest : null;
   }
   mine(sq) { const p = this.chess?.get(sq); return p && this.movable && p.color === this.movable && this.chess.turn() === this.movable; }
+  clearMarks() {
+    if (!this.marks.squares.size && !this.marks.arrows.size) return;
+    this.marks.squares.clear(); this.marks.arrows.clear();
+    this.drawArrows(this.arrowList || []);
+  }
+  markDown(e) {
+    const from = this.sqAt(e.clientX, e.clientY);
+    if (!from) return;
+    e.preventDefault();
+    const up = (ev) => {
+      window.removeEventListener('pointerup', up);
+      if (ev.button !== 2) return;
+      const to = this.sqAt(ev.clientX, ev.clientY);
+      if (!to) return;
+      const set = to === from ? this.marks.squares : this.marks.arrows, key = to === from ? to : from + to;
+      if (set.has(key)) set.delete(key); else set.add(key);
+      this.drawArrows(this.arrowList || []);
+    };
+    window.addEventListener('pointerup', up);
+  }
   down(e) {
+    if (e.button === 2) { this.markDown(e); return; }
     if (e.button !== undefined && e.button !== 0) return;
+    this.clearMarks();
     if (this.root.querySelector('.promo')) return;
     const sq = this.sqAt(e.clientX, e.clientY);
     if (!sq || !this.chess) return;
@@ -640,8 +645,11 @@ class Board {
       if (moved && to && to !== sq && this.chess.moves({ square: sq, verbose: true }).some((m) => m.to === to)) {
         // dropped where it goes: no slide back first
         n.style.transition = 'none'; this.place(n, to); requestAnimationFrame(() => { n.style.transition = ''; });
+        this.dropped = true;
         this.clearSel(); this.tryMove(sq, to, true); return;
       }
+      if (moved && to && to !== sq) sound('nope');
+      n.style.transitionDuration = '';
       this.place(n, sq);
       for (const c of Object.values(this.cells)) c.classList.remove('hover');
       if (!moved && again) this.clearSel();
@@ -681,7 +689,10 @@ class Board {
   drawArrows(list) {
     this.arrowList = list;
     const c = (sq) => { const [x, y] = this.xy(sq); return [x / 100 + 0.5, y / 100 + 0.5]; };
-    this.arrows.innerHTML = list.map((a, i) => {
+    const mine = '#e8902c';
+    const rings = [...this.marks.squares].map((sq) => { const [x, y] = c(sq); return `<circle cx="${x}" cy="${y}" r=".44" fill="none" stroke="${mine}" stroke-width=".075" opacity=".9"/>`; }).join('');
+    const all = [...list, ...[...this.marks.arrows].map((k) => ({ from: k.slice(0, 2), to: k.slice(2, 4), color: mine }))];
+    this.arrows.innerHTML = rings + all.map((a, i) => {
       const [x1, y1] = c(a.from), [x2, y2] = c(a.to);
       const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
       const ex = x2 - ux * 0.32, ey = y2 - uy * 0.32;
@@ -931,9 +942,14 @@ function applyMove(uci, { mine = false } = {}) {
   else if (G.draw && mine) G.draw = null;
   viewPly = null;
   advice = null;
-  sound(over ? 'end' : C.inCheck() ? 'check' : m.captured ? 'capture' : 'move');
-  if (m.captured) setTimeout(() => board?.burst(m.flags.includes('e') ? m.to[0] + m.from[1] : m.to, m.color === 'w' ? 'b' : 'w'), 180);
+  moveSound(m, { over: !!over, check: C.inCheck(), delay: landDelay(m) });
   return m;
+}
+// when a move's piece lands: straight away if it was dragged there, else after its slide
+function landDelay(m) {
+  const dropped = board?.dropped; if (board) board.dropped = false;
+  if (dropped || document.body.classList.contains('calm')) return 0;
+  return slideMs(distance(m.from, m.to));
 }
 function send(body) {
   const id = G.id;
@@ -960,8 +976,9 @@ function adopt(g) {
   for (const k of [...verdicts.keys()]) if (k > same) verdicts.delete(k);
   G = { ...g, moves: [...g.moves] };
   C = toChess(G.moves);
-  if (grew) { const last = C.history({ verbose: true }).pop(); sound(G.state === 'over' ? 'end' : C.inCheck() ? 'check' : last?.captured ? 'capture' : 'move'); }
-  if (G.state === 'over' && !wasOver) { sound('end'); sayEnd(); }
+  if (grew) { const last = C.history({ verbose: true }).pop(); moveSound(last, { over: G.state === 'over' && !wasOver, check: C.inCheck(), delay: landDelay(last) }); }
+  else if (G.state === 'over' && !wasOver) sound('end');
+  if (G.state === 'over' && !wasOver) sayEnd();
   refresh(true);
   waitForYou();
 }
@@ -1159,7 +1176,10 @@ async function review() {
 function goTo(ply) {
   const n = G.moves.length;
   ply = Math.max(0, Math.min(n, ply));
+  const was = viewPly ?? n;
   viewPly = ply === n ? null : ply;
+  if (ply === was + 1) { const c = toChess(G.moves.slice(0, ply)); const m = c.history({ verbose: true }).pop(); moveSound(m, { check: c.inCheck(), delay: landDelay(m) }); }
+  else if (ply !== was) sound('move', { dist: 1 });
   refresh(true);
 }
 
