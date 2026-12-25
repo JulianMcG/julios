@@ -21,12 +21,6 @@ export const KINDS = {
   physics: 'Physics games', launch: 'Launch and upgrade', reflex: 'Quick reflexes', retro: 'Retro classics',
   funny: 'Weird and funny', stealth: 'Sneaky games', zombie: 'Zombie games',
 };
-// the kinds someone new can tap to get started
-export const STARTERS = [
-  ['platformer', 'Platform'], ['shooter', 'Shooting'], ['racing', 'Racing'], ['sports', 'Sports'],
-  ['puzzle', 'Puzzle'], ['io', '.io'], ['fighting', 'Fighting'], ['twoplayer', 'Two player'],
-  ['horror', 'Horror'], ['management', 'Management'], ['strategy', 'Strategy'], ['clicker', 'Clicker'],
-];
 
 // series long enough to get a row
 const SERIES = {
@@ -269,4 +263,39 @@ export function forYou(data, st, now = Date.now()) {
     if (games.length > 4) mixed.push({ type: 'new', title: 'Try something different', games });
   }
   return { fresh, picks, rows: mixed };
+}
+
+// Someone who hasn't played anything yet: no questions, just the kinds of game everyone
+// plays most, each row led by its most played games. The first game they open makes the
+// page their own. `stats` is everyone's play over the past week (explore.js), or nothing,
+// then the well-known games lead. `taken`: games already on the page above.
+export function starterRows(data, stats, taken, now = Date.now()) {
+  const ix = indexOf(data);
+  const all = stats?.games || {};
+  const players = (slug) => all[slug]?.[0] || 0;
+  const day = new Date(now).toDateString();
+  const byPlay = (a, b) => players(b.g.slug) - players(a.g.slug) || b.hit - a.hit || b.trending - a.trending
+    || luck(day, a.g.slug) - luck(day, b.g.slug);
+  const used = new Set(taken);
+  const kinds = Object.keys(KINDS).map((k) => {
+    const games = Object.values(ix.info).filter((x) => x.g.icon && x.kind[k]).sort(byPlay);
+    const lead = games.slice(0, 12);
+    return { k, games, weight: lead.reduce((n, x) => n + players(x.g.slug), 0) + lead.filter((x) => x.hit).length * 0.5 };
+  }).sort((a, b) => b.weight - a.weight);
+  const rows = [];
+  for (const { k, games } of kinds) {
+    if (rows.length === 4) break;
+    const left = [];
+    const series = new Set();
+    for (const x of games) {
+      if (used.has(x.g.slug) || series.has(x.series)) continue;
+      series.add(x.series);
+      left.push(x.g);
+      if (left.length === 14) break;
+    }
+    if (left.length < 8) continue;
+    left.forEach((g) => used.add(g.slug));
+    rows.push({ type: 'kind', kind: k, title: KINDS[k], games: left });
+  }
+  return rows;
 }

@@ -440,10 +440,6 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .card:active .thumb-wrap { --s: 1.02; transition-duration: 0.1s; }
 
 /* For You */
-.taste-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-right: var(--gutter); }
-.taste { height: 38px; padding: 0 16px; font-size: 14.5px; color: var(--text); background: rgb(var(--ink) / 0.07); transition: background 0.15s, color 0.15s; }
-.taste:hover { background: rgb(var(--ink) / 0.12); }
-.taste.on { background: var(--text); color: var(--bg); }
 
 .welcome { display: flex; align-items: center; gap: 18px; margin: 5px 0 22px; }
 /* Pacaembu sits low in its line: lift it so its capitals centre on the picture */
@@ -455,12 +451,16 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .has-hero .welcome { margin: 8px 0 52px; }
 .has-hero .welcome h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.03em; }
 .nav-pos-left .hero-head, .nav-pos-left .has-hero .welcome { margin-top: 24px; }
+/* someone new: one quiet line under the hello, lined up with the words, not the picture */
+.has-hero .welcome.with-note { margin-bottom: 6px; }
+.welcome-note { margin: 0 0 46px calc(44px + 18px); font-size: 16px; line-height: 1.4; color: var(--text-2); }
 @media (max-width: 760px) {
   .hero-head { margin: 8px 0 28px; }
   .hero-title { font-size: 30px; }
   .has-hero .welcome { margin: 8px 0 32px; }
   .has-hero .welcome { gap: 14px; }
   .has-hero .welcome h1 { font-size: 25px; padding-right: var(--gutter); }
+  .welcome-note { margin: 0 0 28px calc(44px + 14px); font-size: 14.5px; padding-right: var(--gutter); }
 }
 
 

@@ -12,7 +12,7 @@ const initial = {
   playtime: {},          // slug -> seconds
   days: {},              // '2026-12-09' -> { slug: seconds }, the last couple of weeks
   lastPlayed: {},        // slug -> when (ms)
-  tastes: [],            // kinds of game picked on the For You page
+  tastes: [],            // kinds of game once picked on the For You page (still count)
   shown: {},             // slug -> days it has been suggested without being played (see recommend.js)
   shownOn: '',           // the day `shown` was last counted
   reports: [],           // { slug, at }
@@ -82,7 +82,6 @@ export const actions = {
       shown,
     };
   }),
-  toggleTaste: (kind) => setState((s) => ({ tastes: s.tastes.includes(kind) ? s.tastes.filter((k) => k !== kind) : [...s.tastes, kind] })),
   // counted once a day; the count dies down again once a game stops being suggested
   suggested: (slugs) => setState((s) => {
     const day = new Date().toDateString();
