@@ -12,3 +12,24 @@ export const SEO_PAGES = {
     description: 'Browse every free unblocked game on Julio\'s: what\'s trending, what\'s new, and every category from racing and sports to puzzle and .io games.',
   },
 };
+
+// Each genre's own page (/explore/<genre>, the "See all" for its row): what Google reads,
+// and the tab's title too, the same from the first moment (no switch once the app runs),
+// like a game's "Game - Julio's".
+const GENRE_WORDS = { io: '.io', 'tower-defense': 'Tower Defense' };
+const words = (c) => GENRE_WORDS[c] || c.replace(/-/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+export function genreTitle(c) {
+  if (c === 'all') return 'All Unblocked Games - Julio\'s';
+  if (c === 'new') return 'New Unblocked Games - Julio\'s';
+  if (c === 'trending') return 'Trending Unblocked Games - Julio\'s';
+  if (c === 'julios-originals') return 'Julio\'s Originals - Free Unblocked Games';
+  return `Unblocked ${words(c)} Games - Julio's`;
+}
+export function genreDescription(c, count, names = []) {
+  const like = names.length ? `, like ${names.slice(0, -1).join(', ')}${names.length > 1 ? ' and ' : ''}${names.at(-1)}` : '';
+  if (c === 'all') return `Every free unblocked game on Julio's, ${count} of them${like}. Play right in your browser: no downloads, no sign-up.`;
+  if (c === 'new') return 'The newest free unblocked games on Julio\'s, added in the last few days. Play right in your browser: no downloads, no sign-up.';
+  if (c === 'trending') return `What everyone's playing on Julio's right now${like}. Free unblocked games, right in your browser: no downloads, no sign-up.`;
+  if (c === 'julios-originals') return `Games made for Julio's${like}. Free and unblocked, right in your browser: no downloads, no sign-up.`;
+  return `Play ${count} free unblocked ${words(c).toLowerCase() === '.io' ? '.io' : words(c).toLowerCase()} games on Julio's${like}. Right in your browser: no downloads, no sign-up.`;
+}

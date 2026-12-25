@@ -13,7 +13,19 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|games/|icons/|illustrations/|avatars/|banners/|assets/|bridge.js|games.json|logo).*)",
+      "source": "/:page(search|terms|privacy|contact|dev|header|toasts)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:page(search|terms|privacy|contact|dev|header|toasts)/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/play/:id(emu-[^/]+)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/play/:id(emu-[^/]+)/",
       "destination": "/index.html"
     }
   ],

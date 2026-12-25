@@ -12,7 +12,7 @@
 // the site, so new games get their page with no extra step.)
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { SEO_PAGES } from '../src/seoPages.js';
+import { SEO_PAGES, genreDescription, genreTitle } from '../src/seoPages.js';
 
 const SITE = 'https://julios.games';
 const GENRES = {
@@ -51,11 +51,22 @@ function describe(g, n = 160) {
   return out;
 }
 
-function head(g) {
+function head(g, pages) {
   const title = `${g.name} Unblocked - Play Free on Julio's`;
   const desc = describe(g);
   const link = url(`/play/${g.slug}`);
   const image = SITE + encodeURI(g.banner || g.icon);
+  // where it sits on the site (Google can show this path under the result): Julio's,
+  // the game's genre page, the game
+  const genre = g.categories.find((c) => c !== 'trending' && pages.has(c));
+  const crumbs = {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Julio\'s', item: `${SITE}/` },
+      ...(genre ? [{ '@type': 'ListItem', position: 2, name: pages.get(genre), item: url(`/explore/${genre}`) }] : []),
+      { '@type': 'ListItem', position: genre ? 3 : 2, name: g.name, item: link },
+    ],
+  };
   const ld = {
     '@context': 'https://schema.org', '@type': 'VideoGame', name: g.name, url: link, image,
     description: g.description || desc, genre: g.categories.map((c) => GENRES[c]).filter(Boolean),
@@ -64,8 +75,31 @@ function head(g) {
   };
   return {
     title,
-    tags: [...tags({ title, desc, link, image, card: g.banner ? 'summary_large_image' : 'summary' }), ldTag(ld)],
+    tags: [...tags({ title, desc, link, image, card: g.banner ? 'summary_large_image' : 'summary' }), ldTag(ld), ldTag(crumbs)],
   };
+}
+
+// A genre's page: its title and description (src/seoPages.js, which the tab uses too), and
+// the list of its games for Google (ItemList), most of them by name in the description.
+function genreHead(c, games) {
+  const title = genreTitle(c);
+  const named = [];
+  for (const g of games) {
+    if (named.length >= 3) break;
+    if (genreDescription(c, games.length, [...named, g.name]).length <= 160) named.push(g.name);
+  }
+  const desc = genreDescription(c, games.length, named);
+  const link = url(`/explore/${c}`);
+  const banner = games.find((g) => g.banner);
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, url: link, description: desc,
+    isPartOf: { '@id': `${SITE}/#website` },
+    mainEntity: {
+      '@type': 'ItemList', numberOfItems: games.length,
+      itemListElement: games.slice(0, 50).map((g, i) => ({ '@type': 'ListItem', position: i + 1, url: url(`/play/${g.slug}`), name: g.name })),
+    },
+  };
+  return { title, tags: [...tags({ title, desc, link, image: banner ? SITE + encodeURI(banner.banner) : LOGO, card: banner ? 'summary_large_image' : 'summary' }), ldTag(ld)] };
 }
 
 // the head tags every page has: description, canonical address and share tags
@@ -140,16 +174,37 @@ export default function seo() {
         await fs.mkdir(path.join(out, dir), { recursive: true });
         await fs.writeFile(path.join(out, dir, 'index.html'), html);
       };
-      for (const g of games) await write(path.join('play', g.slug), withHead(shell, head(g)));
+      // genre pages: every genre with games, plus All Games and New (the app's own "See all" pages)
+      const cats = [...new Set(games.flatMap((g) => g.categories))].sort();
+      const genrePages = new Map(cats.map((c) => [c, genreTitle(c).replace(/ - Julio's$/, '')]));
+      for (const g of games) await write(path.join('play', g.slug), withHead(shell, head(g, genrePages)));
       await write('explore', withHead(shell, exploreHead()));
+      // (trending games first: those are the ones people know)
+      const known = (list) => [...list.filter((g) => g.categories.includes('trending')), ...list.filter((g) => !g.categories.includes('trending'))];
+      for (const c of cats) await write(path.join('explore', c), withHead(shell, genreHead(c, known(games.filter((g) => g.categories.includes(c))))));
+      await write(path.join('explore', 'all'), withHead(shell, genreHead('all', known(games))));
+      const recent = games.filter((g) => g.added).sort((a, b) => Date.parse(b.added) - Date.parse(a.added));
+      await write(path.join('explore', 'new'), withHead(shell, genreHead('new', recent)));
+      // Anything else isn't a page: the app shows its own "not here" page, and the
+      // address answers 404 so search engines don't count it as a copy of the home page
+      // (vercel.json only sends the app's own addresses to the app).
+      await fs.writeFile(path.join(out, '404.html'), withHead(shell, { title: 'Julio\'s', tags: ['<meta name="robots" content="noindex" />'] }));
       // (last: index.html is also what every other address gets)
       await fs.writeFile(path.join(out, 'index.html'), withHead(shell, homeHead()));
+      // (a game's date is when it was last added or changed, where that's known: a date that
+      // moved on every build for every page would teach Google to ignore them all)
       const today = new Date().toISOString().slice(0, 10);
-      const pages = ['/', '/explore', ...games.map((g) => `/play/${g.slug}`)];
+      const day = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toISOString().slice(0, 10) : null);
+      const pages = [
+        ['/', today], ['/explore', today], ['/explore/all', today],
+        ...(recent.length ? [['/explore/new', day(recent[0].added)]] : []),
+        ...cats.map((c) => [`/explore/${c}`, null]),
+        ...games.map((g) => [`/play/${g.slug}`, day(g.updated) && day(g.added) ? (day(g.updated) > day(g.added) ? day(g.updated) : day(g.added)) : day(g.updated) || day(g.added)]),
+      ];
       await fs.writeFile(path.join(out, 'sitemap.xml'), [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        ...pages.map((p) => `  <url><loc>${esc(url(p))}</loc><lastmod>${today}</lastmod></url>`),
+        ...pages.map(([p, d]) => `  <url><loc>${esc(url(p))}</loc>${d ? `<lastmod>${d}</lastmod>` : ''}</url>`),
         '</urlset>', '',
       ].join('\n'));
       await fs.writeFile(path.join(out, 'robots.txt'), [
@@ -157,10 +212,12 @@ export default function seo() {
         'Allow: /',
         'Disallow: /dev',
         'Disallow: /api/',
+        'Disallow: /header',
+        'Disallow: /toasts',
         '',
         `Sitemap: ${SITE}/sitemap.xml`, '',
       ].join('\n'));
-      console.log(`seo: home page, Explore, ${games.length} game pages, sitemap.xml, robots.txt`);
+      console.log(`seo: home page, Explore, ${cats.length + 2} genre pages, ${games.length} game pages, 404.html, sitemap.xml, robots.txt`);
     },
   };
 }

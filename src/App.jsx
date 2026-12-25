@@ -19,6 +19,7 @@ import { emulation, isEmulation, markAdded, refreshEmulations } from './emulatio
 import Arrival from './components/Arrival.jsx';
 import { useSettings } from './theme.js';
 import { PageShown } from './pageShown.js';
+import { genreTitle } from './seoPages.js';
 import './panel.css';
 
 // (only developers open these: they download when they're opened, not with the site)
@@ -159,7 +160,11 @@ export default function App() {
   // a name like "Territorial.io" reads as a web address, and Chrome then shows the site's own
   // address in the tab instead of the title, so in the tab the dot becomes a space ("Territorial io")
   const gameName = on ? game.name.replace(/\.(?=\w)/g, ' ') : null;
-  useEffect(() => { document.title = `${unread ? `(${unread}) ` : ''}${gameName ? `${gameName} - ` : ''}Julio's`; }, [unread, gameName]);
+  // (a genre's own page keeps the title its page opened with: see genreTitle)
+  const genre = !missing && tab === 'explore' && page.category ? page.category : null;
+  useEffect(() => {
+    document.title = `${unread ? `(${unread}) ` : ''}${gameName ? `${gameName} - Julio's` : genre ? genreTitle(genre) : 'Julio\'s'}`;
+  }, [unread, gameName, genre]);
 
   if (!data) return <div className="boot" />;
   if (route.page === 'header') return <Suspense fallback={null}><HeaderLab data={data} /></Suspense>;
