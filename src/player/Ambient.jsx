@@ -101,6 +101,10 @@ export default function Ambient({ iframe, box, radius, ready, wanted, on, bgRef,
   const ref = useRef(null);
   const [live, setLive] = useState(false);    // the game is handing over its picture
   const [sheet, setSheet] = useState(false);  // it isn't: use the sheet
+  // the game only copies its picture while the glow can show (see bridge.js), once it's
+  // known that it can hand one over at all (so turning the glow on later goes straight to it)
+  const onRef = useRef(on);
+  onRef.current = on;
   useEffect(() => {
     if (!ready) return undefined;
     const c = ref.current;
@@ -108,7 +112,7 @@ export default function Ambient({ iframe, box, radius, ready, wanted, on, bgRef,
     let first = true, last = 0;
     // the game hands over a picture about 8 times a second: no need to look more often
     const tick = () => {
-      if (document.hidden) return;
+      if (document.hidden || (!first && !onRef.current)) return;
       let b = null;
       try { b = iframe.current?.contentWindow?.__julios; } catch { /* other website */ }
       const t = b?.ambientTime;
@@ -122,6 +126,11 @@ export default function Ambient({ iframe, box, radius, ready, wanted, on, bgRef,
     const grace = setTimeout(() => setSheet(true), GRACE);
     return () => { clearInterval(look); clearTimeout(grace); };
   }, [ready, iframe]);
+
+  useEffect(() => {
+    if (!ready) return;
+    try { iframe.current?.contentWindow?.__julios?.setAmbient?.(on || !live); } catch { /* other website */ }
+  }, [on, live, ready, iframe]);
 
   // the guard's verdict, for this game only; switching ambient mode off and on gives
   // the sheet another chance

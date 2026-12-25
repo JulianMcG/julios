@@ -4,6 +4,10 @@
     <link rel="icon" type="image/png" href="/favicon.png?v=5" />
     <link rel="apple-touch-icon" href="/favicon.png?v=5" />
     <meta charset="UTF-8" />
+    <!-- the game list is fetched now, while the app itself downloads, rather than after it (see src/data.js) -->
+    <script>window.__games=fetch('/games.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw r;return r.json()});window.__games.catch(function(){});</script>
+    <link rel="preconnect" href="https://use.typekit.net" crossorigin />
+    <link rel="preconnect" href="https://p.typekit.net" crossorigin />
     <link rel="stylesheet" href="https://use.typekit.net/kco0hmq.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101115" />

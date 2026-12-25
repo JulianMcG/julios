@@ -86,6 +86,9 @@ function Featured({ data }) {
   shownI.current = i;
   useMotionValueEvent(at, 'change', (v) => { if (gliding.current) return; const c = mod(Math.round(v), n); if (c !== shownI.current) { shownI.current = c; setI(c); } });
   useEffect(() => () => clearTimeout(idle.current), []);
+  // the window resized and the loop holds more or fewer cards: the card in the middle
+  // is still the one the row is at (it could have been left past the end, with no card lit)
+  useEffect(() => { const c = mod(Math.round(at.get()), n || 1); shownI.current = c; setI(c); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const glide = (to, spring = FLOW_SPRING) => {
     goal.current = to;

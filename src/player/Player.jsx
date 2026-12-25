@@ -100,7 +100,7 @@ function cardRect(slug) {
   return rectOf(r);
 }
 
-export default function Player({ game, fromRect, swap, onClosed, onNavigate, onSwitch, closing }) {
+export default function Player({ game, fromRect, swap, direct, onClosed, onNavigate, onSwitch, closing }) {
   const [spot, setSpot] = useState(false);       // spotlight search over the game
   const user = useStore((s) => s.user);
   const side = useStore((s) => s.navPosition) === 'left';
@@ -121,7 +121,7 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   // player's own look as the game opens; on close it fades back, so the page's nav takes
   // over with nothing snapping. `asPage` is the page's tab while it looks like the page's.
   const pageTab = () => document.querySelector('.nav .side-tab.on')?.dataset.navId || null;
-  const [asPage, setAsPage] = useState(() => (side && !swap ? pageTab() || 'none' : null));
+  const [asPage, setAsPage] = useState(() => (side && !swap && !direct ? pageTab() || 'none' : null));
   const ghostRef = useRef(null);
 
   // The pill travels with the links to their place in the bar, fading as it goes
@@ -148,7 +148,8 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
   }, [ghost]);
   const iframe = useRef(null);
   const [box, setBox] = useState(() => targetRect(false, side));
-  const [phase, setPhase] = useState('opening');   // opening | open | closing
+  // (opened straight from an address, a link or a refresh, it's simply there: no opening motion at all)
+  const [phase, setPhase] = useState(direct ? 'open' : 'opening');   // opening | open | closing
   const [loaded, setLoaded] = useState(false);
   // Start loading the game as the opening motion settles: loading it on the
   // first frame freezes the page briefly, which made the animation skip.
@@ -189,6 +190,12 @@ export default function Player({ game, fromRect, swap, onClosed, onNavigate, onS
     const b = targetRect(false, side);
     const start = rectOf(fromRect);
     let anim;
+    if (direct) {
+      // opened from a link or a refresh: nothing to grow out of, so nothing moves
+      actions.played(counts);
+      if (game.emulation && getState().remember !== false) markPlayed(game.slug);
+      return;
+    }
     if (swap) {
       // switched from another game: the bar is already in place, only the game changes
       anim = frame.animate([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });

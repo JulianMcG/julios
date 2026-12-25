@@ -27,6 +27,16 @@ window.addEventListener('pagehide', () => tell(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) tell(true); });
 
 let last = [];     // kept, so coming back to the page shows it at once
+// (one ask a minute however many pages show it: Explore stays built behind the Search page)
+let fetchedAt = 0, inflight = null;
+function latest() {
+  if (Date.now() - fetchedAt < 50000) return Promise.resolve(last);
+  inflight ||= fetch('/api/trending')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (Array.isArray(d?.games)) { last = d.games; fetchedAt = Date.now(); } return last; })
+    .finally(() => { inflight = null; });
+  return inflight;
+}
 
 // `still`: don't change it for now (a game is open over the page, and its card
 // has to be there for it to shrink back into)
@@ -38,12 +48,8 @@ export function useTrending(data, still) {
     const check = async () => {
       if (document.hidden) return;
       try {
-        const r = await fetch('/api/trending');
-        if (!r.ok) return;
-        const { games } = await r.json();
-        if (!on || !Array.isArray(games)) return;
-        last = games;
-        setSlugs(games);
+        const games = await latest();
+        if (on) setSlugs(games);
       } catch { /* try again in a minute */ }
     };
     // (a moment's wait, so a closing game has landed)

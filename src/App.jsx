@@ -1,15 +1,12 @@
-import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import Nav from './components/Nav.jsx';
 import { PlayerContext } from './components/GameCard.jsx';
 import Explore from './pages/Explore.jsx';
 import ForYou from './pages/ForYou.jsx';
 import Search from './pages/Search.jsx';
-import Dev from './pages/Dev.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Legal from './pages/Legal.jsx';
-import HeaderLab from './pages/HeaderLab.jsx';
-import ToastLab from './pages/ToastLab.jsx';
 import Player from './player/Player.jsx';
 import Toasts from './components/Toast.jsx';
 import Welcome from './components/Welcome.jsx';
@@ -24,11 +21,19 @@ import { useSettings } from './theme.js';
 import { PageShown } from './pageShown.js';
 import './panel.css';
 
+// (only developers open these: they download when they're opened, not with the site)
+const Dev = lazy(() => import('./pages/Dev.jsx'));
+const HeaderLab = lazy(() => import('./pages/HeaderLab.jsx'));
+const ToastLab = lazy(() => import('./pages/ToastLab.jsx'));
+
 
 export default function App() {
   const data = useGames();
   const route = useRoute();
-  const { user, navPosition, calm } = useStore((s) => s);
+  // (each on its own: the whole app doesn't draw again every time play time or history is saved)
+  const user = useStore((s) => s.user);
+  const navPosition = useStore((s) => s.navPosition);
+  const calm = useStore((s) => s.calm);
   useSettings();
   const [player, setPlayer] = useState(null); // { slug, rect, closing }
   const [arrival, setArrival] = useState(null); // a game just added in Julio's Emulator, flying to its card
@@ -80,10 +85,12 @@ export default function App() {
   const pages = [...kept.current.entries()].sort(([a], [b]) => (a < b ? -1 : 1));   // (a steady order, so nothing remounts)
 
   // Opening by URL (deep link / forward button) and closing by back button.
+  // (the address the site was opened at, from a link or a refresh: that game is just there, with no opening motion)
+  const direct = useRef(route.page === 'play');
   useEffect(() => {
     if (route.page === 'play' && (!player || player.slug !== route.slug)) {
       // a game picked from inside the player swaps in place
-      setPlayer({ slug: route.slug, rect: null, swap: !!player && !player.closing });
+      setPlayer({ slug: route.slug, rect: null, swap: !!player && !player.closing, direct: direct.current && !player });
     } else if (route.page !== 'play' && player && !player.closing) {
       setPlayer(find(player.slug) ? { ...player, closing: true } : null);      // (a missing game has no closing to do)
     }
@@ -91,6 +98,7 @@ export default function App() {
 
 
   const openGame = useCallback((slug, rect) => {
+    direct.current = false;
     setPlayer({ slug, rect: rect || null });
     navigate(`/play/${encodeURIComponent(slug)}`, { state: { fromApp: true } });
   }, []);
@@ -154,8 +162,8 @@ export default function App() {
   useEffect(() => { document.title = `${unread ? `(${unread}) ` : ''}${gameName ? `${gameName} - ` : ''}Julio's`; }, [unread, gameName]);
 
   if (!data) return <div className="boot" />;
-  if (route.page === 'header') return <HeaderLab data={data} />;
-  if (route.page === 'toasts') return <><ToastLab data={data} /><Toasts /></>;
+  if (route.page === 'header') return <Suspense fallback={null}><HeaderLab data={data} /></Suspense>;
+  if (route.page === 'toasts') return <Suspense fallback={null}><ToastLab data={data} /><Toasts /></Suspense>;
 
   return (
     <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
@@ -174,9 +182,10 @@ export default function App() {
             game={game}
             fromRect={player.rect}
             swap={!!player.swap}
+            direct={!!player.direct}
             onSwitch={(slug) => navigate(`/play/${encodeURIComponent(slug)}`, { replace: true, state: window.history.state })}
             closing={!!player.closing}
-            onClosed={() => setPlayer(null)}
+            onClosed={() => { direct.current = false; setPlayer(null); }}
             onNavigate={(path) => navigate(path)}
           />
         )}
@@ -198,7 +207,7 @@ const Page = memo(function Page({ tab: t, page: p, data, user, hidden }) {
       {t === 'explore' && <Explore data={data} category={p.category} />}
       {t === 'missing' && <NotFound data={data} />}
       {t === 'legal' && <Legal doc={p.doc} />}
-      {t === 'dev' && <Dev who={user.username.toLowerCase()} />}
+      {t === 'dev' && <Suspense fallback={null}><Dev who={user.username.toLowerCase()} /></Suspense>}
       {t === 'search' && <Search data={data} q={p.q || ''} />}
     </div>
     </PageShown.Provider>

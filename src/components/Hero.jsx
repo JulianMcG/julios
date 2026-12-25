@@ -140,7 +140,12 @@ async function picture(L, light) {
   let blob;
   try { blob = canWorker ? await paintInWorker(wall) : await paintOnPage(wall); }
   catch { blob = await paintOnPage(wall); }
-  store?.put(key, new Response(blob, { headers: { 'content-type': 'image/webp' } })).catch(() => {});
+  // (and only the newest few are kept: each new icon on a wall makes a new picture, and the
+  // old ones would otherwise pile up in the browser's storage for good)
+  store?.put(key, new Response(blob, { headers: { 'content-type': 'image/webp' } }))
+    .then(() => store.keys())
+    .then((keys) => Promise.all(keys.slice(0, Math.max(0, keys.length - 12)).map((k) => store.delete(k))))
+    .catch(() => {});
   return toBitmap(blob);
 }
 
@@ -235,6 +240,7 @@ export default function Hero({ data }) {
 
     const frame = (now) => {
       raf = 0;
+      if (!onScreen) return;        // (a page kept hidden, or the header scrolled away: nothing to draw)
       const y = Math.max(window.scrollY, 0);
       const t = Math.min(y / 500, 1);
       const gone = t >= 1;

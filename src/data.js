@@ -7,20 +7,35 @@ let pending = null;
 export function loadGames() {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = fetch('/games.json', { cache: 'no-cache' })
-      .then((r) => r.json())
+    // (index.html starts this fetch before the app has even downloaded; if that one
+    // failed, it's asked for again here)
+    const early = window.__games;
+    window.__games = null;
+    const get = () => fetch('/games.json', { cache: 'no-cache' }).then((r) => r.json());
+    pending = (early ? early.catch(get) : get())
       .then((d) => {
         const bySlug = Object.fromEntries(d.games.map((g) => [g.slug, g]));
         cache = { ...d, bySlug };
         return cache;
-      });
+      })
+      .catch((e) => { pending = null; throw e; });     // (so the next ask tries again)
   }
   return pending;
 }
 
 export function useGames() {
   const [data, setData] = useState(cache);
-  useEffect(() => { if (!cache) loadGames().then(setData); }, []);
+  useEffect(() => {
+    if (cache) { if (data !== cache) setData(cache); return undefined; }
+    // offline, or the list couldn't be read: keep trying, a little slower each time,
+    // rather than staying on a blank page
+    let stop = false, t = 0, wait = 1500;
+    const go = () => loadGames().then((d) => { if (!stop) setData(d); }, () => { if (!stop) { t = setTimeout(go, wait); wait = Math.min(wait * 2, 15000); } });
+    go();
+    const online = () => { if (!cache) { clearTimeout(t); wait = 1500; go(); } };
+    window.addEventListener('online', online);
+    return () => { stop = true; clearTimeout(t); window.removeEventListener('online', online); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return data;
 }
 

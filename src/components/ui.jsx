@@ -1,6 +1,6 @@
 // Shared building blocks: squircle shapes, icons, avatar.
 import { forwardRef, useCallback, useLayoutEffect, useRef } from 'react';
-import { acquirePosition, createSvgEffects, generateClipPath, observeAnchor, observeResize, releasePosition } from '@lisse/core';
+import { acquirePosition, createSvgEffects, generateClipPath, generatePath, observeAnchor, observeResize, releasePosition } from '@lisse/core';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CheckmarkBadge01Icon } from '@hugeicons/core-free-icons';
 import { christmasLogo, useGames } from '../data.js';
@@ -52,7 +52,7 @@ function useCorners(ref, corners, effects, fade = 0) {
     if (!force && s.w === m.width && s.h === m.height && s.x === x && s.y === y) return;
     s.w = m.width; s.h = m.height; s.x = x; s.y = y;
     const { corners: c, effects: e } = opts.current;
-    s.el.style.clipPath = generateClipPath(m.width, m.height, c);
+    s.el.style.clipPath = clipOf(m.width, m.height, c);
     s.fx?.update(c, e, m.width, m.height, { x, y });
   };
   useLayoutEffect(() => {
@@ -66,7 +66,7 @@ function useCorners(ref, corners, effects, fade = 0) {
       if (s.anchor) {
         s.held = acquirePosition(s.anchor);
         s.offAnchor = observeAnchor(s.anchor, el);
-        s.fx = createSvgEffects(s.anchor, el);
+        s.fx = plainEdge(opts.current.effects) ? createEdge(s.anchor, el) : createSvgEffects(s.anchor, el);
       }
     }
     const off = observeResize(el, (m) => { if (m) { s.size = m; draw(s, false); } });
@@ -109,6 +109,72 @@ function useCorners(ref, corners, effects, fade = 0) {
     return () => cancelAnimationFrame(raf);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+// The same corners are drawn hundreds of times over (every 150px icon is the same
+// shape), so each shape's outline is worked out once.
+const shapes = new Map();
+const shapeKey = (w, h, c) => `${w}x${h}|${JSON.stringify(c)}`;
+function shapeOf(w, h, c) {
+  const k = shapeKey(w, h, c);
+  let v = shapes.get(k);
+  if (!v) {
+    if (shapes.size > 400) shapes.clear();
+    const d = generatePath(w, h, c);
+    v = { d, clip: `path("${d}")` };
+    shapes.set(k, v);
+  }
+  return v;
+}
+// (Lisse's own clip path is the outline as path("…"); fall back to it if that ever changes)
+const sameClip = (() => { try { const c = { radius: 12, smoothing: 0.6 }; return generateClipPath(150, 150, c) === `path("${generatePath(150, 150, c)}")`; } catch { return false; } })();
+const clipOf = (w, h, c) => (sameClip ? shapeOf(w, h, c).clip : generateClipPath(w, h, c));
+
+// A plain one-colour hairline (nearly every outline here) is drawn the way Lisse draws
+// it, an outline twice as wide cut to the shape so only its inner half shows, but with
+// two elements instead of Lisse's thirty or so (its masks and groups for other kinds of
+// border): the cut is the shape's own clip path, so the picture is the same.
+const plainEdge = (e) => sameClip && e && e.innerBorder && !e.outerBorder && !e.middleBorder && !e.innerShadow && !e.shadow
+  && typeof e.innerBorder.color === 'string' && !e.innerBorder.style;
+const SVG = 'http://www.w3.org/2000/svg';
+function createEdge(anchor, el) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.style.cssText = 'position:absolute;left:0px;top:0px;pointer-events:none;overflow:visible;z-index:1';
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('fill', 'none');
+  svg.appendChild(path);
+  anchor.appendChild(svg);
+  return {
+    update(c, e, w, h, at) {
+      if (w <= 0 || h <= 0) return;
+      const b = e?.innerBorder;
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      // (where the shape sits in its anchor: as Lisse places its own)
+      let x = at?.x ?? 0, y = at?.y ?? 0;
+      if (el.offsetParent !== anchor) {
+        const a = anchor.getBoundingClientRect(), r = el.getBoundingClientRect(), cs = getComputedStyle(anchor);
+        const sx = anchor.offsetWidth > 0 && a.width > 0 ? a.width / anchor.offsetWidth : 1, sy = anchor.offsetHeight > 0 && a.height > 0 ? a.height / anchor.offsetHeight : 1;
+        x = (r.left - a.left) / sx - (parseFloat(cs.borderLeftWidth) || 0) + anchor.scrollLeft;
+        y = (r.top - a.top) / sy - (parseFloat(cs.borderTopWidth) || 0) + anchor.scrollTop;
+      }
+      svg.style.left = `${x}px`;
+      svg.style.top = `${y}px`;
+      if (!b || !(b.width > 0) || !(b.opacity > 0)) { path.style.display = 'none'; return; }
+      const { d, clip } = shapeOf(w, h, c);
+      path.style.display = '';
+      path.setAttribute('d', d);
+      svg.style.clipPath = clip;
+      path.setAttribute('stroke', b.color);
+      path.setAttribute('stroke-width', String(b.width * 2));
+      path.setAttribute('stroke-opacity', String(b.opacity));
+    },
+    destroy() { svg.remove(); },
+  };
+}
+
 // CSS's 'ease' curve, cubic-bezier(0.25, 0.1, 0.25, 1): the progress at time t (0 to 1)
 function cssEase(t) {
   const bez = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;

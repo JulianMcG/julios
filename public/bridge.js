@@ -140,11 +140,23 @@
   var sctx = sample.getContext('2d');
   var lastSample = 0;
   var sampled = 0;
+  // (the player says when nobody needs the glow, ambient mode off or the game in full
+  // screen: then nothing is copied at all, which keeps 3D games from stalling on it)
+  var wantSample = true;
 
   // The game's picture: the biggest canvas or video. Nothing if a frame from
   // another website is bigger still (then that's the game, and a canvas here is
   // only decoration); the player lights those games another way.
+  // (looked for again at most twice a second: measuring every element each time
+  // made the page lay itself out again several times a second)
+  var surface = null, surfaceAt = -1e9;
   function biggestSurface() {
+    var now = performance.now();
+    if (now - surfaceAt < 500 && (!surface || surface.isConnected)) return surface;
+    surfaceAt = now;
+    return (surface = findSurface());
+  }
+  function findSurface() {
     var best = null, area = 0;
     function scan(root) {
       var els = root.querySelectorAll('canvas,video,iframe');
@@ -178,6 +190,7 @@
   }
 
   function takeSample(force) {
+    if (!wantSample) return;
     var now = performance.now();
     if (!force && now - lastSample < 120) return;
     lastSample = now;
@@ -270,6 +283,7 @@
       held.forEach(function (fn) { origSetTimeout(fn, 0); });
     },
     setMuted: function (v) { muted = !!v; setAudio(); },
+    setAmbient: function (v) { wantSample = !!v; if (wantSample) { surfaceAt = -1e9; takeSample(true); } },
     ambient: sample,
     get ambientTime() { return sampled; },
     get paused() { return paused; },
