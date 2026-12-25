@@ -69,8 +69,8 @@ export default function Welcome({ playing }) {
               </div>
               <div className="p-corner hi-x"><button type="button" onClick={close} aria-label="Close"><Icon icon={Cancel01Icon} size={18} /></button></div>
               <div className="hi-words">
-                <h2 id="hi-title">Welcome to the new Julio’s</h2>
-                <p>{user ? 'Julio’s got a glow up. Have a look around.' : 'Julio’s got a glow up. Sign up to keep your favorites and stats, and play with friends.'}</p>
+                <h2 id="hi-title">Welcome to Julio’s</h2>
+                <p>{user ? 'Hundreds of free games, right in your browser. No downloads, no waiting. Have a look around.' : 'Hundreds of free games, right in your browser. No downloads, no waiting. Sign up to keep your favorites and stats, and play with friends.'}</p>
                 <div className="hi-ends">
                   {user ? <Squircle as="button" radius={18} type="button" className="p-btn strong" onClick={close}><span className="lbl">Let’s go</span></Squircle> : (
                     <>
