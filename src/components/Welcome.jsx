@@ -27,11 +27,14 @@ export default function Welcome({ playing }) {
   const user = useStore((s) => s.user);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
+  // (only for people who aren't signed in: someone with an account already knows Julio's)
   useEffect(() => {
-    if (playing || seen()) return undefined;
+    if (playing || user || seen()) return undefined;
     const t = setTimeout(() => setOpen(true), 700);
     return () => clearTimeout(t);
-  }, [playing]);
+  }, [playing, user]);
+  // signed in meanwhile (from its own Sign up, or in another tab): it goes
+  useEffect(() => { if (user) setOpen(false); }, [user]);
   useEffect(() => { setUp(open); return () => setUp(false); }, [open]);
   const close = () => {
     try { localStorage.setItem(SEEN, '1'); } catch { /* it just shows again next time */ }
@@ -70,14 +73,10 @@ export default function Welcome({ playing }) {
               <div className="p-corner hi-x"><button type="button" onClick={close} aria-label="Close"><Icon icon={Cancel01Icon} size={18} /></button></div>
               <div className="hi-words">
                 <h2 id="hi-title">Welcome to Julio’s</h2>
-                <p>{user ? 'Hundreds of free games, right in your browser. No downloads, no waiting. Have a look around.' : 'Hundreds of free games, right in your browser. No downloads, no waiting. Sign up to keep your favorites and stats, and play with friends.'}</p>
+                <p>Hundreds of free games, right in your browser. No downloads, no waiting. Sign up to keep your favorites and stats, and play with friends.</p>
                 <div className="hi-ends">
-                  {user ? <Squircle as="button" radius={18} type="button" className="p-btn strong" onClick={close}><span className="lbl">Let’s go</span></Squircle> : (
-                    <>
-                      <Squircle as="button" radius={18} type="button" className="p-btn strong" onClick={join}><span className="lbl">Sign up</span></Squircle>
-                      <button type="button" className="j-out" onClick={close}>Maybe later</button>
-                    </>
-                  )}
+                  <Squircle as="button" radius={18} type="button" className="p-btn strong" onClick={join}><span className="lbl">Sign up</span></Squircle>
+                  <button type="button" className="j-out" onClick={close}>Maybe later</button>
                 </div>
               </div>
             </Squircle>
