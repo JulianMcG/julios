@@ -28,6 +28,7 @@ import { ProfileButton, SEARCH_STROKE, SearchIcon, SideTabs, navItems } from '..
 import { Bell, Together } from '../components/Friends.jsx';
 import { SANDBOX, keepSandboxed } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
+import { reducedNow } from '../motion.js';
 
 const BAR = 66;      // height of the player bar
 const SIDE = 84;     // width of the sidebar (sidebar nav mode), same as the page's
@@ -111,6 +112,10 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   useEffect(() => { setAmbientHere(null); }, [ambientSaved]);
   const ambient = ambientHere ?? ambientSaved;
   const light = useLight();       // the page's theme; the player itself is always dark
+  // Reduce motion: the game fades in over the page and back out again, with nothing
+  // growing, shrinking or gliding (read once, as it opens)
+  const [calm] = useState(reducedNow);
+  const rootRef = useRef(null);
   const frameRef = useRef(null);
   const iconRef = useRef(null);
   const barRef = useRef(null);
@@ -121,7 +126,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   // player's own look as the game opens; on close it fades back, so the page's nav takes
   // over with nothing snapping. `asPage` is the page's tab while it looks like the page's.
   const pageTab = () => document.querySelector('.nav .side-tab.on')?.dataset.navId || null;
-  const [asPage, setAsPage] = useState(() => (side && !swap && !direct ? pageTab() || 'none' : null));
+  const [asPage, setAsPage] = useState(() => (side && !swap && !direct && !calm ? pageTab() || 'none' : null));
   const ghostRef = useRef(null);
 
   // The pill travels with the links to their place in the bar, fading as it goes
@@ -198,7 +203,17 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
     }
     if (swap) {
       // switched from another game: the bar is already in place, only the game changes
-      anim = frame.animate([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+      anim = frame.animate(calm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+    } else if (calm) {
+      // reduce motion: the whole player, bar and all, fades in over the page (the page's own
+      // nav stays under it till then, so it's a crossfade, never a blank moment)
+      anim = rootRef.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease' });
+      anim.finished.then(() => document.documentElement.classList.add('player-open')).catch(() => {});
+      anim.finished.then(() => setPhase((p) => (p === 'opening' ? 'open' : p))).catch(() => {});
+      setAsPage(null);
+      actions.played(counts);
+      if (game.emulation && getState().remember !== false) markPlayed(game.slug);
+      return;
     } else if (start) {
       const opts = { duration: OPEN_MS, easing: EASE };
       anim = frame.animate([{ clipPath: insetFor(start, b, THUMB_RADIUS) }, { clipPath: `inset(0px 0px 0px 0px round ${FRAME_RADIUS}px)` }], opts);
@@ -372,8 +387,14 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     const frame = frameRef.current, icon = iconRef.current;
     const b = boxRef.current;
-    const to = cardRect(game.slug);
+    const to = calm ? null : cardRect(game.slug);
     let anim;
+    if (calm) {
+      // reduce motion: the page's nav comes back under the player, and the player fades away
+      document.documentElement.classList.remove('player-open');
+      rootRef.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease', fill: 'forwards' }).finished.then(onClosed).catch(onClosed);
+      return;
+    }
     if (to) {
       const opts = { duration: CLOSE_MS, easing: EASE, fill: 'forwards' };
       anim = frame.animate([{ clipPath: `inset(0px 0px 0px 0px round ${immersive ? 0 : FRAME_RADIUS}px)` }, { clipPath: insetFor(to, b, THUMB_RADIUS) }], opts);
@@ -387,9 +408,10 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   }, [closing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
-    document.documentElement.classList.add('player-open');
+    // (with reduce motion it waits for the fade in: the page's nav stays under the player till then)
+    if (!calm || direct || swap) document.documentElement.classList.add('player-open');
     return () => document.documentElement.classList.remove('player-open');
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the game covers the page, stop the browser painting what's behind it
   // (several live blurs nobody can see). It's back before the closing motion.
@@ -578,9 +600,10 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   const showBar = !immersive || barPeek || menu;
 
   return (
-    <div className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}`}>
-      {/* hide the card this game opened from (it reappears as the game shrinks back into it) */}
-      <style>{`[data-card="${CSS.escape(game.slug)}"]{visibility:hidden}`}</style>
+    <div ref={rootRef} className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}`}>
+      {/* hide the card this game opened from (it reappears as the game shrinks back into it;
+          with reduce motion nothing shrinks into it, so it stays) */}
+      {!calm && <style>{`[data-card="${CSS.escape(game.slug)}"]{visibility:hidden}`}</style>}
       {/* ambient light: a soft, live glow of the game picture */}
       <Ambient bgRef={bgRef} iframe={iframe} box={box} radius={FRAME_RADIUS} ready={playing && phase === 'open'} wanted={ambient} on={ambient && phase !== 'closing' && !immersive} onGlow={setGlow} />
 
@@ -590,11 +613,14 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
         <Squircle
           radius={26}
           ref={ghostRef}
+          // (no Higher contrast outline: it's drawn beside the pill, so it wouldn't fade away
+          // with it, and stayed on screen over the game)
+          stroke={false}
           className={`ghost-pill${light ? ' light' : ''}`}
           style={{ top: ghost.pill.top, left: ghost.pill.left, width: ghost.pill.width, height: ghost.pill.height, opacity: ghost.dir === 'open' ? 1 : 0 }}
         >
           {ghost.active && (
-            <Squircle radius={21} className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
+            <Squircle radius={21} stroke={false} className="ghost-active" style={{ top: ghost.active.top - ghost.pill.top, left: ghost.active.left - ghost.pill.left, width: ghost.active.width, height: ghost.active.height }} />
           )}
         </Squircle>
       )}

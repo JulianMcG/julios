@@ -151,7 +151,17 @@
 /* ---------- Comfort settings ---------- */
 .big-text :is(.card-name, .row-head h2, .nav-item:not(.side-tab) .nav-label, .see-all .lbl, .chip .lbl, .taste .lbl, .menu-item .lbl, .side-tab-name, .p-words, .p-group h3, .p-note, .p-pick .lbl, .p-soon p, .flow-desc, .flow-kicker) { zoom: var(--text-zoom, 1.14); }
 .big-text .side-tab-name { zoom: calc(1 + (var(--text-zoom, 1.14) - 1) * 0.36); }
+/* Reduce motion (this setting, or the device's): game icons don't lift, tilt or catch the light
+   on hover (the shadow still shows which one the pointer is on), and the Featured card's picture
+   doesn't zoom */
 .calm .thumb-wrap { transform: none !important; }
+.calm .thumb-glare { display: none; }
+.calm .flow-bg { transform: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .thumb-wrap { transform: none !important; }
+  .thumb-glare { display: none; }
+  .flow-bg { transform: none !important; transition: none !important; }
+}
 .calm .app *, .calm .panel * { transition-duration: 0.01ms !important; }
 /* Higher contrast, like iOS's Increase Contrast: deeper backgrounds, brighter words, and an
    outline on everything you can press or that sits on a card (squircles get theirs in ui.jsx) */

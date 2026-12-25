@@ -58,7 +58,7 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
     e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
     if (e.target !== input.current) return;      // (Enter on a button presses that button)
-    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, results.length - 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.max(0, Math.min(s + 1, results.length - 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
     else if (e.key === 'Enter') {
       e.preventDefault();

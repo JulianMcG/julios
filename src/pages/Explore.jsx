@@ -1,6 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react';
-import { getState, useStore } from '../store.js';
+import { useStore } from '../store.js';
 import { useLight } from '../theme.js';
 import { PlayIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Grid, PlayerContext, Row, Thumb } from '../components/GameCard.jsx';
@@ -13,6 +13,7 @@ import { NEW_ENOUGH, accentInk, newest, tabColors } from '../fresh.js';
 import Hero from '../components/Hero.jsx';
 import MyEmulations from '../components/MyEmulations.jsx';
 import { useWelcoming } from '../components/Welcome.jsx';
+import { reducedNow } from '../motion.js';
 
 // Today's five picks: one big card in the middle, its neighbours turned away at
 // the sides, on an endless loop. Click a neighbour or wait and the row glides
@@ -90,23 +91,26 @@ function Featured({ data }) {
   // is still the one the row is at (it could have been left past the end, with no card lit)
   useEffect(() => { const c = mod(Math.round(at.get()), n || 1); shownI.current = c; setI(c); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // (reduce motion: the row snaps from card to card, and never straightens or curls)
   const glide = (to, spring = FLOW_SPRING) => {
     goal.current = to;
     gliding.current = true;
     setI(mod(to, n));
-    animate(at, to, spring);
+    if (reducedNow()) { at.jump(to); gliding.current = false; }
+    else animate(at, to, spring);
   };
   const open = () => {
     clearTimeout(idle.current);
     gliding.current = false;
     setMoving(true);
-    if (!getState().calm) animate(flat, 1, OPEN);
+    if (!reducedNow()) animate(flat, 1, OPEN);
   };
   const settle = (to = Math.round(goal.current), spring) => {
     clearTimeout(idle.current);
     glide(to, spring);
     setMoving(false);
-    animate(flat, 0, CURL);
+    if (reducedNow()) flat.jump(0);
+    else animate(flat, 0, CURL);
   };
 
   // sideways scrolling (React's own onWheel can't stop the browser going back a page)
@@ -123,7 +127,8 @@ function Featured({ data }) {
       open();
       const px = e.deltaMode === 1 ? dx * 16 : dx;
       goal.current += px / flatStep;
-      animate(at, goal.current, { type: 'spring', stiffness: 900, damping: 60 });   // (just enough to smooth out the steps)
+      if (reducedNow()) at.jump(goal.current);
+      else animate(at, goal.current, { type: 'spring', stiffness: 900, damping: 60 });   // (just enough to smooth out the steps)
       idle.current = setTimeout(() => settle(), 170);
     };
     el.addEventListener('wheel', onWheel, { passive: false });

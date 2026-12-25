@@ -361,6 +361,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   /* reach the screen's left edge (under the sidebar and its blur) while the
      first card still rests where the page content starts */
   margin-left: calc(-1 * var(--lead)); padding-left: var(--lead); scroll-padding-left: var(--lead);
+  overflow-anchor: none;
 }
 .row-scroll::-webkit-scrollbar { display: none; }
 .row-empty { font-size: 14px; margin: 0; }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from '../store.js';
+import { useReduced } from '../motion.js';
 import { useLight } from '../theme.js';
 import { inCategory } from '../data.js';
 import { usePageShown } from '../pageShown.js';
@@ -173,7 +173,8 @@ export default function Hero({ data }) {
   const ref = useRef(null);
   const canvasRef = useRef(null);
   const [walls, setWalls] = useState(null);
-  const calm = useStore((s) => s.calm);
+  // reduce motion (the setting or the device's): the walls stand still, and don't rise as you scroll
+  const calm = useReduced();
   const light = useLight();
 
   // Pages you've been to stay built (see App.jsx), so For You and Explore keep their
@@ -188,7 +189,7 @@ export default function Hero({ data }) {
     away.current = false;
     const canvas = canvasRef.current;
     if (!canvas || !walls) return;   // (not painted yet: its own fade-in plays when it is)
-    if (calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (calm) return;
     canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease' });
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -202,7 +203,7 @@ export default function Hero({ data }) {
     const el = ref.current, canvas = canvasRef.current;
     if (!el || !canvas || !walls) return;
     const g = canvas.getContext('2d', { alpha: true });
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || calm;
+    const still = calm;
     const start = performance.now();
     let w = 0, h = 0, k = 1, raf = 0, lastDraw = 0, lastY = -1, onScreen = true;
 
@@ -248,7 +249,8 @@ export default function Hero({ data }) {
       el.style.visibility = gone ? 'hidden' : '';
       if (!gone) {
         el.style.opacity = (BASE_OPACITY * (1 - t)).toFixed(3);
-        el.style.filter = t > 0.02 ? `blur(${(t * 10).toFixed(1)}px)` : '';
+        // (with reduce motion it only fades, without the blur sweeping over it)
+        el.style.filter = !still && t > 0.02 ? `blur(${(t * 10).toFixed(1)}px)` : '';
         // redraw when the page scrolled, or when the drift is due another step
         if (y !== lastY || (!still && now - lastDraw > 1000 / DRIFT_FPS)) {
           draw(now, y);

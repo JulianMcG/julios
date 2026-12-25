@@ -210,6 +210,20 @@ export function Row({ title, adornment, games, seeAll, action, empty, startOver 
     const r = requestAnimationFrame(reset);
     return () => cancelAnimationFrame(r);
   }, [startOver]);
+  // A row whose games change while it sits at its start (its list arriving or being
+  // reordered, like everyone's searches coming in over the trending games) stays at its
+  // start. Otherwise the browser holds on to the card that was first (and snaps back to
+  // it), so the row looked scrolled along by itself, the new first card cut off.
+  const atStart = useRef(true);
+  const order = games?.map((g) => g.slug).join(' ');
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || !atStart.current) return undefined;
+    el.scrollLeft = 0;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { if (atStart.current) el.scrollLeft = 0; r2 = requestAnimationFrame(() => { if (atStart.current) el.scrollLeft = 0; }); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [order]);
   if (!games?.length && !empty) return null;
   return (
     <section className="row">
@@ -224,7 +238,7 @@ export function Row({ title, adornment, games, seeAll, action, empty, startOver 
         )}
       </header>
       {games?.length ? (
-        <div className="row-scroll" ref={scroller}>
+        <div className="row-scroll" ref={scroller} onScroll={(e) => { atStart.current = e.currentTarget.scrollLeft < 4; }}>
           {games.map((g) => <GameCard key={g.slug} game={g} />)}
         </div>
       ) : <p className="muted row-empty">{empty}</p>}
