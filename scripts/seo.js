@@ -185,6 +185,13 @@ export default function seo() {
       await write(path.join('explore', 'all'), withHead(shell, genreHead('all', known(games))));
       const recent = games.filter((g) => g.added).sort((a, b) => Date.parse(b.added) - Date.parse(a.added));
       await write(path.join('explore', 'new'), withHead(shell, genreHead('new', recent)));
+      // the site's own other pages: their own address and a line about them (their title
+      // stays "Julio's", as the tab is); search results aren't worth indexing
+      const plain = (link, desc, more = []) => ({ title: 'Julio\'s', tags: [...tags({ title: 'Julio\'s', desc, link: url(link), image: LOGO, card: 'summary' }), ...more] });
+      await write('terms', withHead(shell, plain('/terms', 'The Terms of Service for Julio\'s, the site for free unblocked games you play right in your browser.')));
+      await write('privacy', withHead(shell, plain('/privacy', 'How Julio\'s handles your information: what\'s kept, what isn\'t, and what you can change.')));
+      await write('contact', withHead(shell, plain('/contact', 'Send a message to the people behind Julio\'s: an idea, a bug, a game you\'d like to see, or anything else.')));
+      await write('search', withHead(shell, plain('/search', SEO_PAGES.home.description, ['<meta name="robots" content="noindex, follow" />'])));
       // Anything else isn't a page: the app shows its own "not here" page, and the
       // address answers 404 so search engines don't count it as a copy of the home page
       // (vercel.json only sends the app's own addresses to the app).
