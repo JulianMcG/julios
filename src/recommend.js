@@ -265,6 +265,8 @@ export function forYou(data, st, now = Date.now()) {
   return { fresh, picks, rows: mixed };
 }
 
+const VAGUE = new Set(['reflex', 'funny', 'launch', 'stealth']);
+
 // Someone who hasn't played anything yet: no questions, just the kinds of game everyone
 // plays most, each row led by its most played games. The first game they open makes the
 // page their own. `stats` is everyone's play over the past week (explore.js), or nothing,
@@ -277,7 +279,8 @@ export function starterRows(data, stats, taken, now = Date.now()) {
   const byPlay = (a, b) => players(b.g.slug) - players(a.g.slug) || b.hit - a.hit || b.trending - a.trending
     || luck(day, a.g.slug) - luck(day, b.g.slug);
   const used = new Set(taken);
-  const kinds = Object.keys(KINDS).map((k) => {
+  // (only kinds that say plainly what's in them: not "Quick reflexes" or "Weird and funny")
+  const kinds = Object.keys(KINDS).filter((k) => !VAGUE.has(k)).map((k) => {
     const games = Object.values(ix.info).filter((x) => x.g.icon && x.kind[k]).sort(byPlay);
     const lead = games.slice(0, 12);
     return { k, games, weight: lead.reduce((n, x) => n + players(x.g.slug), 0) + lead.filter((x) => x.hit).length * 0.5 };

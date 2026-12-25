@@ -55,7 +55,7 @@ export default function ForYou({ data }) {
   const starters = useMemo(() => (fresh && statsReady ? starterRows(data, stats, picks.map((r) => r.game.slug)) : []),
     [fresh, statsReady, data, stats, picks]);
   // (Trending moves every minute: it leaves out what's already in the row above, and the
-  // row under it leaves out what Trending shows, as on Explore)
+  // rows under it leave out what Trending shows)
   const above = new Set(picks.map((r) => r.game.slug));
   const live = trending.filter((g) => !above.has(g.slug));
   const nowShown = new Set(live.length >= 4 ? live.map((g) => g.slug) : []);
@@ -85,7 +85,7 @@ export default function ForYou({ data }) {
       <Row title="Jump back in" games={jump.slice(0, 20)} startOver={snap} />
       <Row title={fresh ? 'Good places to start' : 'Picked for you'} games={picks.map((r) => r.game)} />
       {fresh && live.length >= 4 && <Row title="Trending now" games={live} />}
-      {starters.map((r, i) => <Row key={r.kind} title={r.title} games={i ? r.games : r.games.filter((g) => !nowShown.has(g.slug))} />)}
+      {starters.map((r) => <Row key={r.kind} title={r.title} games={r.games.filter((g) => !nowShown.has(g.slug))} />)}
       {favorites.length > 0 && <Row title="Favorites" games={favorites} />}
       <MyEmulations data={data} />
       {rows.map((r) => (r.type === 'because'
