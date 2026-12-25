@@ -234,7 +234,7 @@ export function Row({ title, adornment, games, seeAll, action, empty, startOver 
           <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={action.onClick}><span className="lbl">{action.label}</span></Squircle>
         )}
         {seeAll && (
-          <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={() => navigate(seeAll)}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></Squircle>
+          <Squircle as="button" radius={14} border={light ? '#000000' : '#ffffff'} borderOpacity={0.15} type="button" className="see-all" onClick={() => navigate(seeAll, { state: { back: true } })}><span className="lbl">See all</span><Icon icon={ArrowRight01Icon} size={14} /></Squircle>
         )}
       </header>
       {games?.length ? (

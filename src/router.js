@@ -29,8 +29,13 @@ function count() {
 // on such a page, so the app leaves it with a fresh load of wherever it goes
 const macPath = (path) => /^\/play\/emu-[^/?]+\?(.*&)?mac(=|&|$)/.test(path);
 const leavesMac = (path) => window.crossOriginIsolated && !macPath(path);
+// whether the page now showing came from the browser's back or forward (App.jsx puts
+// you back where you were on it) or from a link in the app (the top of the page)
+let popped = false;
+export const cameBack = () => popped;
 window.addEventListener('popstate', () => {
   if (leavesMac(window.location.pathname + window.location.search)) { window.location.reload(); return; }
+  popped = true;
   emit(); count();
 });
 
@@ -66,7 +71,7 @@ export function navigate(path, { replace = false, state = null, quiet = false } 
   if (path === window.location.pathname + window.location.search) return;
   if (leavesMac(path)) { window.location[replace ? 'replace' : 'assign'](path); return; }
   history[replace ? 'replaceState' : 'pushState'](state, '', path);
-  if (!quiet) { emit(); count(); }
+  if (!quiet) { popped = false; emit(); count(); }
 }
 
 export const back = () => history.back();

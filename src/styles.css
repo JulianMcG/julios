@@ -187,6 +187,43 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .back-link:hover { color: var(--text); }
 .empty { font-size: 15px; padding-top: 10px; }
 
+/* ---------- A row's See all page (pages/Genre.jsx) ---------- */
+/* back the way you came: the See all pill, turned round */
+.back-pill { padding: 0 14px 0 9px; }
+.genre-head { margin: 4px 0 6px; padding-right: var(--gutter); }
+.genre-title { margin: 20px 0 0; font-size: 36px; line-height: 1.1; letter-spacing: -0.025em; }
+.genre-sum { margin: 8px 0 0; max-width: 560px; font-size: 17px; line-height: 1.4; letter-spacing: -0.01em; color: var(--muted); text-wrap: balance; }
+.nav-pos-left .genre-head { margin-top: 24px; }
+.genre .row { margin-top: 34px; }
+/* the week's three most played, on picture cards like Featured's */
+.spots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding-right: var(--gutter); }
+.spot { position: relative; height: clamp(224px, 17.5vw, 272px); cursor: pointer; }
+.spot .flow-panel { transition: transform 0.16s ease-out; }
+.spot:active .flow-panel { transform: scale(0.985); }
+/* the picture drifts a little closer under the pointer */
+.spot:hover .flow-bg { transform: scale(1.045); }
+.spot .fc-copy { left: 22px; right: 22px; bottom: 20px; }
+.spot .fc-desc { max-width: 36ch; font-size: 13.5px; margin-bottom: 12px; }
+.spot .fc-title { font-size: 23px; }
+.spot .fc-row { gap: 12px; width: 100%; }
+.spot .fc-names { flex: 1; }
+.spot .fc-play { margin-left: 4px; }
+@media (max-width: 1100px) {
+  .spots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spot:nth-child(3) { display: none; }
+}
+/* the order of the games, at the end of their heading: the panel's pill of choices */
+.genre-all .row-head { min-height: 36px; }
+.sort-pick { padding: 3px; background: rgb(var(--ink) / 0.07); }
+.sort-pick button { height: 30px; padding: 0 14px; font-size: 13.5px; }
+.sort-pick .nav-active-fill { background: rgb(var(--ink) / 0.14); }
+.sort-pick button.on .lbl { color: var(--strong); }
+[data-theme='light'] .sort-pick { background: rgb(var(--ink) / 0.06); }
+[data-theme='light'] .sort-pick .nav-active-fill { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.05); }
+.contrast .sort-pick { background: rgb(var(--ink) / 0.14); }
+.contrast .sort-pick .nav-active-fill { background: rgb(var(--ink) / 0.34); }
+.contrast[data-theme='light'] .sort-pick .nav-active-fill { background: #fff; }
+
 /* Featured: today's five picks, sliding sideways in an endless row */
 .flow { position: relative; margin-left: calc(-1 * var(--lead)); overflow-x: clip; padding-top: 4px; }
 .flow-stage { position: relative; height: 316px; perspective: 1200px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overscroll-behavior-x: contain; margin-bottom: 18px; }
@@ -287,10 +324,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 [data-theme='light'] .fc:not(.dark) .fc-fade {
   background: linear-gradient(var(--ang), var(--wash-0) 0%, var(--wash-1) calc(var(--reach-l, var(--reach)) * 0.8), transparent calc(var(--reach-l, var(--reach)) + 26%)); }
 [data-theme='light'] .fc:not(.dark) .fc-row .thumb-wrap { filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.16)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.12)); }
-[data-theme='light'] .flow-card.on .fc:not(.dark) .fc-title { color: var(--fc-ink); }
-[data-theme='light'] .flow-card.on .fc:not(.dark) :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--fc-ink-2); }
-[data-theme='light'] .flow-card.on .fc:not(.dark) .fc-play { background: var(--fc-play); color: #fff; }
-[data-theme='light'] .flow-card.on .fc:not(.dark) .fc-play:hover { background: color-mix(in srgb, var(--fc-play) 88%, #000); }
+[data-theme='light'] :is(.flow-card.on, .spot) .fc:not(.dark) .fc-title { color: var(--fc-ink); }
+[data-theme='light'] :is(.flow-card.on, .spot) .fc:not(.dark) :is(.fc-desc, .fc-kicker, .fc-genres) { color: var(--fc-ink-2); }
+[data-theme='light'] :is(.flow-card.on, .spot) .fc:not(.dark) .fc-play { background: var(--fc-play); color: #fff; }
+[data-theme='light'] :is(.flow-card.on, .spot) .fc:not(.dark) .fc-play:hover { background: color-mix(in srgb, var(--fc-play) 88%, #000); }
 :is(.fc-title, .fc-desc, .fc-kicker, .fc-genres) { transition: color 0.4s ease; }
 @media (max-width: 760px) {
   .fc-copy { left: 18px; right: 18px; bottom: 18px; }

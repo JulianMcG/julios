@@ -11,7 +11,7 @@ import Player from './player/Player.jsx';
 import Toasts from './components/Toast.jsx';
 import Welcome from './components/Welcome.jsx';
 import { inCategory, useGames } from './data.js';
-import { navigate, useRoute } from './router.js';
+import { cameBack, navigate, useRoute } from './router.js';
 import { useStore } from './store.js';
 import { setPlaying, unseen, useFriends } from './friends.js';
 import { DEVS } from './names.js';
@@ -52,7 +52,6 @@ export default function App() {
   const tab = missing ? 'missing' : page.page === 'dev' ? 'dev' : page.page === 'legal' ? 'legal' : page.page === 'search' ? 'search' : page.page === 'explore' || !user ? 'explore' : 'foryou';
 
   const pageKey = tab + (page.category ? `/${page.category}` : '') + (page.doc ? `/${page.doc}` : '');
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, [pageKey]);
 
   // Pages you've been to stay built, just hidden, so going back to one is instant
   // instead of building it again (hundreds of icons). Anything that moves on a page
@@ -62,9 +61,11 @@ export default function App() {
   const KEEP = 5;
   const kept = useRef(new Map());          // pageKey -> the page as it was last shown
   const keeps = tab === 'foryou' || tab === 'explore' || tab === 'search';
+  let built = false;                      // (this page is still there as it was left)
   if (keeps) {
     const was = kept.current.get(pageKey);
     const same = was && was.page.category === page.category && (was.page.q || '') === (page.q || '');
+    built = !!same;
     kept.current.delete(pageKey);
     kept.current.set(pageKey, same ? was : { tab, page });
     while (kept.current.size > KEEP) kept.current.delete(kept.current.keys().next().value);
@@ -81,6 +82,21 @@ export default function App() {
     const ahead = [...(user ? ['foryou'] : []), 'explore', 'search'];
     for (const t of ahead) if (!kept.current.has(t) && kept.current.size < KEEP) kept.current.set(t, { tab: t, page: { page: t === 'foryou' ? 'home' : t } });
   }
+  // A page opened from a link starts at the top. One you went back (or forward) to is
+  // where you left it, as it was kept (say Explore, back from a row's See all).
+  const scrolls = useRef(new Map());       // pageKey -> how far down it was
+  const shownKey = useRef(pageKey);
+  useEffect(() => {
+    const keep = () => scrolls.current.set(shownKey.current, window.scrollY);
+    window.addEventListener('scroll', keep, { passive: true });
+    return () => window.removeEventListener('scroll', keep);
+  }, []);
+  const wasBuilt = useRef(built);
+  wasBuilt.current = built;
+  useLayoutEffect(() => {
+    shownKey.current = pageKey;
+    window.scrollTo(0, (cameBack() && wasBuilt.current && scrolls.current.get(pageKey)) || 0);
+  }, [pageKey]);
   // (a tab you can't see any more, like For You after signing out, goes)
   if (!user) kept.current.delete('foryou');
   const pages = [...kept.current.entries()].sort(([a], [b]) => (a < b ? -1 : 1));   // (a steady order, so nothing remounts)
