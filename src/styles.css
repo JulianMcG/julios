@@ -791,9 +791,9 @@ img.icon-img { position: relative; }
    set on each card from games.json), and when you press, it tightens with the icon: the
    shadow moves at the icon's pace, so the two lift and press as one */
 [data-theme='light'] .card .thumb-wrap {
-  --tint: color-mix(in srgb, var(--glow, #14151a) 45%, #14151a);
-  --lift-shadow: drop-shadow(0 12px 18px color-mix(in srgb, var(--tint) 26%, transparent));
-  --press-shadow: drop-shadow(0 5px 8px color-mix(in srgb, var(--tint) 30%, transparent));
+  --tint: color-mix(in oklch, var(--glow, #14151a) 70%, #14151a);
+  --lift-shadow: drop-shadow(0 12px 18px color-mix(in srgb, var(--tint) 34%, transparent));
+  --press-shadow: drop-shadow(0 5px 8px color-mix(in srgb, var(--tint) 40%, transparent));
 }
 [data-theme='light'] .card:hover .thumb-wrap { filter: var(--lift-shadow); transition: transform 0.16s ease-out, filter 0.16s ease-out; }
 [data-theme='light'] .card:active .thumb-wrap { filter: var(--press-shadow); transition: transform 0.1s ease-out, filter 0.1s ease-out; }
