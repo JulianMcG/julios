@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="/bridge.js"></script><meta charset="utf-8"><title>FS test</title>
+<style>body{background:#123;color:#fff;font:16px sans-serif;padding:20px}button{display:block;margin:8px 0;padding:10px;font-size:16px}#log{white-space:pre-wrap;margin-top:12px}</style></head>
+<body>
+<button id="a">A own page fullscreen</button>
+<button id="b">B parent page fullscreen</button>
+<button id="c">C fresh frame realm on parent</button>
+<button id="d">D parent-made frame realm on parent</button>
+<button id="e">E webkit own page</button>
+<div id="log">ready</div>
+<script>
+var log=function(m){document.getElementById('log').textContent+='\n'+m;};
+function report(name,p){
+  var after=function(){setTimeout(function(){var pf=null;try{pf=parent.document.fullscreenElement}catch(x){}log(name+': own='+(!!document.fullscreenElement)+' parent='+(!!pf));},700)};
+  if(p&&p.then)p.then(function(){log(name+' resolved');after()},function(e){log(name+' rejected: '+e.message);after()});else{log(name+' returned '+p);after()}
+}
+document.getElementById('a').onclick=function(){try{report('A',document.documentElement.requestFullscreen())}catch(e){log('A threw '+e.message)}};
+document.getElementById('b').onclick=function(){try{report('B',parent.document.documentElement.requestFullscreen())}catch(e){log('B threw '+e.message)}};
+document.getElementById('c').onclick=function(){try{var f=document.createElement('iframe');document.body.appendChild(f);report('C',f.contentWindow.Element.prototype.requestFullscreen.call(parent.document.documentElement))}catch(e){log('C threw '+e.message)}};
+document.getElementById('d').onclick=function(){try{var f=parent.document.createElement('iframe');f.style.display='none';parent.document.body.appendChild(f);report('D',f.contentWindow.Element.prototype.requestFullscreen.call(parent.document.documentElement))}catch(e){log('D threw '+e.message)}};
+document.getElementById('e').onclick=function(){try{var fn=document.documentElement.webkitRequestFullscreen;report('E',fn?fn.call(document.documentElement):'none')}catch(e){log('E threw '+e.message)}};
+log('fullscreenEnabled='+document.fullscreenEnabled);
+</script></body></html>
