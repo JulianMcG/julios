@@ -50,13 +50,29 @@ export function enterFullscreen(el = document.documentElement) {
 const realFs = {};
 for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
   const real = Element.prototype[name];
-  if (!real) continue;
-  realFs[name] = real;
-  Object.defineProperty(Element.prototype, name, {
-    configurable: true, writable: true,
-    value() { return name === 'requestFullscreen' ? denied() : undefined; },
-  });
+  if (real) realFs[name] = real;
 }
+function noFullscreen(w) {
+  try {
+    const E = w?.Element?.prototype;
+    if (!E || E.__juliosNoFs) return;
+    Object.defineProperty(E, '__juliosNoFs', { value: true });
+    for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
+      if (!E[name]) continue;
+      Object.defineProperty(E, name, {
+        configurable: true, writable: true,
+        value() { return name === 'requestFullscreen' ? Promise.reject(new w.TypeError('Not allowed on Julio’s')) : undefined; },
+      });
+    }
+  } catch { /* another website's frame: its own browser rules apply */ }
+}
+noFullscreen(window);
+// (and in any frame made on this page, so a game can't borrow a fresh copy from one)
+const F = HTMLIFrameElement.prototype;
+const frameWin = Object.getOwnPropertyDescriptor(F, 'contentWindow');
+const frameDoc = Object.getOwnPropertyDescriptor(F, 'contentDocument');
+Object.defineProperty(F, 'contentWindow', { configurable: true, get() { const w = frameWin.get.call(this); noFullscreen(w); return w; } });
+Object.defineProperty(F, 'contentDocument', { configurable: true, get() { const d = frameDoc.get.call(this); if (d) noFullscreen(d.defaultView); return d; } });
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) { fsOurs = false; return; }
   if (!fsOurs) document.exitFullscreen().catch(() => {});
