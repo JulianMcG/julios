@@ -141,13 +141,17 @@ export function Thumb({ game, size, tag, eager }) {
   );
 }
 
-// Cards don't re-render when a game opens (the player hides the open card with
-// one CSS rule), so opening a game never makes the whole page redraw.
 // The livelier of a game's two colours, deepened toward the page's ink (mixed in OKLCH so
 // it keeps its hue), as "r g b" for its light-mode hover shadow. A grey icon keeps a grey
 // shadow. Worked out here, not with color-mix() in CSS, so the shadow's colour is the same
 // at every moment of its fade (a mix inside a filter passed through black for a moment).
 const INK = [20, 21, 26];
+// How dark the shadow's colour may be, as OKLCH lightness (0 is black, 1 is white). A pale
+// icon (white, cream, pastel) is darkened up to GLOW_LIGHTEST so its shadow still reads; a
+// near-black icon is lifted to GLOW_DARKEST so its shadow still shows a hint of colour.
+const GLOW_DARKEST = 0.3;
+const GLOW_LIGHTEST = 0.5;
+const GLOW_COLOUR = 0.7;   // how much of the icon's colour goes in (the rest is ink)
 const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const unlin = (c) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 function toLab([r, g, b]) {
@@ -173,15 +177,19 @@ function glow(game) {
   if (!pick) return null;
   const key = pick.join(' ');
   if (!glows.has(key)) {
-    // 70% the icon's colour, 30% ink, in OKLCH, keeping the icon's own hue
+    // the icon's colour mixed toward ink in OKLCH, keeping its own hue, then held between
+    // the darkest and lightest allowed
     const [L1, A1, B1] = toLab(pick), [L2, A2, B2] = toLab(INK);
     const c1 = Math.hypot(A1, B1), c2 = Math.hypot(A2, B2);
-    const L = L1 * 0.7 + L2 * 0.3, C = c1 * 0.7 + c2 * 0.3, H = Math.atan2(B1, A1);
+    const L = Math.min(GLOW_LIGHTEST, Math.max(GLOW_DARKEST, L1 * GLOW_COLOUR + L2 * (1 - GLOW_COLOUR)));
+    const C = c1 * GLOW_COLOUR + c2 * (1 - GLOW_COLOUR), H = Math.atan2(B1, A1);
     glows.set(key, fromLab([L, C * Math.cos(H), C * Math.sin(H)]).join(' '));
   }
   return glows.get(key);
 }
 
+// Cards don't re-render when a game opens (the player hides the open card with
+// one CSS rule), so opening a game never makes the whole page redraw.
 export const GameCard = memo(function GameCard({ game }) {
   const { openGame } = useContext(PlayerContext);
   const tint = glow(game);

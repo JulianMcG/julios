@@ -793,8 +793,11 @@ img.icon-img { position: relative; }
    same colour, fully clear, so fading in or out only changes how strong it is, never its colour */
 [data-theme='light'] .card .thumb-wrap {
   --glow: var(--glow-rgb, 20 21 26);
-  --lift-shadow: drop-shadow(0 12px 18px rgb(var(--glow) / 0.34));
-  --press-shadow: drop-shadow(0 5px 8px rgb(var(--glow) / 0.4));
+  /* how strong the shadow is when lifted and when pressed (its darkest and lightest colours
+     are GLOW_DARKEST and GLOW_LIGHTEST in GameCard.jsx) */
+  --lift-strength: 0.34; --press-strength: 0.4;
+  --lift-shadow: drop-shadow(0 12px 18px rgb(var(--glow) / var(--lift-strength)));
+  --press-shadow: drop-shadow(0 5px 8px rgb(var(--glow) / var(--press-strength)));
   filter: drop-shadow(0 0 0 rgb(var(--glow) / 0));
 }
 [data-theme='light'] .card:hover .thumb-wrap { filter: var(--lift-shadow); transition: transform 0.16s ease-out, filter 0.16s ease-out; }
