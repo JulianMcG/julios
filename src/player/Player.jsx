@@ -26,7 +26,7 @@ import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { visible } from '../visible.js';
 import { ProfileButton, SEARCH_STROKE, SearchIcon, SideTabs, navItems } from '../components/Nav.jsx';
 import { Bell, Together } from '../components/Friends.jsx';
-import { SANDBOX, keepSandboxed } from '../guard.js';
+import { SANDBOX, keepSandboxed, enterFullscreen } from '../guard.js';
 import { actions, useStore, getState } from '../store.js';
 import { reducedNow } from '../motion.js';
 
@@ -480,7 +480,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   again.current = restart;
   const toggleFullscreen = useCallback(() => {
     if (!immersive) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
+      enterFullscreen().catch(() => {});
       setImmersive(true);
     } else {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -751,9 +751,8 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
             ref={iframe}
             src={src || 'about:blank'}
             title={game.name}
-            allow="fullscreen; autoplay; gamepad; clipboard-write; cross-origin-isolated"
+            allow="fullscreen 'none'; autoplay; gamepad; clipboard-write; cross-origin-isolated"
             sandbox={SANDBOX}
-            allowFullScreen
             onLoad={() => { if (src) setLoaded(true); }}
             onMouseEnter={focusGame}
             style={{ pointerEvents: phase === 'open' ? 'auto' : 'none' }}

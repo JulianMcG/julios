@@ -38,3 +38,26 @@ export function keepSandboxed(frame, restart) {
   watch.observe(frame, { attributes: true, attributeFilter: ['sandbox'] });
   return () => watch.disconnect();
 }
+
+// Full screen comes only from Julio's own button. A game that reaches up into this
+// page and asks for it is told no, and full screen that started any other way is undone.
+let fsOurs = false;
+export function enterFullscreen(el = document.documentElement) {
+  fsOurs = true;
+  const asked = realFs.requestFullscreen?.call(el);
+  return asked ? asked.catch((e) => { fsOurs = false; throw e; }) : Promise.reject(new TypeError('No full screen here'));
+}
+const realFs = {};
+for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
+  const real = Element.prototype[name];
+  if (!real) continue;
+  realFs[name] = real;
+  Object.defineProperty(Element.prototype, name, {
+    configurable: true, writable: true,
+    value() { return name === 'requestFullscreen' ? denied() : undefined; },
+  });
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) { fsOurs = false; return; }
+  if (!fsOurs) document.exitFullscreen().catch(() => {});
+});
