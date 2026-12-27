@@ -787,7 +787,19 @@ img.icon-img { position: relative; }
 [data-theme='light'] .flow-dim { background: rgba(245, 245, 247, 0.55); }
 [data-theme='light'] .dot-fill { background: var(--text); }
 [data-theme='light'] .fresh { --fresh-bg: var(--fresh-light); --fresh-word: var(--fresh-light-word); }
-[data-theme='light'] .card:hover .thumb-wrap { filter: drop-shadow(0 12px 18px rgba(20, 21, 26, 0.22)); }
+/* In light mode the lifted icon's shadow takes a little of the icon's own colour (--glow,
+   set on each card from games.json), and when you press, it tightens with the icon: the
+   shadow moves at the icon's pace, so the two lift and press as one */
+[data-theme='light'] .card .thumb-wrap {
+  --tint: color-mix(in srgb, var(--glow, #14151a) 45%, #14151a);
+  --lift-shadow: drop-shadow(0 12px 18px color-mix(in srgb, var(--tint) 26%, transparent));
+  --press-shadow: drop-shadow(0 5px 8px color-mix(in srgb, var(--tint) 30%, transparent));
+}
+[data-theme='light'] .card:hover .thumb-wrap { filter: var(--lift-shadow); transition: transform 0.16s ease-out, filter 0.16s ease-out; }
+[data-theme='light'] .card:active .thumb-wrap { filter: var(--press-shadow); transition: transform 0.1s ease-out, filter 0.1s ease-out; }
+/* with Reduce motion the icon doesn't press down, so neither does its shadow */
+.calm[data-theme='light'] .card:active .thumb-wrap { filter: var(--lift-shadow); }
+@media (prefers-reduced-motion: reduce) { [data-theme='light'] .card:active .thumb-wrap { filter: var(--lift-shadow); } }
 [data-theme='light'] .panel-dim { background: rgba(20, 21, 26, 0.32); }
 /* a game opening from the light page: its logo and nav pill start out the page's colours */
 .player-bar .nav-logo { position: relative; }

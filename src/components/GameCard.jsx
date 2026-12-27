@@ -143,8 +143,20 @@ export function Thumb({ game, size, tag, eager }) {
 
 // Cards don't re-render when a game opens (the player hides the open card with
 // one CSS rule), so opening a game never makes the whole page redraw.
+// The livelier of a game's two colours, for its light-mode hover shadow (a grey icon
+// keeps a grey shadow).
+function glow(game) {
+  const vivid = (hex) => {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
+    return Math.max(...c) - Math.min(...c);
+  };
+  const [a, b] = (game.color || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+  return b && vivid(b) > vivid(a) ? b : a;
+}
+
 export const GameCard = memo(function GameCard({ game }) {
   const { openGame } = useContext(PlayerContext);
+  const tint = glow(game);
   const fresh = freshness(game);
   const ref = useRef(null);
   // A real link to the game's page, so search engines can follow it from here (and
@@ -189,6 +201,7 @@ export const GameCard = memo(function GameCard({ game }) {
       onPointerMove={tilt}
       onPointerLeave={untilt}
       data-card={game.slug}
+      style={tint ? { '--glow': tint } : undefined}
     >
       <Thumb game={game} tag={fresh && <FreshTab game={game} kind={fresh} />} />
       <span className="card-name">{game.name}</span>
