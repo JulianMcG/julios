@@ -175,7 +175,7 @@ function dailyPicksBefore(data, n, date) {
 
 // ---- Christmas 2026 --------------------------------------------------------------
 // December 21 to 25 the Daily Picks are all holiday games; December 20 to 25 Explore
-// has a holiday row near the top. Through December 31 the logo wears its Christmas look. All by the
+// has a holiday row near the top, and the logo wears its Christmas look. All by the
 // visitor's own date, and back to normal on their own after.
 const on = (date, from, to) => {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -184,7 +184,7 @@ const on = (date, from, to) => {
 export const christmasRun = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 25));
 // (the picks start a day later, on the 21st)
 const christmasPicksOn = (date) => on(date, new Date(2026, 11, 21), new Date(2026, 11, 25));
-export const christmasLogo = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 31));
+export const christmasLogo = (date = new Date()) => on(date, new Date(2026, 11, 20), new Date(2026, 11, 25));
 // the two biggest, in every day's picks (taking turns leading the row)
 const STARS = ['santa-tracker', 'tattletail'];
 const isHoliday = (g) => g.categories?.includes('holiday');

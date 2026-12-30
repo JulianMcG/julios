@@ -18,6 +18,14 @@
       if (w.ServiceWorkerContainer) w.ServiceWorkerContainer.prototype.register = denied;
       if (w.PushManager) { w.PushManager.prototype.subscribe = denied; w.PushManager.prototype.permissionState = function () { return Promise.resolve('denied'); }; }
       w.open = function () { return null; };
+      // no full screen: only the Julio's button above the game turns it on
+      var E = w.Element && w.Element.prototype;
+      if (E) ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen', 'mozRequestFullScreen', 'msRequestFullscreen'].forEach(function (name) {
+        if (!E[name]) return;
+        Object.defineProperty(E, name, { configurable: true, writable: true, value: function () {
+          return name === 'requestFullscreen' ? Promise.reject(new w.TypeError('Full screen is turned on with the Julio\u2019s button')) : undefined;
+        } });
+      });
       var F = w.HTMLIFrameElement && w.HTMLIFrameElement.prototype;
       if (F) {
         var win = Object.getOwnPropertyDescriptor(F, 'contentWindow'), doc = Object.getOwnPropertyDescriptor(F, 'contentDocument');

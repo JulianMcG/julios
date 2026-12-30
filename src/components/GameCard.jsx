@@ -141,10 +141,58 @@ export function Thumb({ game, size, tag, eager }) {
   );
 }
 
+// The livelier of a game's two colours, deepened toward the page's ink (mixed in OKLCH so
+// it keeps its hue), as "r g b" for its light-mode hover shadow. A grey icon keeps a grey
+// shadow. Worked out here, not with color-mix() in CSS, so the shadow's colour is the same
+// at every moment of its fade (a mix inside a filter passed through black for a moment).
+const INK = [20, 21, 26];
+// How dark the shadow's colour may be, as OKLCH lightness (0 is black, 1 is white). A pale
+// icon (white, cream, pastel) is darkened up to GLOW_LIGHTEST so its shadow still reads; a
+// near-black icon is lifted to GLOW_DARKEST so its shadow still shows a hint of colour.
+const GLOW_DARKEST = 0.3;
+const GLOW_LIGHTEST = 0.5;
+const GLOW_COLOUR = 0.7;   // how much of the icon's colour goes in (the rest is ink)
+const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const unlin = (c) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+function toLab([r, g, b]) {
+  [r, g, b] = [lin(r), lin(g), lin(b)];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function fromLab([L, A, B]) {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+    .map((c) => Math.round(Math.min(255, Math.max(0, unlin(c)))));
+}
+const glows = new Map();
+function glow(game) {
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const vivid = (c) => Math.max(...c) - Math.min(...c);
+  const [a, b] = (game.color || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map(rgb);
+  const pick = b && vivid(b) > vivid(a) ? b : a;
+  if (!pick) return null;
+  const key = pick.join(' ');
+  if (!glows.has(key)) {
+    // the icon's colour mixed toward ink in OKLCH, keeping its own hue, then held between
+    // the darkest and lightest allowed
+    const [L1, A1, B1] = toLab(pick), [L2, A2, B2] = toLab(INK);
+    const c1 = Math.hypot(A1, B1), c2 = Math.hypot(A2, B2);
+    const L = Math.min(GLOW_LIGHTEST, Math.max(GLOW_DARKEST, L1 * GLOW_COLOUR + L2 * (1 - GLOW_COLOUR)));
+    const C = c1 * GLOW_COLOUR + c2 * (1 - GLOW_COLOUR), H = Math.atan2(B1, A1);
+    glows.set(key, fromLab([L, C * Math.cos(H), C * Math.sin(H)]).join(' '));
+  }
+  return glows.get(key);
+}
+
 // Cards don't re-render when a game opens (the player hides the open card with
 // one CSS rule), so opening a game never makes the whole page redraw.
 export const GameCard = memo(function GameCard({ game }) {
   const { openGame } = useContext(PlayerContext);
+  const tint = glow(game);
   const fresh = freshness(game);
   const ref = useRef(null);
   // A real link to the game's page, so search engines can follow it from here (and
@@ -189,6 +237,7 @@ export const GameCard = memo(function GameCard({ game }) {
       onPointerMove={tilt}
       onPointerLeave={untilt}
       data-card={game.slug}
+      style={tint ? { '--glow-rgb': tint } : undefined}
     >
       <Thumb game={game} tag={fresh && <FreshTab game={game} kind={fresh} />} />
       <span className="card-name">{game.name}</span>

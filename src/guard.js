@@ -38,3 +38,42 @@ export function keepSandboxed(frame, restart) {
   watch.observe(frame, { attributes: true, attributeFilter: ['sandbox'] });
   return () => watch.disconnect();
 }
+
+// Full screen comes only from Julio's own button. A game that reaches up into this
+// page and asks for it is told no, and full screen that started any other way is undone.
+let fsOurs = false;
+export function enterFullscreen(el = document.documentElement) {
+  fsOurs = true;
+  const asked = realFs.requestFullscreen?.call(el);
+  return asked ? asked.catch((e) => { fsOurs = false; throw e; }) : Promise.reject(new TypeError('No full screen here'));
+}
+const realFs = {};
+for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
+  const real = Element.prototype[name];
+  if (real) realFs[name] = real;
+}
+function noFullscreen(w) {
+  try {
+    const E = w?.Element?.prototype;
+    if (!E || E.__juliosNoFs) return;
+    Object.defineProperty(E, '__juliosNoFs', { value: true });
+    for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
+      if (!E[name]) continue;
+      Object.defineProperty(E, name, {
+        configurable: true, writable: true,
+        value() { return name === 'requestFullscreen' ? Promise.reject(new w.TypeError('Not allowed on Julio’s')) : undefined; },
+      });
+    }
+  } catch { /* another website's frame: its own browser rules apply */ }
+}
+noFullscreen(window);
+// (and in any frame made on this page, so a game can't borrow a fresh copy from one)
+const F = HTMLIFrameElement.prototype;
+const frameWin = Object.getOwnPropertyDescriptor(F, 'contentWindow');
+const frameDoc = Object.getOwnPropertyDescriptor(F, 'contentDocument');
+Object.defineProperty(F, 'contentWindow', { configurable: true, get() { const w = frameWin.get.call(this); noFullscreen(w); return w; } });
+Object.defineProperty(F, 'contentDocument', { configurable: true, get() { const d = frameDoc.get.call(this); if (d) noFullscreen(d.defaultView); return d; } });
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) { fsOurs = false; return; }
+  if (!fsOurs) document.exitFullscreen().catch(() => {});
+});

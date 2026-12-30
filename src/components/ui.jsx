@@ -199,7 +199,7 @@ export function Name({ name }) {
 
 // Decode the logo once at startup and keep that decoded copy alive, so a fresh
 // logo (like the one in the player bar) is never blank for its first frames.
-// (through New Year's Eve 2026 it's the Christmas logo: a hat, snow and lights, on the
+// (through Christmas Day 2026 it's the Christmas logo: a hat, snow and lights, on the
 // same 1600 × 428 canvas with the letters in the same place)
 const XMAS = christmasLogo();
 const LOGO_SRC = XMAS ? '/logo-xmas.png' : '/logo.png';
