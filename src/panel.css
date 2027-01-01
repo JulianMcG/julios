@@ -237,73 +237,39 @@
 .m-ring { width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 2px solid #ff5c72; }
 
 /* ---------- The game's ... menu (player/MoreMenu.jsx) ----------
-   A sibling of the Favorites panel: its 24 squircle, surface, edge and spring, opening
-   out of the ... button (the last in the control pill, 24px in from the pill's end).
-   Everything inside is concentric with it: 6 in, so rows and tiles are 18 round. */
-.more-menu { transform-origin: calc(100% - 24px) 0; filter: drop-shadow(0 24px 48px rgb(0 0 0 / 0.45)); }
-.player-side .more-menu { transform-origin: 0 calc(100% - 24px); }
-.more-menu .m-menu { width: 300px; padding: 6px; }
-.m-fit { overflow: hidden; }
-.m-slide { width: 100%; }
-/* hairlines between the game, the commands and reporting, inset like the panel's */
-.more-menu :is(.m-list, .m-tiles, .m-foot) { position: relative; margin-top: 6px; padding-top: 6px; }
-.more-menu :is(.m-list, .m-tiles, .m-foot)::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: rgb(var(--ink) / 0.07); }
-.more-menu .m-tiles + .m-list { margin-top: 2px; padding-top: 0; }
-.more-menu .m-tiles + .m-list::before { display: none; }
-
-/* the game: icon, name, kinds; a tap shows its info. The heart sits beside it */
-.more-menu .m-game { display: flex; align-items: center; gap: 4px; }
-.more-menu .m-game-info { flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 8px; text-align: left; transition: background 0.15s; }
-.more-menu .m-game-info:hover { background: rgb(var(--ink) / 0.07); transition: none; }
-.more-menu .m-game-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.more-menu .m-game-name { font-size: 15px; line-height: 1.3; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.more-menu .m-game-kinds { font-size: 13px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the nav's round buttons, a size down */
-.more-menu .m-fav { flex: none; width: 40px; height: 40px; margin-right: 8px; display: grid; place-items: center; border-radius: 50%; color: var(--text-2); transition: background 0.15s, color 0.15s; }
-.more-menu .m-fav:hover { background: rgb(var(--ink) / 0.07); color: var(--text); }
-.more-menu .m-fav.on, .more-menu .m-fav.on:hover { color: #ff5c72; }
-
-/* commands: the highlight lands at once under the pointer and fades as it leaves */
-.more-menu .m-item { width: 100%; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 15px; text-align: left; color: var(--text); transition: background 0.15s; }
-.more-menu .m-item:hover { background: rgb(var(--ink) / 0.07); transition: none; }
-.more-menu .m-item > svg { flex: none; color: var(--text-2); }
-.more-menu .m-item:hover > svg { color: var(--text); }
-.more-menu .m-item > .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.more-menu .m-item .p-switch { margin-left: auto; }
-.more-menu .m-item[aria-disabled] { opacity: 0.5; cursor: default; }
-/* B: the everyday ones as tiles, icons over names like the account panel's tabs */
-.m-tiles { display: grid; gap: 4px; }
-.m-tile { height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; font-size: 12.5px; line-height: 14px; color: var(--text-2); background: rgb(var(--ink) / 0.05); transition: background 0.15s, color 0.15s; }
-.m-tile:hover { background: rgb(var(--ink) / 0.1); color: var(--text); transition: none; }
-.m-tile > svg { color: var(--text); }
-.m-tile > .lbl { white-space: nowrap; }
-
-/* reporting: there when something's wrong, small and quiet the rest of the time
-   (its icon lines up on the same centre as the rows' icons) */
-.m-report { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 14px 0 14.5px; font-size: 13px; color: var(--muted); transition: color 0.15s; }
-.m-report:hover:not(:disabled) { color: var(--text); }
-.m-report:disabled { cursor: default; }
-
-/* C: the game on its own cover, fading into the menu like the account panel's banner */
-/* (the cover runs right up to the menu's edges, so here the menu's padding moves inside) */
-.more-menu.m-c .m-fit { margin: -6px -6px 0; }
-.more-menu.m-c .m-slide { padding: 0 6px; }
-.more-menu.m-c .m-slide:not(:has(.m-cover)) { padding-top: 6px; }
-.m-cover { position: relative; margin: 0 -6px; padding: 14px 6px 0; }
-.m-cover-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-  -webkit-mask-image: linear-gradient(#000 30%, rgb(0 0 0 / 0.5) 62%, transparent); mask-image: linear-gradient(#000 30%, rgb(0 0 0 / 0.5) 62%, transparent); }
-.m-cover-sky img { width: 100%; height: 100%; object-fit: cover; filter: blur(22px) saturate(1.4); transform: scale(1.4); opacity: 0.5; }
-.m-cover-game { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; padding: 10px 56px 10px 10px; text-align: left; transition: background 0.15s; }
-.m-cover-game:hover { background: rgb(var(--ink) / 0.06); transition: none; }
-.m-cover-game .m-game-name { font-size: 17px; letter-spacing: -0.01em; }
-.m-cover-fav { position: absolute; top: 14px; right: 14px; }
-.m-cover .m-fav { margin: 0; background: rgb(0 0 0 / 0.28); color: #fff; }
-.m-cover .m-fav:hover { background: rgb(0 0 0 / 0.45); }
-
-/* a game's info (or Controls) as a page of its own, with a way back */
-.more-menu .m-page-head { height: 40px; display: flex; align-items: center; padding: 0 12px; font-size: 15px; color: var(--strong); }
-.more-menu .m-page { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 22px !important; max-height: 280px; overflow-y: auto; scrollbar-width: none; padding: 2px 12px 10px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
-.more-menu .m-menu :focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 18px; }
+   The control pill's own material, grown out of its ... button: the pill's radius (22),
+   padding (5) and edge, and rows that are its buttons made wide (17 round, the same 10%
+   fill under the pointer). Words only on the rows, like the nav and the panel's rows. */
+.more-menu { overflow: visible; filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.42)); }
+.more-menu.side { top: auto; bottom: 0; }
+.mm-sheet { position: absolute; left: 0; top: 0; overflow: hidden; }
+.mm-in { padding: 5px; }
+.mm-measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+/* the game, as the Favorites panel heads itself; the heart is a pill button */
+.mm-head { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 0 0 11px; }
+.mm-words { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.mm-title { flex: none; max-width: 70%; font-size: 15px; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-kinds { min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-fav { flex: none; width: 38px; height: 34px; display: grid; place-items: center; color: var(--text); transition: background 0.15s; }
+.mm-fav:hover { background: rgb(var(--ink) / 0.1); }
+.mm-fav.on { color: #ff5c72; }
+/* what you can do: the pill's buttons, wide */
+.mm-row { width: 100%; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 11px; font-size: 15px; text-align: left; color: var(--text); transition: background 0.15s; }
+.mm-row:hover { background: rgb(var(--ink) / 0.1); transition: none; }
+.mm-row > .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-row .p-switch { margin-left: auto; }
+.mm-row[aria-disabled] { opacity: 0.5; cursor: default; }
+.mm-back > svg { flex: none; margin-left: -3px; color: var(--text-2); }
+/* reporting: smaller and grey, the way the site writes its quiet links ("Maybe later") */
+.mm-report { display: block; width: 100%; height: 36px; margin-top: 2px; padding: 0 11px; font-size: 13px; text-align: left; color: var(--muted); transition: color 0.15s; }
+.mm-report:hover:not(:disabled) { color: var(--text); }
+.mm-report:disabled { cursor: default; }
+/* a game's info */
+.mm-page { max-height: 300px; overflow-y: auto; scrollbar-width: none; padding: 2px 11px 14px; font-size: 14px; line-height: 1.5; color: var(--text-2);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+.mm-page p { margin: 6px 0 0; }
+.mm-page .mm-kinds { display: block; }
+.more-menu :focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 17px; }
 
 /* Report a problem: the Welcome popup's box, a box to write in, and Send */
 .report-pop { width: min(440px, 100%); }
@@ -322,13 +288,6 @@
 .r-ends { display: flex; align-items: center; justify-content: flex-end; gap: 22px; margin-top: 18px; }
 .r-ends .j-out { margin: 0; }
 .r-ends .p-btn.strong { height: 44px; padding: 0 22px; font-size: 15px; }
-
-/* preview builds only: the switcher for the ... menu's designs (player/MenuDesigns.jsx) */
-.md-bar { position: fixed; z-index: 95; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 16px; background: var(--surface); filter: drop-shadow(0 12px 30px rgb(0 0 0 / 0.4)); }
-.md-name { font-size: 13px; color: var(--muted); }
-.md-note { width: 42px; font-size: 13px; color: var(--text-2); }
-.md-bar .p-pick { padding: 4px; background: rgb(var(--ink) / 0.06); }
-.md-bar .p-pick button { height: 28px; padding: 0 13px; }
 
 /* ---------- Toasts (components/Toast.jsx) ---------- */
 .toasts { position: fixed; z-index: 120; top: 14px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none;

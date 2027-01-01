@@ -1,42 +1,36 @@
-// The ... menu over a game. It opens on the game itself (its icon, name and kinds, a
-// tap away from its info) with the heart beside it, then what you can do with the game,
-// most used first, and last, in small type, a way to report a problem.
+// The ... menu over a game.
 //
-// It's drawn with the site's own parts, so it reads as a sibling of the Favorites panel
-// that opens from the nav: the same 24px squircle, surface, edge and spring, opening
-// out of the button that opened it. Rows are concentric with it (24 - 6 = 18), icons are
-// the control pill's (20, stroke 1.8), words are sentence case like the rest of the site.
+// It isn't a new kind of thing: it's the control pill's own material. It grows out of the
+// ... button (starting as that button's highlight, the same 10% fill) into a panel with the
+// pill's radius (22), padding (5) and edge, and its rows are the pill's buttons stretched
+// wide: radius 17 (22 - 5), the same 10% fill under the pointer. Closing, it shrinks back
+// into the button. No icons on the rows, like the nav and the account panel's rows: words
+// only, sentence case.
 //
-// Three designs share all of that (the preview's switcher picks one; see MenuDesigns.jsx):
-//   a  List:  the game, then one list of commands
-//   b  Tiles: the game, then the everyday commands as a row of tiles, like the
-//             account panel's tabs, and the rest as a list
-//   c  Cover: the game on its own blurred cover, like the account panel's banner,
-//             then one list
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
-  VolumeHighIcon, VolumeOffIcon, UserAdd01Icon,
-} from '@hugeicons/core-free-icons';
+// On top, the game the way the Favorites panel heads itself (name, then kinds in grey on
+// the same line) with a heart shaped like a pill button. Then what you can do, most used
+// first. Last, smaller, a way to report a problem, which opens its own popup.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
+import { ArrowLeft01Icon, FavouriteIcon, Link01Icon, UserAdd01Icon } from '@hugeicons/core-free-icons';
 import { toast } from '../components/Toast.jsx';
 import { Icon, Squircle } from '../components/ui.jsx';
 import { SIGN_UP } from '../components/Welcome.jsx';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import { label } from '../data.js';
-import { Thumb } from '../components/GameCard.jsx';
+import { useReduced } from '../motion.js';
 
-export const MENU_RADIUS = 24;        // the Favorites panel's
-const PAD = 6;
-const ROW_RADIUS = MENU_RADIUS - PAD; // concentric with the menu
-const ICON = 20, STROKE = 1.8;        // the control pill's icons, right above the menu
-// the Favorites panel's spring, so the two popovers open the same way
-const SPRING = { type: 'spring', stiffness: 700, damping: 40 };
-const PAGE = { type: 'spring', stiffness: 520, damping: 44 };
+const RADIUS = 22;            // the control pill's
+const ROW = RADIUS - 5;       // its buttons'
+const WIDTH = 256;
+const FILL = '#313137';       // the ... button's highlight (10% white on the pill)
+const SHEET = '#1a1a20';      // the pill (the player is always dark)
+const GROW = { type: 'spring', stiffness: 520, damping: 42, mass: 0.9 };
+const SHRINK = { type: 'spring', stiffness: 700, damping: 50 };
 
 // pops and throws off a few sparks, but only when it's just been pressed
-function Heart({ on, size = 20 }) {
+function Heart({ on }) {
   const was = useRef(on);
   const [burst, setBurst] = useState(0);
   useEffect(() => { if (on && !was.current) setBurst((n) => n + 1); was.current = on; }, [on]);
@@ -44,7 +38,7 @@ function Heart({ on, size = 20 }) {
     <span className="m-heart">
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
         animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={size} stroke={STROKE} fill={on ? 'currentColor' : 'none'} />
+        <Icon icon={FavouriteIcon} size={20} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
       {on && burst > 0 && (
         <span key={burst} aria-hidden="true">
@@ -59,17 +53,8 @@ function Heart({ on, size = 20 }) {
   );
 }
 
-const Row = forwardRef(function Row({ icon, name, children, className = '', ...rest }, ref) {
-  return (
-    <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className={`m-item ${className}`} {...rest}>
-      <Icon icon={icon} size={ICON} stroke={STROKE} /><span className="lbl">{name}</span>{children}
-    </Squircle>
-  );
-});
-const Tile = ({ icon, name, ...rest }) => (
-  <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-tile" {...rest}>
-    <Icon icon={icon} size={ICON} stroke={STROKE} /><span className="lbl">{name}</span>
-  </Squircle>
+const Row = ({ children, className = '', ...rest }) => (
+  <Squircle as="button" type="button" radius={ROW} className={`mm-row ${className}`} {...rest}>{children}</Squircle>
 );
 // the account panel's switch, in its small size
 const Switch = ({ on }) => (
@@ -78,37 +63,42 @@ const Switch = ({ on }) => (
   </Squircle>
 );
 
-// grows and shrinks to fit what's in it (a page of info, or back to the commands)
-function Fit({ children }) {
+export default function MoreMenu({
+  game, side, glow, signedIn, favorite, onFavorite, filter, onRestart, onReport, reported,
+  onControls, onShowControls, onTour, controls, startPage = null, onClose,
+}) {
+  const calm = useReduced();
+  const wrap = useRef(null);
+  const measure = useRef(null);
   const inner = useRef(null);
-  const [h, setH] = useState('auto');
+  const [page, setPage] = useState(startPage);   // 'info' | null
+  const [h, setH] = useState(null);              // the content's height, which the sheet follows
+  const [from, setFrom] = useState(null);        // where the button is, to grow from and shrink into
+  // the sheet moves from the button to its place; what's in it is held still against that
+  // move, so it stays where it'll end up and the growing sheet uncovers it
+  const x = useMotionValue(0), y = useMotionValue(0);
+  const backX = useTransform(x, (v) => -v), backY = useTransform(y, (v) => -v);
+
+  // before the first paint: how tall it'll be, and where the button that opened it is
+  useLayoutEffect(() => {
+    const height = measure.current.offsetHeight;
+    wrap.current.style.height = `${height}px`;
+    const box = wrap.current.getBoundingClientRect();
+    const btn = wrap.current.parentElement?.querySelector(startPage ? '.ctl-pill button.on' : '.ctl-pill [data-tour="more"]')?.getBoundingClientRect();
+    const f = btn ? { x: btn.left - box.left, y: btn.top - box.top, width: btn.width, height: btn.height } : { x: 0, y: 0, width: WIDTH, height };
+    x.set(calm ? 0 : f.x); y.set(calm ? 0 : f.y);
+    setH(height); setFrom(f);
+  }, []);
+  // and from then on, keep up with it (the info page is taller)
   useLayoutEffect(() => {
     const el = inner.current;
     if (!el) return undefined;
     const ro = new ResizeObserver(() => setH(el.offsetHeight));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return (
-    <motion.div className="m-fit" initial={false} animate={{ height: h }} transition={PAGE}>
-      <div ref={inner} className="m-fit-in">{children}</div>
-    </motion.div>
-  );
-}
+  }, [from]);
 
-export default function MoreMenu({
-  design = 'a', game, signedIn, favorite, onFavorite, filter, onRestart, onReport, reported,
-  onControls, onShowControls, onTour, controls, startPage = null, onClose,
-}) {
-  const [page, setPage] = useState(startPage);  // 'info' | 'controls' | null
-  const dir = useRef(1);
-  const go = (p) => { dir.current = p ? 1 : -1; setPage(p); };
-  // (switching designs in the preview crossfades in place, with no slide)
-  const shown = useRef(design);
-  if (shown.current !== design) { shown.current = design; dir.current = 0; }
-  // Controls shows the game's controls again along the bottom, as when it opened (your
-  // own emulated games open their controls menu instead). A game with none listed has no
-  // Controls here: a button that can't do anything is only clutter.
+  // A game with no controls listed has no Controls here: a button that can't do anything is clutter
   const hasControls = !!(onControls || onShowControls);
   const copy = async () => {
     try {
@@ -128,129 +118,86 @@ export default function MoreMenu({
     toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
   };
   const faved = favorite && signedIn;
-  const kinds = game.categories.slice(0, 2).map(label).join(' · ');
-  const heartBtn = (
-    <button type="button" className={`m-fav${faved ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined}
-      aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
-      title={signedIn ? undefined : 'Sign up to keep favorites'} onClick={heart}>
-      <Heart on={faved} />
-    </button>
-  );
-
-  // the commands, most used first
-  const play = [
-    controls && { key: 'pause', icon: controls.paused ? PlayIcon : PauseIcon, name: controls.paused ? 'Resume' : 'Pause', onClick: controls.onPause },
-    controls?.onMute && { key: 'mute', icon: controls.muted ? VolumeOffIcon : VolumeHighIcon, name: controls.muted ? 'Unmute' : 'Mute', onClick: controls.onMute },
-    { key: 'restart', icon: Refresh01Icon, name: 'Restart', long: 'Restart game', onClick: onRestart },
-    hasControls && { key: 'controls', icon: KeyboardIcon, name: 'Controls', onClick: () => (onControls ? onControls() : onShowControls()) },
-    { key: 'link', icon: Link01Icon, name: 'Copy link', onClick: copy },
-    onTour && { key: 'tour', icon: HelpCircleIcon, name: 'Show walkthrough', noTile: true, onClick: onTour },
-  ].filter(Boolean);
-  // tiles sit four to a row at most; whatever doesn't fit stays in the list
-  const tiles = design === 'b' ? play.filter((x) => !x.noTile).slice(0, 4) : [];
-  const rows = play.filter((x) => !tiles.includes(x));
-
-  const gameText = (
-    <span className="m-game-text">
-      <span className="m-game-name lbl">{game.name}</span>
-      <span className="m-game-kinds lbl">{kinds}</span>
-    </span>
-  );
-  const head = design === 'c' ? (
-    <div className="m-cover">
-      <div className="m-cover-sky" aria-hidden="true">{(game.banner || game.icon) && <img src={game.banner || game.icon} alt="" />}</div>
-      <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-cover-game" onClick={() => go('info')} aria-label={`About ${game.name}`}>
-        <Thumb game={game} size={56} />{gameText}
-      </Squircle>
-      <div className="m-cover-fav">{heartBtn}</div>
-    </div>
-  ) : (
-    <div className="m-game">
-      <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-game-info" onClick={() => go('info')} aria-label={`About ${game.name}`}>
-        <Thumb game={game} size={40} />{gameText}
-      </Squircle>
-      {heartBtn}
-    </div>
-  );
+  const kinds = game.categories.slice(0, 2).map(label).join(', ');
 
   const main = (
     <>
-      {head}
-      {tiles.length > 0 && (
-        <div className="m-tiles" style={{ gridTemplateColumns: `repeat(${tiles.length}, 1fr)` }}>
-          {tiles.map((x) => <Tile key={x.key} icon={x.icon} name={x.name} onClick={x.onClick} />)}
-        </div>
+      <div className="mm-head">
+        <span className="mm-words">
+          <span className="mm-title lbl">{game.name}</span>
+          <span className="mm-kinds lbl">{kinds}</span>
+        </span>
+        <Squircle as="button" type="button" radius={ROW} className={`mm-fav${faved ? ' on' : ''}`} onClick={heart}
+          aria-pressed={signedIn ? favorite : undefined} title={signedIn ? undefined : 'Sign up to keep favorites'}
+          aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}>
+          <Heart on={faved} />
+        </Squircle>
+      </div>
+      {controls && <Row onClick={controls.onPause}><span className="lbl">{controls.paused ? 'Resume' : 'Pause'}</span></Row>}
+      {controls?.onMute && <Row onClick={controls.onMute}><span className="lbl">{controls.muted ? 'Unmute' : 'Mute'}</span></Row>}
+      <Row onClick={onRestart}><span className="lbl">Restart game</span></Row>
+      {hasControls && <Row onClick={() => (onControls ? onControls() : onShowControls())}><span className="lbl">Controls</span></Row>}
+      <Row onClick={copy}><span className="lbl">Copy link</span></Row>
+      {onTour && <Row onClick={onTour}><span className="lbl">Show walkthrough</span></Row>}
+      {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
+      {filter && (
+        <Row role="switch" aria-checked={filter.on} aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
+          <span className="lbl">{filter.name === 'Screen filter' ? 'Screen filter' : `${filter.name} look`}</span><Switch on={filter.on} />
+        </Row>
       )}
-      {(rows.length > 0 || filter) && (
-        <div className="m-list">
-          {rows.map((x) => <Row key={x.key} icon={x.icon} name={x.long || x.name} onClick={x.onClick} />)}
-          {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
-          {filter && (
-            <Row icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen filter' : `${filter.name} look`} role="switch" aria-checked={filter.on}
-              aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
-              <Switch on={filter.on} />
-            </Row>
-          )}
-        </div>
+      <Row onClick={() => setPage('info')}><span className="lbl">About this game</span></Row>
+      {/* last, and smaller: it's for when something's wrong */}
+      <button type="button" className="mm-report" disabled={reported} onClick={onReport}>
+        <span className="lbl">{reported ? 'Reported. Thanks!' : 'Report a problem'}</span>
+      </button>
+    </>
+  );
+  const info = (
+    <>
+      {startPage ? <div className="mm-head"><span className="mm-title lbl">{game.name}</span></div> : (
+        <Row className="mm-back" onClick={() => setPage(null)}><Icon icon={ArrowLeft01Icon} size={18} /><span className="lbl">{game.name}</span></Row>
       )}
-      {/* last and small: it's for when something's wrong, not for every visit */}
-      <div className="m-foot">
-        <button type="button" className="m-report" disabled={reported} onClick={onReport}>
-          <Icon icon={reported ? Tick02Icon : Flag02Icon} size={15} stroke={STROKE} />
-          <span className="lbl">{reported ? 'Reported, thanks' : 'Report a problem'}</span>
-        </button>
+      <div className="mm-page">
+        <div className="mm-kinds">{game.categories.map(label).join(', ')}</div>
+        <p>{game.description || 'Nothing written about this game yet.'}</p>
       </div>
     </>
   );
+  const shown = page ? info : main;
 
-  const sub = page && (
-    <>
-      {startPage && page === startPage ? (
-        <div className="m-page-head"><span className="lbl">{game.name}</span></div>
+  const open = { x: 0, y: 0, width: WIDTH, height: h ?? 0, backgroundColor: SHEET, opacity: 1 };
+  const shut = from ? { x: from.x, y: from.y, width: from.width, height: from.height, backgroundColor: FILL, opacity: 1 } : {};
+  return (
+    <motion.div ref={wrap} className={`menu-wrap more-menu${side ? ' side' : ''}`} style={{ width: WIDTH, height: h ?? undefined }}
+      exit={{ opacity: 1, transition: { duration: calm ? 0.12 : 0.32 } }}>
+      {!from ? (
+        // (measured once, unseen, before the first paint)
+        <div ref={measure} className="mm-in mm-measure" style={{ width: WIDTH }} aria-hidden="true">{shown}</div>
       ) : (
-        <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => go(null)}>
-          <Icon icon={ArrowLeft01Icon} size={ICON} stroke={STROKE} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+        // the sheet: the pill's material, growing out of the button and back into it
+        <Squircle
+          as={motion.div} radius={RADIUS} className="mm-sheet" border={glow ? '#ffffff' : '#202228'} borderOpacity={glow ? 0.05 : 1}
+          style={{ x, y }}
+          initial={calm ? { ...open, opacity: 0 } : shut}
+          animate={open}
+          exit={calm ? { opacity: 0, transition: { duration: 0.12 } } : { ...shut, transition: SHRINK }}
+          transition={calm ? { duration: 0.15 } : GROW}
+        >
+          <motion.div
+            ref={inner} className="mm-in" style={{ width: WIDTH, x: backX, y: backY }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2, delay: calm ? 0 : 0.06 } }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={page || 'main'} className="mm-page-wrap"
+                initial={{ opacity: 0, x: page ? 20 : -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: page ? -20 : 20 }}
+                transition={{ ...GROW, opacity: { duration: 0.14 } }}>
+                {shown}
+              </motion.div>
+            </AnimatePresence>
+          </motion.div>
         </Squircle>
       )}
-      <div className="m-page">
-        {page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>) : (
-          <>
-            <div className="m-kinds">{game.categories.map(label).join(', ')}</div>
-            <p>{game.description || 'Nothing written about this game yet.'}</p>
-          </>
-        )}
-      </div>
-    </>
-  );
-
-  return (
-    <motion.div
-      className={`menu-wrap more-menu m-${design}`}
-      initial={{ opacity: 0, scale: 0.6 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
-      transition={SPRING}
-    >
-      <Squircle radius={MENU_RADIUS} className="m-menu" border="#202228" aria-label={`${game.name} options`}>
-        <Fit>
-          <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
-            <motion.div
-              key={`${page || 'main'}-${design}`}
-              className="m-slide"
-              custom={dir.current}
-              variants={{
-                in: (d) => ({ opacity: 0, x: 24 * d }),
-                on: { opacity: 1, x: 0 },
-                out: (d) => ({ opacity: 0, x: -24 * d }),
-              }}
-              initial="in" animate="on" exit="out"
-              transition={{ ...PAGE, opacity: { duration: 0.16 } }}
-            >
-              {page ? sub : main}
-            </motion.div>
-          </AnimatePresence>
-        </Fit>
-      </Squircle>
     </motion.div>
   );
 }

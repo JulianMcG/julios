@@ -8,7 +8,6 @@ import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import MoreMenu from './MoreMenu.jsx';
 import ReportDialog from './ReportDialog.jsx';
-import { DesignBar, useMenuDesign } from './MenuDesigns.jsx';
 import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
@@ -193,7 +192,6 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);   // the Report a problem popup
   const [reported, setReported] = useState(false);     // (once per game)
-  const design = useMenuDesign();
   const [glow, setGlow] = useState(false);       // is the ambient light on? the bar matches it
   const moreRef = useRef(null);
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
@@ -361,7 +359,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
   // loses focus to it), or Escape (which then doesn't also close the game)
   useEffect(() => {
     if (!menu) return undefined;
-    const away = (e) => { if (!moreRef.current?.contains(e.target) && !e.target.closest?.('.md-bar')) setMenu(false); };   // (the preview's design switcher keeps it open)
+    const away = (e) => { if (!moreRef.current?.contains(e.target)) setMenu(false); };
     const blur = () => setMenu(false);
     const esc = (e) => { if (e.key === 'Escape' && !capturing.on) { e.stopPropagation(); e.preventDefault(); setMenu(false); } };
     document.addEventListener('pointerdown', away, true);
@@ -728,7 +726,8 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
               {(menu === 'more' || menu === 'info') && (
                 <MoreMenu
                   key={menu}
-                  design={design}
+                  side={side}
+                  glow={glow}
                   startPage={menu === 'info' ? 'info' : null}
                   game={game}
                   signedIn={!!user}
@@ -767,8 +766,6 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
           toast(Flag02Icon, 'Game reported, thanks', { game });
         }}
       />
-      {/* preview builds only: flip between the ... menu's designs */}
-      {phase === 'open' && <DesignBar onPick={() => setMenu('more')} />}
 
       <AnimatePresence>
         {spot && (
