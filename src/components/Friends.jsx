@@ -28,14 +28,15 @@ export function usePlay(onClose) {
   };
 }
 
-// '2 hr ago'
+// '2 hours ago'
 function since(secs) {
-  const m = Math.floor(secs / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  const m = Math.floor(secs / 60), h = Math.floor(m / 60), d = Math.floor(h / 24), w = Math.floor(d / 7);
+  const ago = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   if (m < 1) return 'Just now';
-  if (m < 60) return `${m} min ago`;
-  if (h < 24) return `${h} hr ago`;
-  if (d < 7) return d === 1 ? 'Yesterday' : `${d} days ago`;
-  return d < 60 ? `${Math.floor(d / 7)} wk ago` : 'A while ago';
+  if (m < 60) return ago(m, 'minute');
+  if (h < 24) return ago(h, 'hour');
+  if (d < 7) return d === 1 ? 'Yesterday' : ago(d, 'day');
+  return d < 60 ? ago(w, 'week') : 'A while ago';
 }
 
 function Face({ p, size = 44, on = false }) {

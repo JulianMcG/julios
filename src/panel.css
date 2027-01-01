@@ -184,8 +184,8 @@
 .contrast .p-row .p-pick { background: rgb(var(--ink) / 0.14); }
 .contrast .p-row .p-pick .nav-active-fill { background: rgb(var(--ink) / 0.34); }
 .contrast[data-theme='light'] .p-row .p-pick .nav-active-fill { background: #fff; }
-.contrast .p-size-line { background: rgb(var(--ink) / 0.4); }
-.contrast .p-size-tick { background: rgb(var(--ink) / 0.7); }
+.contrast .p-size-line { background: color-mix(in srgb, rgb(var(--ink)) 40%, var(--surface)); }
+.contrast .p-size-tick { background: color-mix(in srgb, rgb(var(--ink)) 70%, var(--surface)); }
 .contrast .p-size-knob > span > span, .contrast .p-knob-in > span { box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.55), 0 1px 4px rgb(0 0 0 / 0.3); }
 .contrast :is(.fav-circle, .p-edit, .together-btn, .p-face, .p-change-pic) { box-shadow: inset 0 0 0 1.5px var(--outline); }
 .contrast .avatar::after { box-shadow: inset 0 0 0 1.5px rgb(var(--ink) / 0.55); }
@@ -924,8 +924,9 @@
 .p-size-a { flex: none; width: 20px; text-align: center; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .p-size-a.big { font-size: 22px; }
 .p-size-track { position: relative; flex: 1; height: 32px; margin: 0 12px; cursor: pointer; touch-action: none; }
-.p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ink) / 0.12); }
-.p-size-tick { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: rgb(var(--ink) / 0.25); }
+/* Solid greys, mixed with the card they sit on, so the ticks and the line never show through each other */
+.p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: color-mix(in srgb, rgb(var(--ink)) 12%, var(--surface)); }
+.p-size-tick { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: color-mix(in srgb, rgb(var(--ink)) 25%, var(--surface)); }
 .p-size-knob { position: absolute; top: 50%; width: 35px; height: 22px; margin: -11px 0 0 -17.5px; }
 .p-size-knob > span { display: block; width: 100%; height: 100%; }
 .p-size-knob > span > span { display: block; width: 100%; height: 100%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
