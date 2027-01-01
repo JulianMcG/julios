@@ -9,6 +9,96 @@
       "source": "/home/",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/catalog/:slug",
+      "destination": "/play/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/catalog/:slug/",
+      "destination": "/play/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/catalog",
+      "destination": "/explore/all",
+      "permanent": true
+    },
+    {
+      "source": "/catalog/",
+      "destination": "/explore/all",
+      "permanent": true
+    },
+    {
+      "source": "/categories/:cat",
+      "destination": "/explore/:cat",
+      "permanent": true
+    },
+    {
+      "source": "/categories/:cat/",
+      "destination": "/explore/:cat",
+      "permanent": true
+    },
+    {
+      "source": "/categories",
+      "destination": "/explore",
+      "permanent": true
+    },
+    {
+      "source": "/categories/",
+      "destination": "/explore",
+      "permanent": true
+    },
+    {
+      "source": "/games",
+      "destination": "/explore/all",
+      "permanent": true
+    },
+    {
+      "source": "/games/",
+      "destination": "/explore/all",
+      "permanent": true
+    },
+    {
+      "source": "/contact-us",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/contact-us/",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/More/terms-of-service",
+      "destination": "/terms",
+      "permanent": true
+    },
+    {
+      "source": "/More/terms-of-service/",
+      "destination": "/terms",
+      "permanent": true
+    },
+    {
+      "source": "/More/privacy-policy",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/More/privacy-policy/",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/More/contact-support",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/More/contact-support/",
+      "destination": "/contact",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -27,6 +117,10 @@
     {
       "source": "/play/:id(emu-[^/]+)/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/favicon.ico",
+      "destination": "/favicon.png"
     }
   ],
   "headers": [
