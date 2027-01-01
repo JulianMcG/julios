@@ -7,6 +7,8 @@ import { MS as NAV_MS, navMoved } from '../navMove.js';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import MoreMenu from './MoreMenu.jsx';
+import ReportDialog from './ReportDialog.jsx';
+import { DesignBar, useMenuDesign } from './MenuDesigns.jsx';
 import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
@@ -20,8 +22,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon,
-  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon,
+  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Flag02Icon,
 } from '@hugeicons/core-free-icons';
+import { toast } from '../components/Toast.jsx';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { visible } from '../visible.js';
@@ -188,6 +191,9 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
   const [immersive, setImmersive] = useState(false);
   const [barPeek, setBarPeek] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);   // the Report a problem popup
+  const [reported, setReported] = useState(false);     // (once per game)
+  const design = useMenuDesign();
   const [glow, setGlow] = useState(false);       // is the ambient light on? the bar matches it
   const moreRef = useRef(null);
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
@@ -721,18 +727,20 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
               {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
               {(menu === 'more' || menu === 'info') && (
                 <MoreMenu
-                  key={menu}
+                  key={`${menu}-${design}`}
+                  design={design}
                   startPage={menu === 'info' ? 'info' : null}
                   game={game}
-                  side={side}
+                  signedIn={!!user}
+                  onClose={() => setMenu(false)}
                   favorite={favorite}
                   onFavorite={() => actions.toggleFavorite(counts)}
-                  ambient={ambient}
-                  onAmbient={() => setAmbientHere(!ambient)}
                   // your own games: the screen filter is a switch in here
                   filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
                   onRestart={restart}
-                  onReport={() => { actions.report(counts); reportGame(game); }}
+                  // a popup for saying what went wrong (optional), then it's sent
+                  reported={reported}
+                  onReport={() => { setMenu(false); setReporting(true); }}
                   // your own emulated games have a controls menu of their own
                   onControls={consoleGame ? () => setMenu('controls') : undefined}
                   // the controls along the bottom again, as when the game opened
@@ -748,6 +756,19 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
           <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>
         </div>
       </motion.header>
+
+      <ReportDialog
+        game={game}
+        open={reporting}
+        onClose={() => setReporting(false)}
+        onSend={(note) => {
+          setReporting(false); setReported(true);
+          actions.report(counts); reportGame(game, note);
+          toast(Flag02Icon, 'Game reported, thanks', { game });
+        }}
+      />
+      {/* preview builds only: flip between the ... menu's designs */}
+      {phase === 'open' && <DesignBar onPick={() => setMenu('more')} />}
 
       <AnimatePresence>
         {spot && (

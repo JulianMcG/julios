@@ -50,6 +50,9 @@ const api = () => ({
 export default defineConfig({
   envPrefix: ['VITE_', 'NEXT_PUBLIC_CLERK_'],     // (the second is what Vercel's Clerk connection calls it)
   plugins: [react(), api(), seo()],
+  // the ... menu's design switcher (src/player/MenuDesigns.jsx): preview builds and
+  // `npm run dev` only, never the live site
+  define: { __MENU_LAB__: JSON.stringify(process.env.VERCEL_ENV !== 'production') },
   build: { rolldownOptions: { input: ['index.html', 'google.html'] } },
   server: { port: 5173, watch: { ignored: ['**/.localdb/**'] } },
 });

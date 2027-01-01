@@ -903,21 +903,25 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       const site = new URL(req.url).host;
       let row, mail;
       if (kind === 'report') {
-        const { slug: s, name, page, emu } = body;
-        if (typeof s !== 'string' || !slug(s) || (name != null && typeof name !== 'string')) return reply({ error: 'Bad request.' }, 400);
+        const { slug: s, name, page, emu, note } = body;
+        if (typeof s !== 'string' || !slug(s) || (name != null && typeof name !== 'string') || (note != null && typeof note !== 'string')) return reply({ error: 'Bad request.' }, 400);
+        // what went wrong, in their words, if they wrote any (it's optional)
+        const said = (note || '').trim().slice(0, 1000) || null;
         if (await tries(q, `report ${ip}`) > 40) return reply(SLOW_DOWN, 429);      // (a whole class can share one address)
         const game = String(name || s).slice(0, 120), system = typeof emu === 'string' ? emu.slice(0, 20) : null;
         // the same game from the same place again within 15 minutes: kept, but only the first is an email
         const again = await tries(q, `report ${s} ${ip}`) > 1;
         const [{ n }] = await q`select count(*)::int as n from inbox where kind = 'report' and game = ${s} and at > now() - interval '1 day'`;
-        row = { kind, game: s, body: { name: game, system, page: typeof page === 'string' ? page.slice(0, 300) : null, from, browser: browserOf(ua), where }, skip: again };
+        row = { kind, game: s, body: { name: game, system, page: typeof page === 'string' ? page.slice(0, 300) : null, note: said, from, browser: browserOf(ua), where }, skip: again };
         mail = {
           to: [MAIL_TO(), REPORTS_ALSO_TO()],
-          subject: `Report: ${game}`,
+          subject: `Report: ${game}${said ? `: ${said.replace(/\s+/g, ' ').slice(0, 60)}${said.length > 60 ? '…' : ''}` : ''}`,
+          text: said || undefined,
           lines: [
             ['Game', `${game} (${s})`], ...(system ? [['System', system]] : []),
             ['Page', `https://${site}${typeof page === 'string' && page.startsWith('/') ? page.slice(0, 300) : `/play/${s}`}`],
             ['From', from], ['Browser', browserOf(ua)], ...(where ? [['Where', where]] : []),
+            ...(said ? [] : [['What went wrong', 'They didn’t say']]),
             ['Reports today', String(n + 1)],
           ],
         };
