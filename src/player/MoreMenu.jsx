@@ -8,7 +8,7 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
-  VolumeHighIcon, VolumeOffIcon, UserAdd01Icon,
+  VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { SIGN_UP } from '../components/Welcome.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -139,7 +139,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
-                  if (!signedIn) { onClose?.(); toast(UserAdd01Icon, 'Sign up to keep favorites', { game }); window.dispatchEvent(new Event(SIGN_UP)); return; }
+                  if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
                   onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
                 <Heart on={favorite && signedIn} />

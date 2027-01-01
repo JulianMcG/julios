@@ -238,6 +238,8 @@
 
 /* the ... menu's pages (the game's info and back): the menu springs to the new page's
    height while the pages slide across */
+/* its highlights come and go at once under the pointer, with no fade either way */
+.more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
 .m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */
 .m-slide { width: 100%; }
 
