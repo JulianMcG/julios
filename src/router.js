@@ -22,6 +22,7 @@ function count() {
   const path = window.location.pathname + window.location.search;
   if (path === counted) return;
   counted = path;
+  document.getElementById('page-about')?.remove();   // (the first page's own words, from scripts/seo.js)
   const href = window.location.href;
   setTimeout(() => window.gtag?.('event', 'page_view', { page_location: href, page_title: document.title }), 300);   // (after the tab title catches up)
 }

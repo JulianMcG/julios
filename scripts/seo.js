@@ -99,7 +99,10 @@ function genreHead(c, games) {
       itemListElement: games.slice(0, 50).map((g, i) => ({ '@type': 'ListItem', position: i + 1, url: url(`/play/${g.slug}`), name: g.name })),
     },
   };
-  return { title, tags: [...tags({ title, desc, link, image: banner ? SITE + encodeURI(banner.banner) : LOGO, card: banner ? 'summary_large_image' : 'summary' }), ldTag(ld)] };
+  return {
+    title, body: listAbout(title.replace(/ - Julio's$/, ''), desc, games),
+    tags: [...tags({ title, desc, link, image: banner ? SITE + encodeURI(banner.banner) : LOGO, card: banner ? 'summary_large_image' : 'summary' }), ldTag(ld)],
+  };
 }
 
 // the head tags every page has: description, canonical address and share tags
@@ -120,6 +123,42 @@ function tags({ title, desc, link, image, card = 'summary_large_image' }) {
   ];
 }
 const ldTag = (ld) => `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+
+// A page's own words and links, in the page itself: the game's name, what it's about, its
+// genres and the games like it (a genre's page lists its games). The app draws over the
+// whole window, so on screen these are only in the app (a game's "…" menu has its
+// description); here they're read out by screen readers and read by search engines, which
+// otherwise see every game page as the home page with a different title. The app takes
+// the block away once you go to another page (src/router.js).
+const SR = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
+const a = (href, text) => `<a href="${esc(url(href))}">${esc(text)}</a>`;
+const list = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+const about = (inner) => `<div id="page-about" style="${SR}">${inner}</div>`;
+function gameAbout(g, pages, games) {
+  const genres = g.categories.filter((c) => pages.has(c));
+  // its most particular genre (the one with the fewest games), and the games that come after
+  // it there (going round), so each page links to a different handful
+  const count = (c) => games.filter((x) => x.categories.includes(c)).length;
+  const main = genres.filter((c) => c !== 'trending').sort((x, y) => count(x) - count(y))[0];
+  const same = main ? games.filter((x) => x.categories.includes(main)) : [];
+  const at = same.findIndex((x) => x.slug === g.slug);
+  const like = [...same.slice(at + 1), ...same.slice(0, Math.max(at, 0))].slice(0, 12);
+  return about([
+    `<h1>${esc(g.name)} Unblocked</h1>`,
+    `<p>${esc(g.description ? g.description.replace(/\s+/g, ' ').trim() : describe(g, 400))}</p>`,
+    g.description ? `<p>Play ${esc(g.name)} free on Julio's, right in your browser: no downloads, no sign-up.</p>` : '',
+    genres.length ? `<p>Genres: ${genres.map((c) => a(`/explore/${c}`, pages.get(c))).join(', ')}</p>` : '',
+    like.length ? `<h2>More ${esc(pages.get(main))}</h2>${list(like.map((x) => a(`/play/${x.slug}`, x.name)))}` : '',
+    `<p>${a('/explore/all', 'All games on Julio\'s')}</p>`,
+  ].join(''));
+}
+function listAbout(title, desc, games, pages) {
+  return about([
+    `<h1>${esc(title)}</h1>`, `<p>${esc(desc)}</p>`,
+    list(games.map((x) => a(`/play/${x.slug}`, x.name))),
+    pages ? `<h2>Genres</h2>${list([...pages].map(([c, name]) => a(`/explore/${c}`, name)))}` : '',
+  ].join(''));
+}
 
 // The square logo (at least 112px, readable on white) is the one Google can show
 // beside the name.
@@ -156,9 +195,10 @@ function exploreHead() {
 
 // the shell with its <title> and head tags swapped for a page's own
 const SHELL_TAGS = /\s*<(meta (name="description"|property="og:[^"]+"|name="twitter:[^"]+") [^>]*|link rel="canonical" [^>]*)>|\s*<script type="application\/ld\+json">.*?<\/script>/g;
-const withHead = (shell, { title, tags: t }) => shell
+const withHead = (shell, { title, tags: t, body = '' }) => shell
   .replace(SHELL_TAGS, '')
-  .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>\n    ${t.join('\n    ')}`);
+  .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>\n    ${t.join('\n    ')}`)
+  .replace('<div id="root"></div>', `<div id="root"></div>${body ? `\n    ${body}` : ''}`);
 
 export default function seo() {
   let out = 'dist';
@@ -177,10 +217,12 @@ export default function seo() {
       // genre pages: every genre with games, plus All Games and New (the app's own "See all" pages)
       const cats = [...new Set(games.flatMap((g) => g.categories))].sort();
       const genrePages = new Map(cats.map((c) => [c, genreTitle(c).replace(/ - Julio's$/, '')]));
-      for (const g of games) await write(path.join('play', g.slug), withHead(shell, head(g, genrePages)));
-      await write('explore', withHead(shell, exploreHead()));
       // (trending games first: those are the ones people know)
       const known = (list) => [...list.filter((g) => g.categories.includes('trending')), ...list.filter((g) => !g.categories.includes('trending'))];
+      const byKnown = known(games);
+      for (const g of games) await write(path.join('play', g.slug), withHead(shell, { ...head(g, genrePages), body: gameAbout(g, genrePages, byKnown) }));
+      const trendingGames = games.filter((g) => g.categories.includes('trending'));
+      await write('explore', withHead(shell, { ...exploreHead(), body: listAbout('Explore Unblocked Games', SEO_PAGES.explore.description, trendingGames, genrePages) }));
       for (const c of cats) await write(path.join('explore', c), withHead(shell, genreHead(c, known(games.filter((g) => g.categories.includes(c))))));
       await write(path.join('explore', 'all'), withHead(shell, genreHead('all', known(games))));
       const recent = games.filter((g) => g.added).sort((a, b) => Date.parse(b.added) - Date.parse(a.added));
@@ -197,7 +239,7 @@ export default function seo() {
       // (vercel.json only sends the app's own addresses to the app).
       await fs.writeFile(path.join(out, '404.html'), withHead(shell, { title: 'Julio\'s', tags: ['<meta name="robots" content="noindex" />'] }));
       // (last: index.html is also what every other address gets)
-      await fs.writeFile(path.join(out, 'index.html'), withHead(shell, homeHead()));
+      await fs.writeFile(path.join(out, 'index.html'), withHead(shell, { ...homeHead(), body: listAbout('Julio\'s: Free Unblocked Games', SEO_PAGES.home.description, trendingGames, genrePages) }));
       // (a game's date is when it was last added or changed, where that's known: a date that
       // moved on every build for every page would teach Google to ignore them all)
       const today = new Date().toISOString().slice(0, 10);
