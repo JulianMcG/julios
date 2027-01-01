@@ -572,7 +572,9 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .arc-pulse, .arc-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: #fff; }
 .arc-pulse {
   left: 50%; width: 44px; margin-left: -22px; background: none;
-  transition: opacity 0.45s ease;            /* fades as a whole... */
+  transform-origin: 50% 50%;
+  /* fades as a whole, and stretches out into the track when it becomes a bar... */
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(.3, .7, .2, 1);
 }
 .arc-pulse::after {                           /* ...while the inside breathes */
   content: ''; position: absolute; inset: 0; border-radius: 2px; background: #fff;
@@ -592,8 +594,13 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   background: rgba(255, 255, 255, 0.14); opacity: 0; transition: opacity 0.45s ease;
 }
 .arc-load.load::before, .arc-load.done::before { opacity: 1; }
-.arc-load.load .arc-pulse, .arc-load.done .arc-pulse { opacity: 0; }
+.arc-load.load .arc-pulse, .arc-load.done .arc-pulse { opacity: 0; transform: scaleX(3.64); }
 .arc-load.load .arc-fill, .arc-load.done .arc-fill { opacity: 1; }
+.arc-load.load::before { transition-delay: 0.1s; }
+.arc-load.load .arc-fill { transition-delay: 0.15s; }
+/* reduce motion: a still, soft line, and a plain crossfade into the bar */
+.arc-load.still .arc-pulse::after { animation: none; opacity: 0.6; }
+.arc-load.still .arc-pulse { transform: none !important; transition: opacity 0.3s ease; }
 .arc-load.done .arc-fill { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.25s ease; }
 .menu-catch { position: absolute; inset: 0; }
 /* paused: the game stays as it is under a light dim, with a Resume button in the
