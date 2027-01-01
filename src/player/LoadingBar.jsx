@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useReduced } from '../motion.js';
 
 // Arc-style loading line.
-//  - A game that's ready quickly shows nothing at all.
-//  - Otherwise a short, soft line fades in and breathes while we wait.
+//  - A short, soft line fades in straight away (as the game opens) and breathes
+//    while we wait.
 //  - If the game is still loading after PULSE_FOR, the pulse stretches out into
 //    a faint track and a thin bar grows from the left, showing how far along it is.
 //  - When the game is ready: a bar races to the end and fades; a pulse that
@@ -13,7 +13,6 @@ import { useReduced } from '../motion.js';
 // time since the game's page started (quick at first, then slower), with a
 // nudge once the page is parsed. When it first appears it glides up to that
 // point rather than jumping there.
-const SHOW_AFTER = 300;   // ms before anything appears
 const PULSE_FOR = 3500;   // ms of pulse before it turns into the real bar
 
 export default function LoadingBar({ iframe, src, loaded }) {
@@ -24,11 +23,11 @@ export default function LoadingBar({ iframe, src, loaded }) {
   const stageRef = useRef('idle');
   const go = (s) => { stageRef.current = s; setStage(s); };
 
-  // only appear if it's taking a moment
+  // show straight away (next frame, so it fades in rather than popping on)
   useEffect(() => {
     if (loaded) return undefined;
-    const t = setTimeout(() => setVisible(true), SHOW_AFTER);
-    return () => clearTimeout(t);
+    const r = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(r);
   }, [loaded]);
 
   useEffect(() => {

@@ -568,7 +568,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   /* the whole thing fades in and out; nothing pops */
   opacity: 0; transition: opacity 0.4s ease;
 }
-.arc-load.shown { opacity: 1; }
+.arc-load.shown { opacity: 1; transition-duration: 0.2s; }
 .arc-pulse, .arc-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: #fff; }
 .arc-pulse {
   left: 50%; width: 44px; margin-left: -22px; background: none;
