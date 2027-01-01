@@ -578,14 +578,14 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 }
 .arc-breath {                                 /* ...while the inside breathes */
   position: absolute; inset: 0; border-radius: 2px; background: #fff;
-  /* it starts at the bottom of its breath, holds there while the line fades in,
-     then begins breathing */
+  /* it starts at the bottom of its breath and begins growing straight away */
   opacity: 0.25; transform: scaleX(0.55);
 }
-.arc-load.shown .arc-breath { animation: arc-breathe 1.3s ease-in-out 0.2s infinite both; }
+.arc-load.shown .arc-breath { animation: arc-breathe 1.3s infinite both; }
 @keyframes arc-breathe {
-  0%, 100% { opacity: 0.25; transform: scaleX(0.55); }
-  50%      { opacity: 0.95; transform: scaleX(1); }
+  /* quick to start growing from the bottom, soft at the top, gentle on the way down */
+  0%, 100% { opacity: 0.25; transform: scaleX(0.55); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  50%      { opacity: 0.95; transform: scaleX(1); animation-timing-function: ease-in-out; }
 }
 .arc-fill {
   left: 0; width: 100%; transform-origin: 0 50%; transform: scaleX(0);
