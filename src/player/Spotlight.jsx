@@ -6,6 +6,7 @@ import { SearchIcon } from '../components/Nav.jsx';
 import { search, useGames } from '../data.js';
 import { handOff } from '../searchHandoff.js';
 import { pickedFromSearch } from '../searched.js';
+import { focusSoon } from '../focusSoon.js';
 
 const MAX = 8;
 
@@ -39,7 +40,8 @@ export default function Spotlight({ current, glow, onPick, onSearchPage, onClose
   const picked = results[sel];
   const open = Boolean(query);
 
-  useEffect(() => { input.current?.focus(); }, []);
+  // the field has the keyboard the moment the pill opens, even if the game had it
+  useEffect(() => focusSoon(() => input.current), []);
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => {   // keep the chosen row in view when moving with the keys
     list.current?.querySelector('.spotlight-item.on')?.scrollIntoView({ block: 'nearest' });
