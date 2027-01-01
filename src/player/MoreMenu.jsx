@@ -50,7 +50,7 @@ const ROW_RADIUS = 12;
 const Item = forwardRef(function Item({ icon, name, big, children, ...rest }, ref) {
   return (
     <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
-      <Icon icon={icon} size={big ? 20 : 18} stroke={big ? 1.8 * 18 / 20 : 1.8} /><span className="lbl">{name}</span>{children}
+      <Icon icon={icon} size={big ? 20 : 18} stroke={big ? 1.8 * 18 / 20 : 1.8} style={big ? { margin: '0 -1px' } : undefined} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
 });
