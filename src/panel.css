@@ -241,6 +241,8 @@
    padding (5) and edge, and rows that are its buttons made wide (17 round, the same 10%
    fill under the pointer). Words only on the rows, like the nav and the panel's rows. */
 .more-menu { overflow: visible; filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.42)); }
+/* the pill stays on top, so the sheet comes out from under its button and goes back under it */
+.ctl-wrap:has(> .more-menu) > .ctl-pill { position: relative; z-index: 61; }
 .more-menu.side { top: auto; bottom: 0; }
 .mm-sheet { position: absolute; left: 0; top: 0; overflow: hidden; }
 .mm-in { padding: 5px; }
