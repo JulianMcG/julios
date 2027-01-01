@@ -139,7 +139,16 @@ function Featured({ data }) {
   const latest = useRef(null);
   latest.current = { settle, openGame };
   const pick = useCallback((by) => { latest.current.settle(Math.round(at.get()) + by); }, [at]);
-  const play = useCallback((slug, el) => latest.current.openGame(slug, el?.getBoundingClientRect()), []);
+  // the game grows out of the whole card, its icon gliding from the card's own icon and
+  // the card's picture filling the frame as it fades (see Player.jsx)
+  const play = useCallback((slug, el) => {
+    const pic = el?.querySelector('.flow-bg');
+    latest.current.openGame(slug, el?.getBoundingClientRect(), {
+      icon: el?.querySelector('[data-thumb]')?.getBoundingClientRect() || null,
+      radius: 14,
+      art: pic ? { src: pic.currentSrc || pic.src, wide: el.classList.contains('wide') } : null,
+    });
+  }, []);
 
   if (!n) return null;
   return (

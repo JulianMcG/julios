@@ -8,7 +8,7 @@ import { label } from '../data.js';
 import { useLight } from '../theme.js';
 import { freshness, tabColors } from '../fresh.js';
 
-// openGame(slug, fromRect) – provided by App, starts the iOS-style open animation.
+// openGame(slug, fromRect, from?) – provided by App, starts the iOS-style open animation.
 export const PlayerContext = createContext({ openGame: () => {} });
 
 // A game's icon. Icons with see-through parts sit on a blurred, faded copy of

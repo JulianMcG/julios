@@ -10,6 +10,7 @@ import MoreMenu from './MoreMenu.jsx';
 import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
+import CoverBlur from './CoverBlur.jsx';
 import { EMULATOR, markPlayed } from '../emulations.js';
 import { reportGame } from '../inbox.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
@@ -92,6 +93,15 @@ function offsetTo(el, r) {
   return `translate(${r.left + r.width / 2 - (b.left + b.width / 2)}px, ${r.top + r.height / 2 - (b.top + b.height / 2)}px)`;
 }
 
+// Transform that grows a picture laid over rect `r` until it covers the whole frame
+// (as object-fit: cover would), kept centred.
+function coverFrom(r, b) {
+  const s = Math.max(b.width / r.width, b.height / r.height);
+  const tx = (b.width - r.width * s) / 2 - (r.left - b.left);
+  const ty = (b.height - r.height * s) / 2 - (r.top - b.top);
+  return `translate(${tx}px, ${ty}px) scale(${s})`;
+}
+
 // Find where the card for this game is on screen now (for the closing animation).
 function cardRect(slug) {
   const el = visible(`[data-card="${CSS.escape(slug)}"] [data-thumb]`);
@@ -101,7 +111,9 @@ function cardRect(slug) {
   return rectOf(r);
 }
 
-export default function Player({ game, fromRect, swap, direct, onClosed, onNavigate, onSwitch, closing }) {
+// `from`, when it opened from a Featured card: { icon: the card's icon's rect, radius: the
+// card's corners, art: { src, wide } the card's picture }
+export default function Player({ game, fromRect, from, swap, direct, onClosed, onNavigate, onSwitch, closing }) {
   const [spot, setSpot] = useState(false);       // spotlight search over the game
   const user = useStore((s) => s.user);
   const side = useStore((s) => s.navPosition) === 'left';
@@ -118,6 +130,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   const rootRef = useRef(null);
   const frameRef = useRef(null);
   const iconRef = useRef(null);
+  const artRef = useRef(null);
   const barRef = useRef(null);
   const bgRef = useRef(null);
   const [ghost, setGhost] = useState(null);       // the nav pill, travelling with the links as it fades
@@ -216,8 +229,15 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
       return;
     } else if (start) {
       const opts = { duration: OPEN_MS, easing: EASE };
-      anim = frame.animate([{ clipPath: insetFor(start, b, THUMB_RADIUS) }, { clipPath: `inset(0px 0px 0px 0px round ${FRAME_RADIUS}px)` }], opts);
-      icon?.animate([{ transform: iconFrom(start, b) }, { transform: 'none' }], opts);
+      anim = frame.animate([{ clipPath: insetFor(start, b, from?.radius ?? THUMB_RADIUS) }, { clipPath: `inset(0px 0px 0px 0px round ${FRAME_RADIUS}px)` }], opts);
+      // from a Featured card the icon comes from the card's own small icon (not the whole
+      // card blown up), and the card's picture grows with the frame, melting into the glow
+      icon?.animate([{ transform: iconFrom(from?.icon || start, b) }, { transform: 'none' }], opts);
+      const art = artRef.current;
+      if (art) {
+        art.animate([{ transform: 'none' }, { transform: coverFrom(start, b) }], { ...opts, fill: 'forwards' });
+        art.animate([{ opacity: 1 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: OPEN_MS * 0.8, easing: 'ease-out', fill: 'forwards' });
+      }
     } else {
       anim = frame.animate([{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE });
     }
@@ -759,7 +779,14 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
           />
           {/* shown while the game loads, and again while shrinking back into the card */}
           <div className={`frame-cover${playing && phase === 'open' ? ' gone' : ''}${phase === 'closing' ? ' back' : ''}`}>
-            {game.icon && <img src={game.icon} alt="" className="cover-blur" />}
+            {(game.banner || game.icon) && <CoverBlur game={game} />}
+            {phase === 'opening' && from?.art && fromRect && !calm && !swap && (
+              <img
+                ref={artRef} src={from.art.src} alt="" aria-hidden="true" draggable={false}
+                className={`cover-art${from.art.wide ? ' wide' : ''}`}
+                style={{ left: fromRect.left - box.left, top: fromRect.top - box.top, width: fromRect.width, height: fromRect.height }}
+              />
+            )}
             {game.icon && (
               <div
                 ref={iconRef}

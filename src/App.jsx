@@ -98,9 +98,10 @@ export default function App() {
   }, [route.page, route.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  const openGame = useCallback((slug, rect) => {
+  // (`from`: extra about where it opened from, e.g. a Featured card: see Player.jsx)
+  const openGame = useCallback((slug, rect, from) => {
     direct.current = false;
-    setPlayer({ slug, rect: rect || null });
+    setPlayer({ slug, rect: rect || null, from: from || null });
     navigate(`/play/${encodeURIComponent(slug)}`, { state: { fromApp: true } });
   }, []);
 
@@ -186,6 +187,7 @@ export default function App() {
             key={player.slug}
             game={game}
             fromRect={player.rect}
+            from={player.from}
             swap={!!player.swap}
             direct={!!player.direct}
             onSwitch={(slug) => navigate(`/play/${encodeURIComponent(slug)}`, { replace: true, state: window.history.state })}
