@@ -727,7 +727,6 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
                 <MoreMenu
                   key={menu}
                   side={side}
-                  glow={glow}
                   startPage={menu === 'info' ? 'info' : null}
                   game={game}
                   signedIn={!!user}

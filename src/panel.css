@@ -236,42 +236,10 @@
 .m-burst { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ff5c72; }
 .m-ring { width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 2px solid #ff5c72; }
 
-/* ---------- The game's ... menu (player/MoreMenu.jsx) ----------
-   The control pill's own material, grown out of its ... button: the pill's radius (22),
-   padding (5) and edge, and rows that are its buttons made wide (17 round, the same 10%
-   fill under the pointer). Words only on the rows, like the nav and the panel's rows. */
-.more-menu { overflow: visible; filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.42)); }
-/* the pill stays on top, so the sheet comes out from under its button and goes back under it */
-.ctl-wrap:has(> .more-menu) > .ctl-pill { position: relative; z-index: 61; }
-.more-menu.side { top: auto; bottom: 0; }
-.mm-sheet { position: absolute; left: 0; top: 0; overflow: hidden; }
-.mm-in { padding: 5px; }
-.mm-measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
-/* the game, as the Favorites panel heads itself; the heart is a pill button */
-.mm-head { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 0 0 11px; }
-.mm-words { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-.mm-title { flex: none; max-width: 70%; font-size: 15px; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-kinds { min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-fav { flex: none; width: 38px; height: 34px; display: grid; place-items: center; color: var(--text); transition: background 0.15s; }
-.mm-fav:hover { background: rgb(var(--ink) / 0.1); }
-.mm-fav.on { color: #ff5c72; }
-/* what you can do: the pill's buttons, wide */
-.mm-row { width: 100%; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 11px; font-size: 15px; text-align: left; color: var(--text); transition: background 0.15s; }
-.mm-row:hover { background: rgb(var(--ink) / 0.1); transition: none; }
-.mm-row > .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-row .p-switch { margin-left: auto; }
-.mm-row[aria-disabled] { opacity: 0.5; cursor: default; }
-.mm-back > svg { flex: none; margin-left: -3px; color: var(--text-2); }
-/* reporting: smaller and grey, the way the site writes its quiet links ("Maybe later") */
-.mm-report { display: block; width: 100%; height: 36px; margin-top: 2px; padding: 0 11px; font-size: 13px; text-align: left; color: var(--muted); transition: color 0.15s; }
-.mm-report:hover:not(:disabled) { color: var(--text); }
-.mm-report:disabled { cursor: default; }
-/* a game's info */
-.mm-page { max-height: 300px; overflow-y: auto; scrollbar-width: none; padding: 2px 11px 14px; font-size: 14px; line-height: 1.5; color: var(--text-2);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
-.mm-page p { margin: 6px 0 0; }
-.mm-page .mm-kinds { display: block; }
-.more-menu :focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 17px; }
+/* the ... menu's pages (the game's info and back): the menu springs to the new page's
+   height while the pages slide across */
+.m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */
+.m-slide { width: 100%; }
 
 /* Report a problem: the Welcome popup's box, a box to write in, and Send */
 .report-pop { width: min(440px, 100%); }
