@@ -14,3 +14,13 @@ export function useReduced() {
   const device = useSyncExternalStore(listen, () => media.matches);
   return !!calm || device;
 }
+
+// How a popover opens from the button that opened it (the ... menu, notifications): it starts
+// small and faded and springs open with a slight overshoot, like the Mac's menu bar popovers,
+// then tucks quickly away. With Reduce motion, MotionConfig leaves only the fade.
+export const POP = {
+  initial: { opacity: 0, scale: 0.6 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.8, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } },
+  transition: { type: 'spring', stiffness: 700, damping: 36, opacity: { duration: 0.12 } },
+};

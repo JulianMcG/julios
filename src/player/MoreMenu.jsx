@@ -7,7 +7,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { SIGN_UP } from '../components/Welcome.jsx';
@@ -17,6 +17,7 @@ import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import { label } from '../data.js';
 import { Thumb } from '../components/GameCard.jsx';
+import { POP } from '../motion.js';
 
 // pops and throws off a few sparks, but only when it's just been pressed
 function Heart({ on }) {
@@ -27,7 +28,7 @@ function Heart({ on }) {
     <span className="m-heart">
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
         animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={18} stroke={2} fill={on ? 'currentColor' : 'none'} />
+        <Icon icon={FavouriteIcon} size={20} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
       {on && burst > 0 && (
         <span key={burst} aria-hidden="true">
@@ -44,10 +45,12 @@ function Heart({ on }) {
 
 // the menu's corners are 18 and it's padded 6, so its rows' corners are 12
 const ROW_RADIUS = 12;
-const Item = forwardRef(function Item({ icon, name, children, ...rest }, ref) {
+// icons at the site's usual stroke (1.8), a size up for desktop; `big` for the d-pad, which
+// draws smaller inside its box (the control pill sizes it up the same way)
+const Item = forwardRef(function Item({ icon, name, big, children, ...rest }, ref) {
   return (
     <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
-      <Icon icon={icon} size={16} stroke={2} /><span className="lbl">{name}</span>{children}
+      <Icon icon={icon} size={big ? 20 : 18} stroke={big ? 1.8 * 18 / 20 : 1.8} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
 });
@@ -97,10 +100,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   return (
     <motion.div
       className="menu-wrap more-menu"
-      initial={{ opacity: 0, scale: 0.97, y: side ? 3 : -3 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }}
-      transition={{ duration: 0.13, ease: [0.2, 0.8, 0.2, 1] }}
+      {...POP}
     >
       <Squircle radius={18} className="m-menu" border="#2a2b31">
         <Fit>
@@ -110,10 +110,10 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={2} /><span className="lbl">{game.name}</span></div>
+              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={18} stroke={1.8} /><span className="lbl">{game.name}</span></div>
             ) : (
               <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={16} stroke={2} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+                <Icon icon={ArrowLeft01Icon} size={18} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
@@ -130,20 +130,20 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
             {/* the game itself: a tap shows its info; the heart sits beside it */}
             <div className="m-game">
               <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
-                <Thumb game={game} size={36} />
+                <Thumb game={game} size={40} />
                 <span className="m-game-text">
                   <span className="m-game-name lbl">{game.name}</span>
                   <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>
                 </span>
               </Squircle>
-              <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+              <Squircle as="button" radius={ROW_RADIUS} type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
                   onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
                 <Heart on={favorite && signedIn} />
-              </button>
+              </Squircle>
             </div>
             <div className="m-line" />
             {controls && <>
@@ -151,7 +151,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
-            <Item icon={KeyboardIcon} name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
+            <Item icon={GamepadDirectionalIcon} big name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
               onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
             <Item icon={Link01Icon} name="Copy Link" onClick={copy} />

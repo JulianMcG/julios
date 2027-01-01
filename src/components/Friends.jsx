@@ -13,6 +13,7 @@ import { navigate } from '../router.js';
 import { getState, useStore } from '../store.js';
 import { MAX_NAME, VERIFIED, nameProblem } from '../names.js';
 import { useLight } from '../theme.js';
+import { POP } from '../motion.js';
 import Empty from './Empty.jsx';
 
 // open a game from a list, whether or not you're already in one
@@ -392,7 +393,7 @@ function List({ at, onClose, onWho }) {
   return (
     <div className="n-layer">
       <div className="n-away" onClick={onClose} />
-      <motion.div className="n-pop" style={at} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }} transition={{ type: 'spring', stiffness: 520, damping: 36 }}>
+      <motion.div className="n-pop" style={at} {...POP}>
         <Squircle ref={box} radius={20} tabIndex={-1} role="dialog" aria-label="Notifications" className="n-box" border={light ? '#e3e3e8' : '#2c2d34'}>
           <header className="n-head"><h2>Notifications</h2>{notices.length > 1 && <button type="button" className="n-clear" onClick={clearNotices}>Clear all</button>}</header>
           <div className="n-list">
@@ -646,8 +647,9 @@ export function Bell() {
     const r = btn.current.getBoundingClientRect(), side = r.left < window.innerWidth / 2;
     // under the bell, or beside it in the sidebar
     setAt(side
-      ? { left: r.right + 14, bottom: Math.max(12, window.innerHeight - r.bottom), transformOrigin: 'bottom left' }
-      : { right: Math.max(12, Math.min(document.documentElement.clientWidth - r.right, document.documentElement.clientWidth - 12 - Math.min(316, window.innerWidth - 24))), top: r.bottom + 12, transformOrigin: 'top right' });
+      ? { left: r.right + 14, bottom: Math.max(12, window.innerHeight - r.bottom), transformOrigin: `-${14 + r.width / 2}px calc(100% - ${r.height / 2}px)` }
+      : { right: Math.max(12, Math.min(document.documentElement.clientWidth - r.right, document.documentElement.clientWidth - 12 - Math.min(316, window.innerWidth - 24))), top: r.bottom + 12, transformOrigin: `calc(100% - ${r.width / 2}px) -${12 + r.height / 2}px` });
+    // (it grows out of the bell itself)
   };
   return (
     <div className="bell">

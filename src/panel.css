@@ -238,6 +238,19 @@
 
 /* the ... menu's pages (the game's info and back): the menu springs to the new page's
    height while the pages slide across */
+/* sized for a desktop screen: 40px rows at 15px with 18px icons, the game on top at 40px,
+   and the heart the same rounded square as the row beside it (not a circle) */
+.more-menu { transform-origin: calc(100% - 24px) -32px; }
+.player-side .more-menu { transform-origin: -32px calc(100% - 24px); }
+.more-menu .m-menu { width: 284px; }
+.more-menu .m-game { gap: 2px; }
+.more-menu .m-game-info { height: 56px; gap: 12px; padding: 0 8px; }
+.more-menu .m-game-name { font-size: 15.5px; }
+.more-menu .m-game-kinds { font-size: 13px; }
+.more-menu .m-fav { width: 48px; height: 56px; margin: 0; border-radius: 0; }
+.more-menu .m-item { height: 40px; gap: 12px; padding: 0 12px; font-size: 15px; }
+.more-menu .m-line { margin: 6px 12px; }
+.more-menu .m-page { font-size: 14.5px; }
 /* its highlights come and go at once under the pointer, with no fade either way */
 .more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
 .m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */
