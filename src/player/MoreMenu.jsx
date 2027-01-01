@@ -28,7 +28,7 @@ function Heart({ on }) {
     <span className="m-heart">
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
         animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={20} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
+        <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
       {on && burst > 0 && (
         <span key={burst} aria-hidden="true">
@@ -50,7 +50,7 @@ const ROW_RADIUS = 12;
 const Item = forwardRef(function Item({ icon, name, big, children, ...rest }, ref) {
   return (
     <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
-      <Icon icon={icon} size={big ? 20 : 18} stroke={big ? 1.8 * 18 / 20 : 1.8} style={big ? { margin: '0 -1px' } : undefined} /><span className="lbl">{name}</span>{children}
+      <Icon icon={icon} size={big ? 18 : 16} stroke={big ? 1.8 * 16 / 18 : 1.8} style={big ? { margin: '0 -1px' } : undefined} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
 });
@@ -102,7 +102,9 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
       className="menu-wrap more-menu"
       {...POP}
     >
-      <Squircle radius={18} className="m-menu">
+      <div className="m-shadow" aria-hidden="true" />
+      {/* the in-game search's hairline, just outside the edge */}
+      <Squircle radius={18} className="m-menu" ring={{ color: '#ffffff', opacity: 0.2 }}>
         <Fit>
           <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
             <motion.div key={page || 'menu'} className="m-slide" custom={dir.current} variants={SLIDE} initial="in" animate="on" exit="out"
@@ -110,10 +112,10 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={18} stroke={1.8} /><span className="lbl">{game.name}</span></div>
+              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={1.8} /><span className="lbl">{game.name}</span></div>
             ) : (
               <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={18} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+                <Icon icon={ArrowLeft01Icon} size={16} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
@@ -130,7 +132,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
             {/* the game itself: a tap shows its info; the heart sits beside it */}
             <div className="m-game">
               <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
-                <Thumb game={game} size={40} />
+                <Thumb game={game} size={32} />
                 <span className="m-game-text">
                   <span className="m-game-name lbl">{game.name}</span>
                   <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>

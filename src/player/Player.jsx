@@ -624,7 +624,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
   const showBar = !immersive || barPeek || menu;
 
   return (
-    <div ref={rootRef} className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}`}>
+    <div ref={rootRef} className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}${menu === 'more' || menu === 'info' ? ' menu-open' : ''}`}>
       {/* hide the card this game opened from (it reappears as the game shrinks back into it;
           with reduce motion nothing shrinks into it, so it stays) */}
       {!calm && <style>{`[data-card="${CSS.escape(game.slug)}"]{visibility:hidden}`}</style>}
