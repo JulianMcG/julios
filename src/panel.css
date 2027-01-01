@@ -286,7 +286,11 @@
 .m-report:disabled { cursor: default; }
 
 /* C: the game on its own cover, fading into the menu like the account panel's banner */
-.m-cover { position: relative; margin: -6px -6px 0; padding: 14px 6px 0; }
+/* (the cover runs right up to the menu's edges, so here the menu's padding moves inside) */
+.more-menu.m-c .m-fit { margin: -6px -6px 0; }
+.more-menu.m-c .m-slide { padding: 0 6px; }
+.more-menu.m-c .m-slide:not(:has(.m-cover)) { padding-top: 6px; }
+.m-cover { position: relative; margin: 0 -6px; padding: 14px 6px 0; }
 .m-cover-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 30%, rgb(0 0 0 / 0.5) 62%, transparent); mask-image: linear-gradient(#000 30%, rgb(0 0 0 / 0.5) 62%, transparent); }
 .m-cover-sky img { width: 100%; height: 100%; object-fit: cover; filter: blur(22px) saturate(1.4); transform: scale(1.4); opacity: 0.5; }
@@ -299,7 +303,7 @@
 
 /* a game's info (or Controls) as a page of its own, with a way back */
 .more-menu .m-page-head { height: 40px; display: flex; align-items: center; padding: 0 12px; font-size: 15px; color: var(--strong); }
-.more-menu .m-page { max-height: 280px; overflow-y: auto; scrollbar-width: none; padding: 2px 12px 10px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.more-menu .m-page { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 22px !important; max-height: 280px; overflow-y: auto; scrollbar-width: none; padding: 2px 12px 10px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
 .more-menu .m-menu :focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 18px; }
 
 /* Report a problem: the Welcome popup's box, a box to write in, and Send */
