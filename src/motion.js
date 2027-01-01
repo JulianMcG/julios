@@ -22,7 +22,7 @@ export const POP = {
   initial: { opacity: 0, scale: 0.6 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.96, transition: { duration: 0.1, ease: [0.4, 0, 1, 1] } },
-  // quick (a stiff spring) with a small, soft overshoot (about 2%); the fade takes a little
+  // unhurried but not slow (it settles in about a third of a second) with a small, soft overshoot (about 2%); the fade takes a little
   // longer than the growth, so it comes in gently
-  transition: { type: 'spring', stiffness: 900, damping: 40, opacity: { duration: 0.2, ease: 'easeOut' } },
+  transition: { type: 'spring', stiffness: 520, damping: 30, opacity: { duration: 0.24, ease: 'easeOut' } },
 };
