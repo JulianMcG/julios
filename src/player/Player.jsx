@@ -361,7 +361,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
   // loses focus to it), or Escape (which then doesn't also close the game)
   useEffect(() => {
     if (!menu) return undefined;
-    const away = (e) => { if (!moreRef.current?.contains(e.target)) setMenu(false); };
+    const away = (e) => { if (!moreRef.current?.contains(e.target) && !e.target.closest?.('.md-bar')) setMenu(false); };   // (the preview's design switcher keeps it open)
     const blur = () => setMenu(false);
     const esc = (e) => { if (e.key === 'Escape' && !capturing.on) { e.stopPropagation(); e.preventDefault(); setMenu(false); } };
     document.addEventListener('pointerdown', away, true);
@@ -727,7 +727,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
               {menu === 'controls' && <ControlsMenu key="controls" emu={emu} game={game} side={side} ready={emuReady} />}
               {(menu === 'more' || menu === 'info') && (
                 <MoreMenu
-                  key={`${menu}-${design}`}
+                  key={menu}
                   design={design}
                   startPage={menu === 'info' ? 'info' : null}
                   game={game}

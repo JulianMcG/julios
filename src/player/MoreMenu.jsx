@@ -103,6 +103,9 @@ export default function MoreMenu({
   const [page, setPage] = useState(startPage);  // 'info' | 'controls' | null
   const dir = useRef(1);
   const go = (p) => { dir.current = p ? 1 : -1; setPage(p); };
+  // (switching designs in the preview crossfades in place, with no slide)
+  const shown = useRef(design);
+  if (shown.current !== design) { shown.current = design; dir.current = 0; }
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead). A game with none listed has no
   // Controls here: a button that can't do anything is only clutter.
@@ -232,7 +235,7 @@ export default function MoreMenu({
         <Fit>
           <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
             <motion.div
-              key={page || 'main'}
+              key={`${page || 'main'}-${design}`}
               className="m-slide"
               custom={dir.current}
               variants={{
