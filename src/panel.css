@@ -242,8 +242,7 @@
    Everything inside is concentric with it: 6 in, so rows and tiles are 18 round. */
 .more-menu { transform-origin: calc(100% - 24px) 0; filter: drop-shadow(0 24px 48px rgb(0 0 0 / 0.45)); }
 .player-side .more-menu { transform-origin: 0 calc(100% - 24px); }
-.more-menu .m-menu { width: 292px; padding: 6px; }
-.more-menu.m-b .m-menu { width: 312px; }
+.more-menu .m-menu { width: 300px; padding: 6px; }
 .m-fit { overflow: hidden; }
 .m-slide { width: 100%; }
 /* hairlines between the game, the commands and reporting, inset like the panel's */
