@@ -568,7 +568,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   /* the whole thing fades in and out; nothing pops */
   opacity: 0; transition: opacity 0.4s ease;
 }
-.arc-load.shown { opacity: 1; transition-duration: 0.2s; }
+.arc-load.shown { opacity: 1; transition-duration: 0.1s; }
 .arc-pulse, .arc-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: #fff; }
 .arc-pulse {
   left: 50%; width: 44px; margin-left: -22px; background: none;
@@ -578,13 +578,14 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 }
 .arc-breath {                                 /* ...while the inside breathes */
   position: absolute; inset: 0; border-radius: 2px; background: #fff;
-  /* it starts at the bottom of its breath and begins growing straight away */
-  opacity: 0.25; transform: scaleX(0.55);
+  /* it shows up at the bottom of its breath (the line fades in fast), is seen
+     there for a beat, then grows quickly */
+  opacity: 0.4; transform: scaleX(0.55);
 }
-.arc-load.shown .arc-breath { animation: arc-breathe 1.3s infinite both; }
+.arc-load.shown .arc-breath { animation: arc-breathe 1.3s 0.15s infinite both; }
 @keyframes arc-breathe {
   /* quick to start growing from the bottom, soft at the top, gentle on the way down */
-  0%, 100% { opacity: 0.25; transform: scaleX(0.55); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  0%, 100% { opacity: 0.4; transform: scaleX(0.55); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
   50%      { opacity: 0.95; transform: scaleX(1); animation-timing-function: ease-in-out; }
 }
 .arc-fill {
