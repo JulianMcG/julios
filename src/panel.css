@@ -264,7 +264,7 @@
 .more-menu .m-fav { color: rgb(var(--ink) / 0.5); }
 .more-menu .m-fav:hover { color: var(--text); }
 .more-menu .m-fav.on, .more-menu .m-fav.on:hover { color: #ff5c72; }
-.more-menu :is(.m-item, .m-game-info, .m-fav):hover { background: rgb(var(--ink) / 0.07); }
+.more-menu :is(.m-item, .m-game-info, .m-fav):not([aria-disabled], .m-title-only):hover { background: rgb(var(--ink) / 0.07); }
 .more-menu .m-page { color: rgb(var(--ink) / 0.72); }
 /* its highlights come and go at once under the pointer, with no fade either way */
 .more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
