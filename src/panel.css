@@ -251,6 +251,21 @@
 .more-menu .m-item { height: 40px; gap: 12px; padding: 0 12px; font-size: 15px; }
 .more-menu .m-line { margin: 6px 12px; }
 .more-menu .m-page { font-size: 14.5px; }
+/* the in-game search's colours: its surface and soft two-layer shadow (no edge), its greys
+   for icons and the quieter words (the ink at 45-50%), its faint dividers and its 7% highlight */
+.more-menu { filter: drop-shadow(0 16px 44px rgb(0 0 0 / 0.45)) drop-shadow(0 2px 8px rgb(0 0 0 / 0.25)); }
+.more-menu .m-menu { background: var(--surface); }
+.more-menu .m-item { color: var(--text); }
+.more-menu .m-item > svg { color: rgb(var(--ink) / 0.5); }
+.more-menu .m-game-kinds, .more-menu .m-kinds { color: rgb(var(--ink) / 0.45); }
+.more-menu .m-line { background: rgb(var(--ink) / 0.04); }
+.more-menu .m-quiet, .more-menu .m-quiet > svg { color: rgb(var(--ink) / 0.5); }
+.more-menu .m-quiet:hover, .more-menu .m-quiet:hover > svg { color: var(--text); }
+.more-menu .m-fav { color: rgb(var(--ink) / 0.5); }
+.more-menu .m-fav:hover { color: var(--text); }
+.more-menu .m-fav.on, .more-menu .m-fav.on:hover { color: #ff5c72; }
+.more-menu :is(.m-item, .m-game-info, .m-fav):hover { background: rgb(var(--ink) / 0.07); }
+.more-menu .m-page { color: rgb(var(--ink) / 0.72); }
 /* its highlights come and go at once under the pointer, with no fade either way */
 .more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
 .m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */

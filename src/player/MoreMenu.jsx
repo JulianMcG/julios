@@ -102,7 +102,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
       className="menu-wrap more-menu"
       {...POP}
     >
-      <Squircle radius={18} className="m-menu" border="#2a2b31">
+      <Squircle radius={18} className="m-menu">
         <Fit>
           <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
             <motion.div key={page || 'menu'} className="m-slide" custom={dir.current} variants={SLIDE} initial="in" animate="on" exit="out"
