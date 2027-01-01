@@ -796,7 +796,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
                 <Squircle radius={THUMB_RADIUS} className="cover-icon-inner" border="#ffffff" borderOpacity={0.1}><IconImg game={game} /></Squircle>
               </div>
             )}
-            {phase !== 'closing' && <LoadingBar iframe={iframe} src={src} loaded={playing} />}
+            {phase !== 'closing' && <LoadingBar src={src} loaded={playing} />}
           </div>
           {/* with a menu or panel open, a click on the game closes it (and gives the game the keyboard) */}
           {(menu || panel) && <div className="menu-catch" onPointerDown={() => setMenu(false)} />}
