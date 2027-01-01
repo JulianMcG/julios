@@ -7,7 +7,8 @@ import { useReduced } from '../motion.js';
 //  - If the game is still loading after PULSE_FOR, the pulse stretches out into
 //    a faint track and a thin bar grows from the left, showing how far along it is.
 //  - When the game is ready: a bar races to the end and fades; a pulse that
-//    never became a bar just fades away. Nothing ever pops on or off.
+//    never became a bar stops where it is, mid-breath, and shrinks away small
+//    and faded. Nothing ever pops on or off.
 //
 // There's no true percentage for a game, so the bar eases towards 90% over
 // time since the game's page started (quick at first, then slower), with a
@@ -16,10 +17,11 @@ import { useReduced } from '../motion.js';
 const PULSE_FOR = 3500;   // ms of pulse before it turns into the real bar
 
 export default function LoadingBar({ iframe, src, loaded }) {
-  const [stage, setStage] = useState('idle');      // idle | wait | load | done
+  const [stage, setStage] = useState('idle');      // idle | wait | load | done | end
   const [visible, setVisible] = useState(false);
   const still = useReduced();
   const fill = useRef(null);
+  const breath = useRef(null);
   const stageRef = useRef('idle');
   const go = (s) => { stageRef.current = s; setStage(s); };
 
@@ -32,7 +34,22 @@ export default function LoadingBar({ iframe, src, loaded }) {
 
   useEffect(() => {
     if (loaded) {
-      // a bar finishes its run; a pulse (or nothing) just fades
+      // a bar finishes its run; a pulse stops mid-breath and shrinks away
+      if (stageRef.current === 'wait') {
+        const el = breath.current;
+        if (el) {
+          // pick it up exactly where the breathing has got to, so nothing jumps
+          const cs = getComputedStyle(el);
+          const from = { transform: cs.transform === 'none' ? 'scaleX(1)' : cs.transform, opacity: cs.opacity };
+          el.style.animation = 'none';
+          el.animate(
+            [from, still ? { transform: from.transform, opacity: 0 } : { transform: 'scaleX(0.18)', opacity: 0 }],
+            { duration: still ? 200 : 320, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'forwards' },
+          );
+        }
+        go('end');
+        return undefined;
+      }
       if (stageRef.current === 'load') go('done');
       setVisible(stageRef.current === 'done');
       if (stageRef.current === 'done') {
@@ -68,11 +85,12 @@ export default function LoadingBar({ iframe, src, loaded }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, loaded, iframe]);
 
   return (
     <div className={`arc-load ${stage}${visible ? ' shown' : ''}${still ? ' still' : ''}`} role="progressbar" aria-label="Loading game">
-      <span className="arc-pulse" />
+      <span className="arc-pulse"><span className="arc-breath" ref={breath} /></span>
       <span className="arc-fill" ref={fill} />
     </div>
   );

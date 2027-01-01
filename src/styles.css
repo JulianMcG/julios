@@ -576,8 +576,8 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   /* fades as a whole, and stretches out into the track when it becomes a bar... */
   transition: opacity 0.6s ease, transform 0.6s cubic-bezier(.3, .7, .2, 1);
 }
-.arc-pulse::after {                           /* ...while the inside breathes */
-  content: ''; position: absolute; inset: 0; border-radius: 2px; background: #fff;
+.arc-breath {                                 /* ...while the inside breathes */
+  position: absolute; inset: 0; border-radius: 2px; background: #fff;
   animation: arc-breathe 1.3s ease-in-out infinite;
 }
 @keyframes arc-breathe {
@@ -599,7 +599,7 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .arc-load.load::before { transition-delay: 0.1s; }
 .arc-load.load .arc-fill { transition-delay: 0.15s; }
 /* reduce motion: a still, soft line, and a plain crossfade into the bar */
-.arc-load.still .arc-pulse::after { animation: none; opacity: 0.6; }
+.arc-load.still .arc-breath { animation: none; opacity: 0.6; }
 .arc-load.still .arc-pulse { transform: none !important; transition: opacity 0.3s ease; }
 .arc-load.done .arc-fill { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.25s ease; }
 .menu-catch { position: absolute; inset: 0; }
