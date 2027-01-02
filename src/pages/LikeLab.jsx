@@ -5,8 +5,8 @@
 //
 // Everything is drawn in flat colours, like YouTube's and X's like buttons: the sense of depth
 // comes only from how things move (turning, foreshortening, overlapping), never from shading.
-import { useId, useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useId, useState } from 'react';
+import { animate, motion } from 'motion/react';
 import { Squircle } from '../components/ui.jsx';
 import { label } from '../data.js';
 
@@ -60,31 +60,44 @@ const anim = (Play) => function Heart(props) {
 
 // ---- six general ones ---------------------------------------------------------------------
 
-// 1. Twin Drops: two teardrops swing in around each other, turning edge-on as they pass,
-// lock together into the heart as it finishes half a turn, then it settles with a bounce
+// 1. Twin Drops: the heart is two upside-down teardrops sharing one bottom point. On a like,
+// their round tops slide across in opposite directions and pass through each other, the one
+// in front a little bigger (and the one behind a shade darker), so the heart looks like a solid
+// thing turning round once on its point; then it settles with a small bounce.
+const TIP = [12, 20.6], LOBE = 5.25, SPREAD = 5, TOP = 8.7;
+// a teardrop from the tip up to a round top of radius r centred at (cx, cy)
+function drop(cx, cy, r) {
+  const [bx, by] = TIP, dx = cx - bx, dy = cy - by, d = Math.hypot(dx, dy);
+  const a = Math.atan2(dy, dx), b = Math.asin(Math.min(1, r / d)), l = Math.sqrt(Math.max(0, d * d - r * r));
+  const p1 = [bx + l * Math.cos(a - b), by + l * Math.sin(a - b)], p2 = [bx + l * Math.cos(a + b), by + l * Math.sin(a + b)];
+  const [L, R] = p1[0] < p2[0] ? [p1, p2] : [p2, p1];
+  const f = (n) => n.toFixed(3);
+  return `M${bx} ${by}L${f(L[0])} ${f(L[1])}A${f(r)} ${f(r)} 0 1 1 ${f(R[0])} ${f(R[1])}Z`;
+}
+const mix = (a, b, t) => {
+  const h = (c, i) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  return `rgb(${[0, 1, 2].map((i) => Math.round(h(a, i) + (h(b, i) - h(a, i)) * t)).join(',')})`;
+};
 const TwinDrops = anim(function TwinDrops({ size, k }) {
-  const id = useKey();
-  const drop = (side) => (
-    <motion.g style={MID} initial={{ x: 7 * side, y: -2, rotate: 80 * side, scaleX: 0.35, opacity: 0 }}
-      animate={{ x: 0, y: 0, rotate: 0, scaleX: [0.35, 0.6, 1], opacity: 1 }}
-      transition={{ ...tw(k, 0.52, { ease: [0.3, 0, 0.15, 1] }), opacity: tw(k, 0.1) }}>
-      {/* the left drop starts a shade darker, as if turned away, and warms as it comes round */}
-      <g transform={side < 0 ? MIRROR : undefined}>
-        <motion.path d={HALF} initial={{ fill: side < 0 ? '#c8304d' : PINK }} animate={{ fill: PINK }} transition={tw(k, 0.5)} />
-      </g>
-    </motion.g>
-  );
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const c = animate(0, 1, { duration: 1.05 * k, ease: 'linear', onUpdate: setT });
+    return () => c.stop();
+  }, [k]);
+  // one full turn over the first 62%, easing out; then a small settling bounce
+  const TURN = 0.62, p = Math.min(1, t / TURN), e = 1 - (1 - p) ** 3;
+  const turn = e * Math.PI * 2;
+  const u = Math.max(0, (t - TURN) / (1 - TURN));
+  const grow = t < TURN ? 0.72 + 0.28 * e : 1 + 0.13 * Math.sin(u * Math.PI * 2.5) * (1 - u) ** 1.5;
+  const lobes = [0, Math.PI].map((phase) => {
+    const a = turn + phase, z = Math.sin(a);
+    return { x: 12 + SPREAD * Math.cos(a), z, r: LOBE * (1 + 0.12 * z), fill: mix(PINK, '#c92f4b', Math.max(0, -z) * 0.9) };
+  }).sort((a, b) => a.z - b.z);   // the one behind first
   return (
     <Svg size={size}>
-      <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.7 }} animate={{ scale: [0.7, 1, 1.16, 0.94, 1.03, 1] }}
-        transition={tw(k, 0.95, { times: [0, 0.5, 0.64, 0.78, 0.9, 1], ease: 'easeInOut' })}>
-        <motion.g style={MID} initial={{ rotate: -200 }} animate={{ rotate: 0 }} transition={tw(k, 0.52, { ease: [0.2, 0.6, 0.3, 1] })}>
-          {drop(-1)}{drop(1)}
-        </motion.g>
-        {/* once they've met, one whole heart (no seam) */}
-        <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tw(k, 0.06, { delay: 0.5 })}><Body /></motion.g>
-      </motion.g>
+      <g transform={`translate(12 ${TIP[1]}) scale(${grow}) translate(-12 ${-TIP[1]})`}>
+        {lobes.map((l, i) => <path key={i} d={drop(l.x, TOP, l.r)} fill={l.fill} />)}
+      </g>
     </Svg>
   );
 });
@@ -369,7 +382,7 @@ const Io = anim(function Io({ size, k }) {
 });
 
 const GENERAL = [
-  ['Twin Drops', 'Two teardrops swing around each other, turning edge-on, lock into the heart mid-turn, then bounce.', TwinDrops],
+  ['Twin Drops', 'Two upside-down teardrops on one point pass through each other, so the heart turns round once like a solid thing, then bounces.', TwinDrops],
   ['Flip', 'The outline turns over like a card, and its back is the filled heart.', Flip],
   ['Burst', 'What the menu has now: a ring opens, the heart springs up, little dots scatter.', Burst],
   ['Fill Up', 'Pink rises inside the outline like a glass filling, then one small bounce.', FillUp],
