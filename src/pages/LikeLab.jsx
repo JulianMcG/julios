@@ -133,15 +133,33 @@ function Halves({ turn = 0, fill = PINK }) {
     </g>
   );
 }
-// one spring drives the whole thing: it turns round once, its own momentum carries it a little
-// past and it rocks back into place, and it grows with the turn, so the bounce at the end is the
-// same motion as the spin
+// It turns round once and calmly comes to a stop facing you (no swinging back), and as it
+// stops, its growth carries it a touch past full size and back, a little bounce, while a small
+// pop of confetti flies out and fades. The spin, the stop and the bounce all run off one clock
+// from the press, so it reads as one motion.
+const CONFETTI = ['#ff5c72', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff8a5c', '#ff7ad1', '#ffc857', '#5ab0ff', '#5cd6a8'].map((c, i, all) => {
+  const a = (i / all.length) * Math.PI * 2 - Math.PI / 2 + (i % 2 ? 0.18 : -0.1);
+  return { c, a, far: i % 2 ? 15 : 18.5, bar: i % 3 !== 0, spin: (i % 2 ? 1 : -1) * (90 + i * 25) };
+});
 const TwinDrops = anim(function TwinDrops({ size, k }) {
-  const t = useClock(k, 1.2);
-  const w = 9, z = 0.55, wd = w * Math.sqrt(1 - z * z);
-  const p = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));   // 0 to 1, a little past and back
-  return <Svg size={size}><g transform={sc(0.6 + 0.4 * p, 12, 20.5)}><Halves turn={p * Math.PI * 2} /></g></Svg>;
-}, 1.2);
+  const t = useClock(k, 1.1);
+  const turn = Math.PI * 2 * (1 - Math.exp(-7 * t) * (1 + 7 * t));   // eases to a stop, no overshoot
+  const grow = 1 - 0.4 * Math.exp(-5 * t) * Math.cos(8 * t);        // a little past full size and back
+  return (
+    <Svg size={size}>
+      {CONFETTI.map((b, i) => (
+        <motion.g key={i} initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
+          animate={{ x: Math.cos(b.a) * b.far, y: Math.sin(b.a) * b.far, opacity: [0, 1, 1, 0], scale: [0.4, 1, 1, 0.6] }}
+          transition={tw(k, 0.6, { delay: 0.22, ease: [0.16, 1, 0.3, 1], times: [0, 0.15, 0.6, 1] })}>
+          <motion.g style={at(12, 12)} initial={{ rotate: 0 }} animate={{ rotate: b.spin }} transition={tw(k, 0.6, { delay: 0.22 })}>
+            {b.bar ? <rect x="11.3" y="10.9" width="1.4" height="2.2" rx="0.35" fill={b.c} /> : <circle cx="12" cy="12" r="0.9" fill={b.c} />}
+          </motion.g>
+        </motion.g>
+      ))}
+      <g transform={sc(grow, 12, 20.5)}><Halves turn={turn} /></g>
+    </Svg>
+  );
+}, 1.1);
 
 // 2. Flip: the outline turns over like a card and its back is the filled heart, landing with a
 // little overshoot
@@ -158,36 +176,6 @@ const Flip = anim(function Flip({ size, k }) {
     </span>
   );
 }, 1.4);
-
-// 3. Burst (what the menu has now): a pink ring opens, the heart springs up out of it, and
-// little coloured dots scatter and fade
-const BEADS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'].flatMap((c, i, all) => {
-  const a = (i / all.length) * Math.PI * 2 - Math.PI / 2;
-  return [{ c, a, r: 1.6, far: 27 }, { c, a: a + 0.34, r: 1.05, far: 20 }];
-});
-const Burst = anim(function Burst({ size, k }) {
-  const id = useKey();
-  return (
-    <Svg size={size}>
-      <Paints id={id} />
-      <motion.circle cx="12" cy="12" fill="none" stroke={PINK} initial={{ r: 3, strokeWidth: 7, opacity: 1 }}
-        animate={{ r: 18, strokeWidth: 0, opacity: [1, 1, 0] }} transition={tw(k, 0.38, { ease: [0.2, 0.7, 0.3, 1] })} />
-      {BEADS.map((b, i) => (
-        <motion.g key={i} initial={{ x: Math.cos(b.a) * 10, y: Math.sin(b.a) * 10, opacity: 0, scale: 0.4 }}
-          animate={{ x: Math.cos(b.a) * (b.far - 12), y: Math.sin(b.a) * (b.far - 12), opacity: [0, 1, 0], scale: [0.4, 1, 0.6] }}
-          transition={tw(k, 0.6, { delay: 0.14, ease: [0.16, 1, 0.3, 1] })}>
-          <circle cx="12" cy="12" r={b.r} fill={b.c} />
-        </motion.g>
-      ))}
-      <BurstHeart k={k} />
-    </Svg>
-  );
-}, 1.0);
-// (the heart springs up out of the ring, turning round once as it does)
-function BurstHeart({ k }) {
-  const t = useClock(k, 0.95);
-  return <g transform={sc(Math.max(0, arrive(t, 0, 0.16)))}><Halves turn={spin(t, 0.16, 0.6)} /></g>;
-}
 
 // 4. Fill Up: pink rises inside the outline like a glass filling, its surface rocking
 // gently, then the heart gives one small bounce when it's full
@@ -456,9 +444,8 @@ function IoHeart({ k }) {
 }
 
 const GENERAL = [
-  ['Twin Drops', 'The heart\u2019s two halves swing on its point so their tops pass each other, like a solid heart turning round once, then it bounces.', TwinDrops],
+  ['Twin Drops', 'The heart\u2019s two halves swing past each other on its point, it calmly spins to a stop with a little bounce, and a small pop of confetti flies out.', TwinDrops],
   ['Flip', 'The outline turns over like a card, and its back is the filled heart.', Flip],
-  ['Burst', 'A ring opens, the heart springs up out of it turning round once, little dots scatter.', Burst],
   ['Fill Up', 'Pink rises inside the outline like a glass filling, then one small bounce.', FillUp],
   ['Heartbeat', 'Two quick beats, each sending a thin pink ring out around it.', Heartbeat],
   ['Sparkle Orbit', 'Three gold glints circle it on a tilted orbit as it springs in, turning round once.', SparkleOrbit],
