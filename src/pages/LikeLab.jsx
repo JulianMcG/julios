@@ -96,8 +96,23 @@ const arrive = (t, from, t0 = 0) => (t < t0 ? from : 1 - (1 - from) * Math.exp(-
 // the usual heart, with a small bounce. The halves never bend or stretch: each only swings on the
 // point and grows or shrinks evenly. Both stay the same pink throughout.
 const TIP = [12, 20.5];
-const REACH = Math.hypot(5, 11.8), LEAN = Math.atan2(5, 11.8);   // from the point to a top's centre
-// the heart as its two halves, turned `turn` round its point; at rest (whole turns) it's exactly
+const REACH = Math.hypot(5, 11.81), LEAN = Math.atan2(5, 11.81);   // from the point to a top's centre
+// each half is a whole upside-down teardrop, round on both sides: the heart's own right side
+// (from the point up to the widest part of the right top), over the top as a circle, and that
+// same side mirrored down the drop's middle back to the point. The two drops overlap in the
+// middle of the heart, so together they make its shape.
+const DROP = (() => {
+  const [tx, ty] = TIP, c = [17, 8.69], r = 5;
+  const ux = (c[0] - tx) / REACH, uy = (c[1] - ty) / REACH;
+  const flip = ([x, y]) => { const dx = x - tx, dy = y - ty, d = dx * ux + dy * uy; return [tx + 2 * d * ux - dx, ty + 2 * d * uy - dy]; };
+  const f = (pt) => pt.map((v) => v.toFixed(3)).join(' ');
+  const s1 = [[12.56, 20.5], [13.11, 20.32], [13.59, 19.97]], s2 = [[16.41, 17.86], [22, 13.03], [22, 8.69]];
+  const top = flip(s2[2]);
+  return `M${tx} ${ty}C${f(s1[0])} ${f(s1[1])} ${f(s1[2])}C${f(s2[0])} ${f(s2[1])} ${f(s2[2])}`
+    + `A${r} ${r} 0 0 0 ${f(top)}`
+    + `C${f(flip(s2[1]))} ${f(flip(s2[0]))} ${f(flip(s1[2]))}C${f(flip(s1[1]))} ${f(flip(s1[0]))} ${tx} ${ty}Z`;
+})();
+// the heart as its two drops, turned `turn` round its point; at rest (whole turns) it's exactly
 // the still heart
 function Halves({ turn = 0, fill = PINK }) {
   if (Math.abs(Math.sin(turn)) < 1e-6 && Math.cos(turn) > 0) return <Body tone={fill} />;
@@ -107,13 +122,15 @@ function Halves({ turn = 0, fill = PINK }) {
     const swing = (Math.asin(clamp((5 * c / REACH + 1) / 2) * 2 - 1) - side * LEAN) * 180 / Math.PI;
     return { side, z, swing };
   }).sort((a, b) => a.z - b.z);   // the one behind first
+  const home = clamp(((Math.cos(turn) + 1) / 2 - 0.97) / 0.03);   // how nearly back at rest
   return (
     <g>
       {halves.map((h) => (
         <g key={h.side} transform={`translate(${TIP[0]} ${TIP[1]}) rotate(${h.swing}) scale(${1 + 0.1 * h.z}) translate(${-TIP[0]} ${-TIP[1]})`}>
-          <path d={HALF} fill={fill} transform={h.side < 0 ? MIRROR : undefined} />
+          <path d={DROP} fill={fill} transform={h.side < 0 ? MIRROR : undefined} />
         </g>
       ))}
+      {home > 0 && <path d={HEART} fill={fill} opacity={home} />}
     </g>
   );
 }
@@ -346,30 +363,31 @@ const Sports = anim(function Sports({ size, k }) {
   );
 });
 
-// Driving: the heart comes up a road from the bottom left, growing as it gets closer, brakes to
-// a stop in front of you (dipping forward, then rocking back), and turns round once on its point
+// Driving: the heart zooms in from the left trailing speed lines, leans back as it brakes, kicks
+// up two little puffs of dust, rocks forward to a stop and turns round once on its point
 const Driving = anim(function Driving({ size, k }) {
-  const t = useClock(k, 1.75);
-  const go = outCubic(t / 0.75);   // along the road, slowing to a stop
-  const tx = -9 + 21 * go, ty = 36 - 15.5 * go;   // where its point is
-  const s = 0.22 + 0.78 * go;   // nearer is bigger
-  // braking: it dips forward as it stops, then rocks back and settles
-  const b = clamp((t - 0.55) / 0.45);
-  const pitch = t < 0.55 ? 0 : Math.sin(b * Math.PI * 2) * (1 - b) * 0.12;
-  const road = t < 0.1 ? t / 0.1 : 1 - clamp((t - 0.6) / 0.35);
-  const dash = t * 60;
   return (
     <Svg size={size}>
-      <g opacity={road * 0.5} fill="currentColor" stroke="currentColor">
-        <path d="M-20 38 L0 38 L14.5 21 L11 21Z" stroke="none" opacity="0.35" />
-        <path d="M-10 38 L12.75 21" fill="none" strokeWidth="0.9" strokeDasharray="2.2 2.6" strokeDashoffset={-dash} />
-      </g>
-      <g transform={`translate(${tx} ${ty}) scale(${s * (1 + pitch)} ${s * (1 - pitch)}) translate(-12 -20.5)`}>
-        <Halves turn={spin(t, 1.0, 0.6)} />
-      </g>
+      {[6, 11.5, 17].map((y, i) => (
+        <motion.rect key={y} y={y} height={i === 1 ? 1.3 : 0.9} rx="0.6" fill={i === 1 ? PINK : 'currentColor'} initial={{ x: -16, width: 0, opacity: 0 }}
+          animate={{ x: [-16, -6, 1], width: [0, 11, 0], opacity: [0, 0.8, 0] }} transition={tw(k, 0.42, { delay: 0.03 * i, ease: 'easeOut' })} />
+      ))}
+      {[[4.5, 0], [7.5, 0.05]].map(([x, d], i) => (
+        <motion.circle key={i} cy="20.2" fill="currentColor" initial={{ cx: x, r: 0, opacity: 0 }}
+          animate={{ cx: x - 3.5, cy: 18.6, r: [0, 1.8, 2.3], opacity: [0, 0.5, 0] }} transition={tw(k, 0.55, { delay: 0.22 + d, ease: 'easeOut' })} />
+      ))}
+      <motion.g style={at(12, 21)} initial={{ x: -20, skewX: -20 }} animate={{ x: [-20, 0, 0], skewX: [-20, -20, 12, -5, 0] }}
+        transition={{ x: tw(k, 0.3, { times: [0, 1, 1], ease: [0.2, 0.8, 0.3, 1] }), skewX: tw(k, 0.75, { times: [0, 0.3, 0.52, 0.78, 1] }) }}>
+        <DriveHeart k={k} />
+      </motion.g>
     </Svg>
   );
 });
+// (it turns round once after it's stopped)
+function DriveHeart({ k }) {
+  const t = useClock(k, 1.25);
+  return <Halves turn={spin(t, 0.6, 0.6)} />;
+}
 
 // Fighting: the heart punches in with a jagged impact flash behind it and a short shake
 const Fighting = anim(function Fighting({ size, k }) {
@@ -446,7 +464,7 @@ const GENRES = [
   ['strategy', 'The heart turns round once, then a small gold crown settles on it and catches the light.', Strategy],
   ['sports', 'It drops in spinning like a ball, squashes on landing and bounces twice.', Sports],
   ['fighting', 'It punches in with an impact flash behind it and a short shake.', Fighting],
-  ['driving', 'It comes up a road from the bottom left, growing as it nears, brakes in front of you and turns round once.', Driving],
+  ['driving', 'It zooms in from the left with speed lines, leans back braking, kicks up dust, rocks to a stop and turns round once.', Driving],
   ['io', 'Little dots get pulled in, it grows as it swallows them, then turns round once.', Io],
   ['horror', 'It comes in deep red, flickers, a drop runs off its tip, and it warms back to pink.', Horror],
 ];
