@@ -110,7 +110,7 @@ function Heart({ on, run, size, edge, math, k, wire }) {
 }
 
 const SMALL = wireframe(18, false);
-const BIG = wireframe(200, true);
+const BIG = wireframe(200, false);
 
 export default function LikeMath() {
   const [math, setMath] = useState(true);
@@ -118,6 +118,18 @@ export default function LikeMath() {
   const [run, setRun] = useState(0);
   const k = math ? 3 : 1;
   const tap = () => { setOn((v) => !v); setRun((r) => r + 1); };
+  // Space presses the like button, wherever the focus is on the page (and doesn't scroll it)
+  useEffect(() => {
+    const down = (e) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) { setOn((v) => !v); setRun((r) => r + 1); }
+    };
+    const up = (e) => { if (e.code === 'Space' || e.key === ' ') e.preventDefault(); };   // (so a focused button doesn't press too)
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+  }, []);
   return (
     <main className="ll lm">
       <header className="ll-head">
