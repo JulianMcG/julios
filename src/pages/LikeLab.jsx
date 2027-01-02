@@ -64,24 +64,20 @@ const anim = (Play) => function Heart(props) {
 
 // ---- six general ones ---------------------------------------------------------------------
 
-// 1. Twin Drops: the heart is two upside-down teardrops sharing one bottom point. On a like,
-// their round tops slide across in opposite directions and pass through each other, the one
-// in front a little bigger (and the one behind a shade darker), so the heart looks like a solid
-// thing turning round once on its point; then it settles with a small bounce.
-const TIP = [12, 20.6], LOBE = 5.25, SPREAD = 5, TOP = 8.7;
-// a teardrop from the tip up to a round top of radius r centred at (cx, cy)
-function drop(cx, cy, r) {
-  const [bx, by] = TIP, dx = cx - bx, dy = cy - by, d = Math.hypot(dx, dy);
-  const a = Math.atan2(dy, dx), b = Math.asin(Math.min(1, r / d)), l = Math.sqrt(Math.max(0, d * d - r * r));
-  const p1 = [bx + l * Math.cos(a - b), by + l * Math.sin(a - b)], p2 = [bx + l * Math.cos(a + b), by + l * Math.sin(a + b)];
-  const [L, R] = p1[0] < p2[0] ? [p1, p2] : [p2, p1];
-  const f = (n) => n.toFixed(3);
-  return `M${bx} ${by}L${f(L[0])} ${f(L[1])}A${f(r)} ${f(r)} 0 1 1 ${f(R[0])} ${f(R[1])}Z`;
-}
-const mix = (a, b, t) => {
-  const h = (c, i) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
-  return `rgb(${[0, 1, 2].map((i) => Math.round(h(a, i) + (h(b, i) - h(a, i)) * t)).join(',')})`;
-};
+// 1. Twin Drops: the heart is its own two halves (the site's heart split down the middle),
+// both pinned at the bottom point. On a like, their round tops slide across in opposite
+// directions and pass through each other (each half rounding into a teardrop as it crosses the
+// middle, the one in front a little bigger), so the heart looks like a solid thing turning round
+// once on its point; then it settles, exactly the usual heart, with a small bounce. Both halves
+// stay the same pink throughout.
+// each outline as its start and four curves, so one can be blended into another
+const P_HALF = [[12, 20.5], [12.56, 20.5, 13.11, 20.32, 13.59, 19.97], [16.41, 17.86, 22, 13.03, 22, 8.69], [22, 5.83, 19.89, 3.5, 17, 3.5], [15.5, 3.5, 14, 4, 12, 6]];
+const P_MIRROR = P_HALF.map((seg) => seg.map((v, i) => (i % 2 ? v : 24 - v)));
+const P_DROP = [[12, 20.5], [12.3, 20.2, 12.6, 19.8, 12.9, 19.3], [14.6, 16.2, 17, 12, 17, 8.7], [17, 2.1, 7, 2.1, 7, 8.7], [7, 12.5, 10.2, 17.1, 12, 20.5]];
+const blend = (a, b, t) => a.map((seg, i) => seg.map((v, j) => v + (b[i][j] - v) * t));
+const toPath = (pts) => `M${pts[0].join(' ')}` + pts.slice(1).map((c) => `C${c.map((v) => v.toFixed(3)).join(' ')}`).join('') + 'Z';
+// where a half's top is: 1 at home, 0 in the middle, -1 on the other side
+const half = (c) => toPath(c >= 0 ? blend(P_DROP, P_HALF, c) : blend(P_DROP, P_MIRROR, -c));
 const TwinDrops = anim(function TwinDrops({ size, k }) {
   const [t, setT] = useState(0);
   useEffect(() => {
@@ -93,14 +89,17 @@ const TwinDrops = anim(function TwinDrops({ size, k }) {
   const turn = e * Math.PI * 2;
   const u = Math.max(0, (t - TURN) / (1 - TURN));
   const grow = t < TURN ? 0.72 + 0.28 * e : 1 + 0.13 * Math.sin(u * Math.PI * 2.5) * (1 - u) ** 1.5;
-  const lobes = [0, Math.PI].map((phase) => {
-    const a = turn + phase, z = Math.sin(a);
-    return { x: 12 + SPREAD * Math.cos(a), z, r: LOBE * (1 + 0.12 * z), fill: mix(PINK, '#c92f4b', Math.max(0, -z) * 0.9) };
+  const halves = [0, Math.PI].map((phase) => {
+    const a = turn + phase;
+    return { c: Math.cos(a), z: Math.sin(a) };
   }).sort((a, b) => a.z - b.z);   // the one behind first
+  const tip = 'translate(12 20.5)', back = 'translate(-12 -20.5)';
   return (
     <Svg size={size}>
-      <g transform={`translate(12 ${TIP[1]}) scale(${grow}) translate(-12 ${-TIP[1]})`}>
-        {lobes.map((l, i) => <path key={i} d={drop(l.x, TOP, l.r)} fill={l.fill} />)}
+      <g transform={`${tip} scale(${grow}) ${back}`}>
+        {p < 1
+          ? halves.map((h, i) => <path key={i} d={half(h.c)} fill={PINK} transform={`${tip} scale(${1 + 0.1 * h.z}) ${back}`} />)
+          : <Body />}
       </g>
     </Svg>
   );
@@ -386,7 +385,7 @@ const Io = anim(function Io({ size, k }) {
 });
 
 const GENERAL = [
-  ['Twin Drops', 'Two upside-down teardrops on one point pass through each other, so the heart turns round once like a solid thing, then bounces.', TwinDrops],
+  ['Twin Drops', 'The heart\u2019s two halves, pinned at the point, slide through each other so it turns round once like a solid thing, then bounce.', TwinDrops],
   ['Flip', 'The outline turns over like a card, and its back is the filled heart.', Flip],
   ['Burst', 'What the menu has now: a ring opens, the heart springs up, little dots scatter.', Burst],
   ['Fill Up', 'Pink rises inside the outline like a glass filling, then one small bounce.', FillUp],
