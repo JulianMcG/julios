@@ -134,32 +134,47 @@ function Halves({ turn = 0, fill = PINK }) {
   );
 }
 // It turns round once and calmly comes to a stop facing you (no swinging back), and as it
-// stops, its growth carries it a touch past full size and back, a little bounce, while a small
-// pop of confetti flies out and fades. The spin, the stop and the bounce all run off one clock
-// from the press, so it reads as one motion.
-const CONFETTI = ['#ff5c72', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff8a5c', '#ff7ad1', '#ffc857', '#5ab0ff', '#5cd6a8'].map((c, i, all) => {
-  const a = (i / all.length) * Math.PI * 2 - Math.PI / 2 + (i % 2 ? 0.18 : -0.1);
-  return { c, a, far: i % 2 ? 15 : 18.5, bar: i % 3 !== 0, spin: (i % 2 ? 1 : -1) * (90 + i * 25) };
+// stops, its growth carries it a touch past full size and back, a little bounce. The moment
+// it's tapped, a pop of confetti bursts out of it: each piece flies up and out, slows in the
+// air, tumbles, then falls under gravity and fades as it falls. Everything runs off one clock
+// from the tap, so it reads as one lively motion.
+const PALETTE = ['#ff5c72', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff8a5c', '#ff7ad1'];
+const rnd = (i, n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };   // steady "random"
+const CONFETTI = Array.from({ length: 26 }, (_, i) => {
+  const a = -Math.PI / 2 + (rnd(i, 1) - 0.5) * Math.PI * 1.55;   // mostly up and out
+  const speed = 30 + rnd(i, 2) * 22;
+  return {
+    c: PALETTE[i % PALETTE.length], vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+    x0: (rnd(i, 3) - 0.5) * 5, y0: (rnd(i, 4) - 0.5) * 4, shape: i % 3,   // 0 dot, 1 bar, 2 square
+    spin: (rnd(i, 5) - 0.5) * 900, tilt: rnd(i, 6) * 180, life: 0.95 + rnd(i, 7) * 0.3,
+  };
 });
+const DRAG = 2.6, GRAVITY = 30;
+function Confetti({ t }) {
+  return CONFETTI.map((p, i) => {
+    const go = (1 - Math.exp(-DRAG * t)) / DRAG;   // how far it's got, slowing in the air
+    const x = 12 + p.x0 + p.vx * go, y = 12 + p.y0 + p.vy * go + 0.5 * GRAVITY * t * t;
+    const fade = clamp(1 - (t - 0.35) / (p.life - 0.35)), pop = clamp(t / 0.06);
+    if (fade <= 0) return null;
+    const r = p.tilt + p.spin * t, flip = Math.abs(Math.cos(t * 9 + i));   // tumbling: turns and flips edge-on
+    return (
+      <g key={i} transform={`translate(${x} ${y}) rotate(${r}) scale(${pop} ${pop * (0.35 + 0.65 * flip)})`} opacity={fade}>
+        {p.shape === 0 ? <circle r="0.85" fill={p.c} /> : p.shape === 1 ? <rect x="-0.55" y="-1.2" width="1.1" height="2.4" rx="0.3" fill={p.c} /> : <rect x="-0.8" y="-0.8" width="1.6" height="1.6" rx="0.25" fill={p.c} />}
+      </g>
+    );
+  });
+}
 const TwinDrops = anim(function TwinDrops({ size, k }) {
-  const t = useClock(k, 1.1);
+  const t = useClock(k, 1.3);
   const turn = Math.PI * 2 * (1 - Math.exp(-7 * t) * (1 + 7 * t));   // eases to a stop, no overshoot
   const grow = 1 - 0.4 * Math.exp(-5 * t) * Math.cos(8 * t);        // a little past full size and back
   return (
     <Svg size={size}>
-      {CONFETTI.map((b, i) => (
-        <motion.g key={i} initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
-          animate={{ x: Math.cos(b.a) * b.far, y: Math.sin(b.a) * b.far, opacity: [0, 1, 1, 0], scale: [0.4, 1, 1, 0.6] }}
-          transition={tw(k, 0.6, { delay: 0.22, ease: [0.16, 1, 0.3, 1], times: [0, 0.15, 0.6, 1] })}>
-          <motion.g style={at(12, 12)} initial={{ rotate: 0 }} animate={{ rotate: b.spin }} transition={tw(k, 0.6, { delay: 0.22 })}>
-            {b.bar ? <rect x="11.3" y="10.9" width="1.4" height="2.2" rx="0.35" fill={b.c} /> : <circle cx="12" cy="12" r="0.9" fill={b.c} />}
-          </motion.g>
-        </motion.g>
-      ))}
+      <Confetti t={t} />
       <g transform={sc(grow, 12, 20.5)}><Halves turn={turn} /></g>
     </Svg>
   );
-}, 1.1);
+}, 1.3);
 
 // 2. Flip: the outline turns over like a card and its back is the filled heart, landing with a
 // little overshoot
@@ -444,7 +459,7 @@ function IoHeart({ k }) {
 }
 
 const GENERAL = [
-  ['Twin Drops', 'The heart\u2019s two halves swing past each other on its point, it calmly spins to a stop with a little bounce, and a small pop of confetti flies out.', TwinDrops],
+  ['Twin Drops', 'The heart\u2019s two halves swing past each other on its point, it calmly spins to a stop with a little bounce, while a burst of confetti pops out, arcs and falls as it fades.', TwinDrops],
   ['Flip', 'The outline turns over like a card, and its back is the filled heart.', Flip],
   ['Fill Up', 'Pink rises inside the outline like a glass filling, then one small bounce.', FillUp],
   ['Heartbeat', 'Two quick beats, each sending a thin pink ring out around it.', Heartbeat],
