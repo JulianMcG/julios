@@ -142,17 +142,23 @@ function Halves({ turn = 0, fill = PINK }) {
 const PALETTE = ['#ff5c72', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff8a5c', '#ff7ad1'];
 const rnd = (i, n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };   // steady "random"
 const PIECES = 18;
-const CONFETTI = Array.from({ length: PIECES }, (_, i) => {
-  const a = (i / PIECES) * Math.PI * 2 + (rnd(i, 1) - 0.5) * 0.9;   // all the way round
-  const back = i % 3 === 1;   // about a third sit further back: slower, smaller, part-blended into the background
-  const speed = (62 + rnd(i, 2) * 36) * (back ? 0.7 : 1);
-  return {
-    c: PALETTE[i % PALETTE.length], vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 22,   // a harder kick, upward
-    x0: (rnd(i, 3) - 0.5) * 5, y0: (rnd(i, 4) - 0.5) * 4, shape: i % 3,   // 0 dot, 1 bar, 2 square
-    spin: (rnd(i, 5) - 0.5) * 900, tilt: rnd(i, 6) * 180, life: 0.95 + rnd(i, 7) * 0.3,
-    back, haze: back ? 30 + rnd(i, 12) * 20 : 0, size: back ? 0.78 : 1,
-  };
-});
+// Made fresh on every tap, so no two bursts are alike: each piece gets its own angle, speed,
+// start spot, spin and path, scattered loosely round the circle (not evenly spaced) with a kick upward.
+function makeConfetti() {
+  const R = Math.random;
+  const slots = Array.from({ length: PIECES }, (_, i) => i).sort(() => R() - 0.5);
+  return slots.map((slot, i) => {
+    const a = ((slot + R() * 1.4 - 0.2) / PIECES) * Math.PI * 2;
+    const back = i % 3 === 1;   // about a third sit further back: slower, smaller, part-blended into the background
+    const speed = (55 + R() * 48) * (back ? 0.7 : 1);
+    return {
+      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - (14 + R() * 18),   // a harder kick, upward
+      x0: (R() - 0.5) * 6, y0: (R() - 0.5) * 5, shape: Math.floor(R() * 3),   // 0 dot, 1 bar, 2 square
+      spin: (R() - 0.5) * 900, tilt: R() * 180, wobble: R() * 6, life: 0.95 + R() * 0.3,
+      back, haze: back ? 30 + R() * 20 : 0, size: back ? 0.78 : 0.9 + R() * 0.2, seed: R() * 1000,
+    };
+  });
+}
 const DRAG = 4.2, GRAVITY = 20;   // bursts out fast, slows quickly, then falls
 // The confetti's colours, from the game's icon (its two colours), each piece a slightly different
 // shade, all bright enough to read on the dark menu. A grey icon gets the usual party colours.
@@ -168,26 +174,26 @@ export const iconHue = (game) => iconHues(game)[0] ?? null;
 // Most pieces sit right around the icon's main colour, some around its second colour, and a
 // few are its opposite for a spark of contrast; each is nudged a little in hue and lightness
 // so no two are the same.
-const confettiColor = (hues, i) => {
-  if (!hues || !hues.length) return PALETTE[i % PALETTE.length];
+const confettiColor = (hues, i, seed = i) => {
+  if (!hues || !hues.length) return PALETTE[Math.floor(rnd(seed, 13) * PALETTE.length)];
   const [h1, h2 = h1 + 0.45] = hues;
-  const slot = Math.floor(rnd(i, 11) * 9);   // shuffled, so no pattern shows
+  const slot = Math.floor(rnd(seed, 11) * 9);   // shuffled, so no pattern shows
   const base = slot < 5 ? h1 : slot < 8 ? h2 : h1 + Math.PI;
-  const h = base + (rnd(i, 8) - 0.5) * 0.5;
-  const L = 0.66 + rnd(i, 9) * 0.18, C = 0.12 + rnd(i, 10) * 0.07;
+  const h = base + (rnd(seed, 8) - 0.5) * 0.5;
+  const L = 0.66 + rnd(seed, 9) * 0.18, C = 0.12 + rnd(seed, 10) * 0.07;
   return `rgb(${fromLab([L, C * Math.cos(h), C * Math.sin(h)]).join(' ')})`;
 };
 // Pieces don't go see-through as they go: they blend into the background colour behind them,
 // so they stay solid and flat. The ones further back carry some of that blend the whole time.
-function Confetti({ t, hue }) {
-  const pieces = CONFETTI.map((p, i) => {
+function Confetti({ t, hue, set }) {
+  const pieces = set.map((p, i) => {
     const go = (1 - Math.exp(-DRAG * t)) / DRAG;   // how far it's got, slowing in the air
     const x = 12 + p.x0 + p.vx * go, y = 12 + p.y0 + p.vy * go + 0.5 * GRAVITY * t * t;
     const left = clamp(1 - (t - 0.35) / (p.life - 0.35)), pop = clamp(t / 0.06);
     if (left <= 0) return null;
     const blend = Math.round(100 - (100 - p.haze) * left);   // % of background mixed in
-    const r = p.tilt + p.spin * t, flip = Math.abs(Math.cos(t * 9 + i));   // tumbling: turns and flips edge-on
-    const c = `color-mix(in srgb, ${confettiColor(hue, i)}, var(--confetti-bg, #1f1f23) ${blend}%)`;
+    const r = p.tilt + p.spin * t, flip = Math.abs(Math.cos(t * 9 + p.wobble));   // tumbling: turns and flips edge-on
+    const c = `color-mix(in srgb, ${confettiColor(hue, i, p.seed)}, var(--confetti-bg, #1f1f23) ${blend}%)`;
     const s = pop * p.size;
     return (
       <g key={i} transform={`translate(${x} ${y}) rotate(${r}) scale(${s} ${s * (0.35 + 0.65 * flip)})`} style={{ fill: c }}>
@@ -196,17 +202,18 @@ function Confetti({ t, hue }) {
     );
   });
   // the ones further back are drawn first, behind the rest
-  return [...pieces.filter((_, i) => CONFETTI[i].back), ...pieces.filter((_, i) => !CONFETTI[i].back)];
+  return [...pieces.filter((_, i) => set[i].back), ...pieces.filter((_, i) => !set[i].back)];
 }
 const TwinDrops = anim(function TwinDrops({ size, k, hue }) {
   const t = useClock(k, 1.3);
+  const [set] = useState(makeConfetti);   // a new scatter for each tap
   // the confetti is the tap's answer, right at the press; the turn follows a beat behind it
   const u = Math.max(0, t - 0.08);
   const turn = Math.PI * 2 * (1 - Math.exp(-7 * u) * (1 + 7 * u));   // eases to a stop, no overshoot
   const grow = 1 - 0.4 * Math.exp(-5 * t) * Math.cos(8 * t);        // a little past full size and back
   return (
     <Svg size={size}>
-      <Confetti t={t} hue={hue} />
+      <Confetti t={t} hue={hue} set={set} />
       <g transform={sc(grow, 12, 20.5)}><Halves turn={turn} /></g>
     </Svg>
   );
