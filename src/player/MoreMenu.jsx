@@ -29,7 +29,6 @@ import { POP } from '../motion.js';
 // AnimatePresence that skips its first page's entrance, and that tells anything animated that
 // mounts later on that page to skip its start and jump to its end, which is why the like
 // animation never showed. Inside `Fresh` they play from the start.
-const SLOW = (typeof window !== 'undefined' && Number(new URLSearchParams(window.location.search).get('like-demo'))) || 1; // TEMP
 const Fresh = ({ children }) => <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
 const DOT_COLORS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'];
 const DOTS = DOT_COLORS.flatMap((color, i) => {
@@ -49,19 +48,19 @@ function Heart({ on, pop }) {
       {popping && (
         <span key={burst} className="m-pop" aria-hidden="true">
           <motion.span className="m-ring" initial={{ scale: 0.2, borderWidth: 15, opacity: 1 }} animate={{ scale: 1, borderWidth: 0, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.36 * SLOW, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36 * SLOW, times: [0, 0.75, 1] } }} />
+            transition={{ duration: 0.36, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36, times: [0, 0.75, 1] } }} />
           {DOTS.map((d, i) => (
             <motion.span key={i} className="m-burst" style={{ width: d.size, height: d.size, margin: -d.size / 2, background: d.color }}
               initial={{ x: Math.cos(d.a) * 8, y: Math.sin(d.a) * 8, scale: 0, opacity: 1 }}
               animate={{ x: Math.cos(d.a) * d.far, y: Math.sin(d.a) * d.far, scale: [0, 1, 0], opacity: [1, 1, 0] }}
-              transition={{ duration: 0.55 * SLOW, delay: 0.14 * SLOW, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55 * SLOW, delay: 0.14 * SLOW, times: [0, 0.3, 1] } }} />
+              transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55, delay: 0.14, times: [0, 0.3, 1] } }} />
           ))}
         </span>
       )}
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
         initial={burst ? (on ? { scale: 0 } : { scale: 0.75 }) : false}
         animate={{ scale: 1 }}
-        transition={on ? { type: 'spring', stiffness: 460 / SLOW / SLOW, damping: 11 / SLOW, delay: 0.16 * SLOW } : { type: 'spring', stiffness: 600, damping: 22 }}>
+        transition={on ? { type: 'spring', stiffness: 460, damping: 11, delay: 0.16 } : { type: 'spring', stiffness: 600, damping: 22 }}>
         <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
     </span>
@@ -71,7 +70,7 @@ function Heart({ on, pop }) {
 
 // Restarting: the arrow winds up into a turn, becomes a spinner that whirls (blurred at speed)
 // while the game reloads, and slows back into the arrow, upright again.
-const TURN = { duration: 1.3 * SLOW, ease: [0.6, 0, 0.2, 1] };
+const TURN = { duration: 1.3, ease: [0.6, 0, 0.2, 1] };
 const SWAP = [0, 0.2, 0.32, 0.66, 0.82, 1];
 function RestartIcon({ run }) {
   const calm = useReducedMotionConfig();
@@ -94,7 +93,7 @@ function RestartIcon({ run }) {
 
 // Copying the link: its two links knock apart a hair and bounce back together.
 const [LINK_A, LINK_B] = Link01Icon.map(([, a]) => a.d);
-const KNOCK = { duration: 0.6 * SLOW, times: [0, 0.2, 0.5, 0.75, 1], ease: 'easeInOut' };
+const KNOCK = { duration: 0.6, times: [0, 0.2, 0.5, 0.75, 1], ease: 'easeInOut' };
 function LinkIcon({ run }) {
   const calm = useReducedMotionConfig();
   const go = run > 0 && !calm;
@@ -159,7 +158,6 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
   const dir = useRef(1);
   const [pop, setPop] = useState(0);   // heart presses, for its animation
-  const [demoOn, setDemoOn] = useState(false); // TEMP
   const [turns, setTurns] = useState(0);   // restarts, for the arrow's spin
   const [copies, setCopies] = useState(0);   // copies, for the links' bounce
   const setPage = (p) => { dir.current = p ? 1 : -1; setPageNow(p); };
@@ -217,11 +215,10 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
-                  if (!signedIn && SLOW !== 1) { setPop((n) => n + 1); setDemoOn((v) => !v); return; } // TEMP
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
                   setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
-                <Heart on={signedIn ? favorite : demoOn} pop={pop} />
+                <Heart on={favorite && signedIn} pop={pop} />
               </button>
             </div>
             <div className="m-line" />
