@@ -33,7 +33,7 @@ const DOTS = DOT_COLORS.flatMap((color, i) => {
   ];
 });
 // TEMPORARY: ?like-demo=slow plays it 12x slower, to check it frame by frame (removed next commit)
-const SLOW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('like-demo') === 'slow' ? 12 : 1;
+const SLOW = (typeof window !== 'undefined' && Number(new URLSearchParams(window.location.search).get('like-demo'))) || 1;
 function Heart({ on, pop }) {
   const burst = pop;
   const popping = on && burst > 0;
