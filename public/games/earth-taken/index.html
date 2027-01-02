@@ -1,0 +1,64 @@
+<html><head><script src="/bridge.js"></script>
+<script async src="https://www.google-analytics.com/analytics.js"></script>
+<script type="text/javascript" id="analytics" async src="https://cdn.jsdelivr.net/gh/st39/sdk@main/ga.js"></script>
+<script type="text/javascript" async src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+<script id="gamemonetize-sdk" src="https://cdn.jsdelivr.net/gh/st39/sdk@main/sdkjs.js"></script>
+<script src="//www.google.com/jsapi"></script>
+<script>window.parent.maeExportApis_();</script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    background: #000;
+  }
+  #container {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+  }
+  #container ruffle-player {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  #button { display: none; }
+</style>
+<script src="https://cdn.jsdelivr.net/gh/st39/sdk@main/api.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/tufoho/specific@6b2a14915c6b1238904328022f8fa70c86f1af15/src/work.js"></script>
+<script>
+window.RufflePlayer = window.RufflePlayer || {};
+window.RufflePlayer.config = {
+  "autoplay": "off",
+  "polyfills": true,
+  "letterbox": "off",
+  "backgroundColor": null,
+  "scale": "exactFit",
+  "forceScale": true,
+  "forceAlign": true,
+  "allowFullscreen": true,
+  "splashScreen": true,
+  "wmode": "window",
+  "unmuteOverlay": "hidden",
+  "quality": "high"
+};
+window.addEventListener("load", () => {
+  const ruffle = window.RufflePlayer.newest();
+  const player = ruffle.createPlayer();
+  document.getElementById("container").appendChild(player);
+  player.load("https://cdn.jsdelivr.net/gh/bageldeveloper/bagel-man.github.io@bccf0f800ede0fed8e93a8c9efc49c92dcada93e/games/swf/earth-taken.swf");
+});
+</script>
+</head>
+<body>
+<div id="container"></div>
+
+<script type="text/javascript">window.SDK_OPTIONS={gameId:"r2tzpy9cgrn2u4xgzc9z0zbtvxm16mby",onEvent:function(a){switch(a.name){case"SDK_GAME_PAUSE":break;case"SDK_GAME_START":break;case"SDK_READY":break}}};(function(a,b,c){var d=a.getElementsByTagName(b)[0];a.getElementById(c)||(a=a.createElement(b),a.id=c,a.src="https://cdn.jsdelivr.net/gh/st39/sdk@main/sdkjs.js",d.parentNode.insertBefore(a,d))})(document,"script","gamemonetize-sdk");</script>
+<script type="text/javascript">let isAdShown=false;function onClick(e){if(!isAdShown&&typeof sdk!=='undefined'&&typeof sdk.showBanner==='function'){sdk.showBanner();isAdShown=true}window.removeEventListener("click",onClick)}window.addEventListener("click",onClick);</script>
+<div id="imaContainer" style="position:absolute;z-index:10000;top:0;left:0;width:100%;height:100%;background:#000;visibility:hidden;overflow:hidden;"><video id="imaVideo"></video></div>
+</body></html>
