@@ -1128,3 +1128,24 @@
 .ll-card.bare { padding: 0; background: none; justify-content: center; }
 .ll-card.bare .ll-try { height: 220px; }
 @media (max-width: 720px) { .ll-play { grid-template-columns: 1fr; } }
+
+/* /like-math: the like animation's wireframe (previews only) */
+.lm-switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 14px; color: var(--text-2); cursor: pointer; user-select: none; }
+.lm-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.lm-track { position: relative; width: 36px; height: 22px; border-radius: 11px; background: rgb(var(--ink) / 0.14); transition: background 0.18s; }
+.lm-track span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.lm-switch input:checked + .lm-track { background: #ff5c72; }
+.lm-switch input:checked + .lm-track span { transform: translateX(14px); }
+.lm-switch input:focus-visible + .lm-track { outline: 2px solid rgb(var(--ink) / 0.5); outline-offset: 2px; }
+.lm-stage { --confetti-bg: var(--surface); position: relative; display: grid; grid-template-columns: 200px 1fr; align-items: center; min-height: 620px; margin-top: 32px; padding: 24px; background: var(--surface); overflow: hidden; }
+.lm-small { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); }
+.lm-big { display: grid; place-items: center; }
+.lm-big-btn { display: grid; place-items: center; width: 200px; height: 200px; color: color-mix(in srgb, rgb(var(--ink)) 50%, var(--surface)); }
+.lm-key { position: absolute; right: 24px; bottom: 22px; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.lm-key li { display: flex; align-items: center; gap: 8px; }
+.lm-key i { flex: none; width: 16px; height: 0; border-top: 1px solid rgb(var(--ink) / 0.7); }
+.lm-key .lm-k-pivot { width: 8px; height: 8px; border: 1.5px solid #ff5c72; border-radius: 50%; margin: 0 4px; }
+.lm-key .lm-k-swing { border-top-style: dashed; border-top-color: rgb(var(--ink) / 0.35); }
+.lm-key .lm-k-gap { height: 6px; border: 0; border-radius: 3px; background: rgb(var(--ink) / 0.12); }
+.lm-key .lm-k-path { border-top: 1px dashed #ffc857; }
+@media (max-width: 720px) { .lm-stage { grid-template-columns: 1fr; } .lm-key { position: static; margin-top: 16px; } }

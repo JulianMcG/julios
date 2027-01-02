@@ -65,21 +65,27 @@ export const REACH = Math.hypot(5, 11.81), LEAN = Math.atan2(5, 11.81);   // fro
 export const DROP = 'M12 20.5C12.56 20.5 13.11 20.32 13.59 19.97C16.41 17.86 22 13.03 22 8.69C22 5.83 19.89 3.5 17 3.5C15.5 3.5 14 4 12 6C10 8 9.3 13.5 12 20.5Z';
 // the heart as its two drops, turned `turn` round its point; at rest (whole turns) it's exactly
 // the still heart
+// where each half is at a given turn: how far it swings on the point (degrees), and how near the
+// front it is (z, -1 to 1; the front one is drawn last and 10% bigger)
+export function poses(turn) {
+  return [[0, 1], [Math.PI, -1]].map(([phase, side]) => {
+    const c = Math.cos(turn + phase), z = Math.sin(turn + phase);
+    // swing it on the point until its top is where the turn puts it (5 * c across from the middle)
+    const swing = (Math.asin(clamp((5 * c / REACH + 1) / 2) * 2 - 1) - side * LEAN) * 180 / Math.PI;
+    return { side, z, swing, c };
+  }).sort((a, b) => a.z - b.z);   // the one behind first
+}
+export const poseTransform = (h) => `translate(${TIP[0]} ${TIP[1]}) rotate(${h.swing}) scale(${1 + 0.1 * h.z}) translate(${-TIP[0]} ${-TIP[1]})`;
 export function Halves({ turn = 0, fill = PINK, edge = 0 }) {
   // `edge`: an outline in the same colour, to match an icon drawn filled and stroked
   const line = edge ? { stroke: fill, strokeWidth: edge, strokeLinejoin: 'round' } : null;
   if (Math.abs(Math.sin(turn)) < 1e-6 && Math.cos(turn) > 0) return <path d={HEART} fill={fill} {...line} />;
-  const halves = [[0, 1], [Math.PI, -1]].map(([phase, side]) => {
-    const c = Math.cos(turn + phase), z = Math.sin(turn + phase);
-    // swing it on the point until its top is where the turn puts it (5 * c across from the middle)
-    const swing = (Math.asin(clamp((5 * c / REACH + 1) / 2) * 2 - 1) - side * LEAN) * 180 / Math.PI;
-    return { side, z, swing };
-  }).sort((a, b) => a.z - b.z);   // the one behind first
+  const halves = poses(turn);
   const home = clamp(((Math.cos(turn) + 1) / 2 - 0.97) / 0.03);   // how nearly back at rest
   return (
     <g>
       {halves.map((h) => (
-        <g key={h.side} transform={`translate(${TIP[0]} ${TIP[1]}) rotate(${h.swing}) scale(${1 + 0.1 * h.z}) translate(${-TIP[0]} ${-TIP[1]})`}>
+        <g key={h.side} transform={poseTransform(h)}>
           <path d={DROP} fill={fill} {...line} transform={h.side < 0 ? MIRROR : undefined} />
         </g>
       ))}
@@ -138,10 +144,14 @@ export const confettiColor = (hues, i, seed = i) => {
 };
 // Pieces don't go see-through as they go: they blend into the background colour behind them,
 // so they stay solid and flat. The ones further back carry some of that blend the whole time.
+// where a piece is `t` seconds after the tap: it flies out, slowing in the air, and gravity pulls it down
+export function piecePos(p, t) {
+  const go = (1 - Math.exp(-DRAG * t)) / DRAG;   // how far it's got, slowing in the air
+  return [12 + p.x0 + p.vx * go, 12 + p.y0 + p.vy * go + 0.5 * GRAVITY * t * t];
+}
 export function Confetti({ t, hue, set }) {
   const pieces = set.map((p, i) => {
-    const go = (1 - Math.exp(-DRAG * t)) / DRAG;   // how far it's got, slowing in the air
-    const x = 12 + p.x0 + p.vx * go, y = 12 + p.y0 + p.vy * go + 0.5 * GRAVITY * t * t;
+    const [x, y] = piecePos(p, t);
     const left = clamp(1 - (t - 0.35) / (p.life - 0.35)), pop = clamp(t / 0.06);
     if (left <= 0) return null;
     const blend = Math.round(100 - (100 - p.haze) * left);   // % of background mixed in
@@ -157,8 +167,9 @@ export function Confetti({ t, hue, set }) {
   // the ones further back are drawn first, behind the rest
   return [...pieces.filter((_, i) => set[i].back), ...pieces.filter((_, i) => !set[i].back)];
 }
-export function TwinDrops({ size, k = 1, hue, fill = PINK, edge = 0 }) {
-  const t = useClock(k, 1.3);
+export function TwinDrops({ size, k = 1, hue, fill = PINK, edge = 0, wire = null, at = null }) {
+  const clock = useClock(k, 1.3);
+  const t = at ?? clock;   // (`at`: held at that moment, for the wireframe page)
   const [set] = useState(makeConfetti);   // a new scatter for each tap
   const cut = `td${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // the confetti is the tap's answer, right at the press; the turn follows a beat behind it
@@ -177,8 +188,10 @@ export function TwinDrops({ size, k = 1, hue, fill = PINK, edge = 0 }) {
           {heart('#000', edge + 3.2)}
         </mask>
       </defs>
+      {wire?.Under && <wire.Under t={t} turn={turn} grow={grow} set={set} edge={edge} hue={hue} />}
       <g mask={`url(#${cut})`}><Confetti t={t} hue={hue} set={set} /></g>
       {heart(fill, edge)}
+      {wire?.Over && <wire.Over t={t} turn={turn} grow={grow} set={set} edge={edge} />}
     </Svg>
   );
 }
