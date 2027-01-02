@@ -1108,7 +1108,11 @@
 .ll { max-width: 1120px; margin: 0 auto; padding: 48px 24px 96px; color: var(--text); }
 .ll-head h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; color: var(--strong); }
 .ll-head p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
-.ll-slow { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.ll-games { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--text-2); }
+.ll-games > span { margin-right: 4px; }
+.ll-game { padding: 3px; border-radius: 12px; outline: 2px solid transparent; }
+.ll-game.on { outline-color: var(--text); }
+.ll-slow { display: flex; width: fit-content;  display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--text-2); cursor: pointer; }
 .ll-section { margin: 40px 0 14px; font-size: 20px; color: var(--strong); }
 .ll-note { margin: -6px 0 14px; color: var(--muted); font-size: 14px; }
 .ll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
@@ -1123,3 +1127,14 @@
 .ll-btn > * { position: relative; }
 .ll-btn.big { width: 112px; height: 112px; }
 .ll-btn.big::before { inset: 0; }
+
+.ll-play { display: grid; grid-template-columns: 1fr 340px; gap: 20px; margin-top: 32px; padding: 24px; background: var(--surface); }
+.ll-play-words h2 { margin: 0; font-size: 22px; color: var(--strong); }
+.ll-play-words p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: rgb(var(--ink) / 0.6); }
+.ll-play .ll-games { margin-top: 16px; }
+.ll-shuffle { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13.5px; color: var(--text); background: rgb(var(--ink) / 0.08); }
+.ll-shuffle:hover { background: rgb(var(--ink) / 0.13); }
+.ll-picked { font-size: 13.5px; color: var(--text-2) !important; }
+.ll-card.bare { padding: 0; background: none; justify-content: center; }
+.ll-card.bare .ll-try { height: 220px; }
+@media (max-width: 720px) { .ll-play { grid-template-columns: 1fr; } }

@@ -8,7 +8,8 @@
 import { useEffect, useId, useState } from 'react';
 import { animate, motion } from 'motion/react';
 import { Squircle } from '../components/ui.jsx';
-import { label } from '../data.js';
+import { label, useGames } from '../data.js';
+import { Thumb, fromLab, toLab } from '../components/GameCard.jsx';
 
 const PINK = '#ff5c72';
 const HEART = 'M2 8.69444C2 13.0348 7.58942 17.858 10.4107 19.9677C11.3601 20.6776 12.6399 20.6776 13.5893 19.9677C16.4106 17.858 22 13.0348 22 8.69444C22 5.82563 19.8947 3.5 17 3.5C15.5 3.5 14 4 12 6C10 4 8.5 3.5 7 3.5C4.10526 3.5 2 5.82563 2 8.69444Z';
@@ -150,7 +151,23 @@ const CONFETTI = Array.from({ length: 26 }, (_, i) => {
   };
 });
 const DRAG = 2.6, GRAVITY = 30;
-function Confetti({ t }) {
+// The confetti's colours, from the game's icon: its liveliest colour's hue, and a set of accents
+// that go with it (hues near it and near its opposite), each piece a slightly different one,
+// all bright enough to read on the dark menu. A grey icon gets the usual party colours.
+const hex2rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+export function iconHue(game) {
+  const cs = (game?.color || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => toLab(hex2rgb(c)));
+  const best = cs.sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2]))[0];
+  return best && Math.hypot(best[1], best[2]) > 0.05 ? Math.atan2(best[2], best[1]) : null;
+}
+const ACCENTS = [0, 35, -35, 180, 150, -150, 70, -70];   // around the icon's hue and its opposite
+const confettiColor = (hue, i) => {
+  if (hue == null) return PALETTE[i % PALETTE.length];
+  const h = hue + ((ACCENTS[i % ACCENTS.length] + (rnd(i, 8) - 0.5) * 24) * Math.PI) / 180;
+  const L = 0.7 + rnd(i, 9) * 0.12, C = 0.13 + rnd(i, 10) * 0.05;
+  return `rgb(${fromLab([L, C * Math.cos(h), C * Math.sin(h)]).join(' ')})`;
+};
+function Confetti({ t, hue }) {
   return CONFETTI.map((p, i) => {
     const go = (1 - Math.exp(-DRAG * t)) / DRAG;   // how far it's got, slowing in the air
     const x = 12 + p.x0 + p.vx * go, y = 12 + p.y0 + p.vy * go + 0.5 * GRAVITY * t * t;
@@ -159,18 +176,20 @@ function Confetti({ t }) {
     const r = p.tilt + p.spin * t, flip = Math.abs(Math.cos(t * 9 + i));   // tumbling: turns and flips edge-on
     return (
       <g key={i} transform={`translate(${x} ${y}) rotate(${r}) scale(${pop} ${pop * (0.35 + 0.65 * flip)})`} opacity={fade}>
-        {p.shape === 0 ? <circle r="0.85" fill={p.c} /> : p.shape === 1 ? <rect x="-0.55" y="-1.2" width="1.1" height="2.4" rx="0.3" fill={p.c} /> : <rect x="-0.8" y="-0.8" width="1.6" height="1.6" rx="0.25" fill={p.c} />}
+        {(() => { const c = confettiColor(hue, i); return p.shape === 0 ? <circle r="0.85" fill={c} /> : p.shape === 1 ? <rect x="-0.55" y="-1.2" width="1.1" height="2.4" rx="0.3" fill={c} /> : <rect x="-0.8" y="-0.8" width="1.6" height="1.6" rx="0.25" fill={c} />; })()}
       </g>
     );
   });
 }
-const TwinDrops = anim(function TwinDrops({ size, k }) {
+const TwinDrops = anim(function TwinDrops({ size, k, hue }) {
   const t = useClock(k, 1.3);
-  const turn = Math.PI * 2 * (1 - Math.exp(-7 * t) * (1 + 7 * t));   // eases to a stop, no overshoot
+  // the confetti is the tap's answer, right at the press; the turn follows a beat behind it
+  const u = Math.max(0, t - 0.08);
+  const turn = Math.PI * 2 * (1 - Math.exp(-7 * u) * (1 + 7 * u));   // eases to a stop, no overshoot
   const grow = 1 - 0.4 * Math.exp(-5 * t) * Math.cos(8 * t);        // a little past full size and back
   return (
     <Svg size={size}>
-      <Confetti t={t} />
+      <Confetti t={t} hue={hue} />
       <g transform={sc(grow, 12, 20.5)}><Halves turn={turn} /></g>
     </Svg>
   );
@@ -477,23 +496,56 @@ const GENRES = [
   ['horror', 'It comes in deep red, flickers, a drop runs off its tip, and it warms back to pink.', Horror],
 ];
 
-function Option({ n, name, line, Anim, k }) {
+function Option({ n, name, line, Anim, k, hue, bare }) {
   const [on, setOn] = useState(false);
   const [run, setRun] = useState(0);
   const tap = () => { setOn((v) => !v); setRun((r) => r + 1); };
   return (
-    <Squircle radius={24} className="ll-card">
-      <div className="ll-words">{n && <span className="ll-n">{n}</span>}<h2>{name}</h2><p>{line}</p></div>
+    <Squircle radius={24} className={`ll-card${bare ? ' bare' : ''}`}>
+      {!bare && <div className="ll-words">{n && <span className="ll-n">{n}</span>}<h2>{name}</h2><p>{line}</p></div>}
       <div className="ll-try">
         {/* at the size it is in the menu */}
-        <button type="button" className={`ll-btn${on ? ' on' : ''}`} onClick={tap} aria-label={`${name}: ${on ? 'unlike' : 'like'}`}>
-          <Anim on={on} run={run} size={18} k={k} />
+        <button type="button" className={`ll-btn${on ? ' on' : ''}`} onClick={tap} aria-label={`${name || 'Twin Drops'}: ${on ? 'unlike' : 'like'}`}>
+          <Anim on={on} run={run} size={18} k={k} hue={hue} />
         </button>
         {/* and big, to see what it does */}
-        <button type="button" className={`ll-btn big${on ? ' on' : ''}`} onClick={tap} aria-label={`${name}, big: ${on ? 'unlike' : 'like'}`}>
-          <Anim on={on} run={run} size={72} k={k} />
+        <button type="button" className={`ll-btn big${on ? ' on' : ''}`} onClick={tap} aria-label={`${name || 'Twin Drops'}, big: ${on ? 'unlike' : 'like'}`}>
+          <Anim on={on} run={run} size={72} k={k} hue={hue} />
         </button>
       </div>
+    </Squircle>
+  );
+}
+
+// a random handful of games with colourful icons, to see the confetti follow each one
+function assortment(games, n = 12) {
+  const pool = (games || []).filter((g) => g.icon && iconHue(g) != null);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, n);
+}
+// Twin Drops on its own, with a game to take the confetti's colours from
+function Playground({ games, k }) {
+  const [deal, setDeal] = useState(0);
+  const [list, setList] = useState([]);
+  useEffect(() => { setList(assortment(games)); }, [games, deal]);
+  const [pick, setPick] = useState(0);
+  const game = list[pick];
+  return (
+    <Squircle radius={28} className="ll-play">
+      <div className="ll-play-words">
+        <h2>Twin Drops</h2>
+        <p>Pick a game and tap the heart: the confetti takes its colours from the game's icon, each piece a different accent that goes with it.</p>
+        <div className="ll-games">
+          {list.map((g, i) => (
+            <button key={g.slug} type="button" className={`ll-game${i === pick ? ' on' : ''}`} onClick={() => setPick(i)} title={g.name} aria-label={g.name} aria-pressed={i === pick}>
+              <Thumb game={g} size={40} eager />
+            </button>
+          ))}
+          <button type="button" className="ll-shuffle" onClick={() => { setPick(0); setDeal((d) => d + 1); }}>Other games</button>
+        </div>
+        {game && <p className="ll-picked">As {game.name}</p>}
+      </div>
+      <Option name="" line="" Anim={TwinDrops} k={k} hue={game ? iconHue(game) : null} bare />
     </Squircle>
   );
 }
@@ -501,6 +553,7 @@ function Option({ n, name, line, Anim, k }) {
 export default function LikeLab() {
   const [slow, setSlow] = useState(false);
   const k = slow ? 4 : 1;
+  const data = useGames();
   return (
     <main className="ll">
       <header className="ll-head">
@@ -508,6 +561,7 @@ export default function LikeLab() {
         <p>Tap a heart to like it, and again to unlike. Each shows at its size in the menu and big. Nothing is saved.</p>
         <label className="ll-slow"><input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion</label>
       </header>
+      <Playground games={data?.games} k={k} />
       <h3 className="ll-section">For every game</h3>
       <div className="ll-grid">
         {GENERAL.map(([name, line, Anim], i) => <Option key={name} n={i + 1} name={name} line={line} Anim={Anim} k={k} />)}
