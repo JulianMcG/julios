@@ -37,8 +37,18 @@ const SLOW = (typeof window !== 'undefined' && Number(new URLSearchParams(window
 function Heart({ on, pop }) {
   const burst = pop;
   const popping = on && burst > 0;
+  const root = useRef(null);
+  const [dbg, setDbg] = useState('');
+  useLayoutEffect(() => {
+    if (SLOW === 1) return;
+    const read = (t) => { const el = root.current; if (!el) return; const h = el.querySelector(':scope > span[style]'); const r = el.querySelector('.m-ring');
+      setDbg((d) => d + ` | t${t} pop${pop} on${on} heart[${h?.style.transform}] ring[${r ? getComputedStyle(r).transform + ' bw' + getComputedStyle(r).borderTopWidth + ' op' + getComputedStyle(r).opacity : 'none'}] rm${matchMedia('(prefers-reduced-motion: reduce)').matches}`); };
+    read(0); const a = setTimeout(() => read(500), 500); const b = setTimeout(() => read(3000), 3000);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [pop]);
   return (
-    <span className="m-heart">
+    <span className="m-heart" ref={root}>
+      {SLOW !== 1 && <span style={{ position: 'fixed', left: 0, bottom: 0, fontSize: 10, color: '#0f0', zIndex: 9999 }}>DBG{dbg}</span>}
       {popping && (
         <span key={burst} className="m-pop" aria-hidden="true">
           <motion.span className="m-ring" initial={{ scale: 0.2, borderWidth: 15, opacity: 1 }} animate={{ scale: 1, borderWidth: 0, opacity: [1, 1, 0] }}
