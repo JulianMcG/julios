@@ -19,26 +19,43 @@ import { label } from '../data.js';
 import { Thumb } from '../components/GameCard.jsx';
 import { POP } from '../motion.js';
 
-// pops and throws off a few sparks, but only when it's just been pressed
+// Liking, the way Threads and X do it: the outline heart gives way to a burst (a filled circle
+// that swells and hollows out into a ring), the filled heart springs up out of it a beat later
+// with a bouncy overshoot, and little pairs of coloured dots scatter outward and fade. Unliking
+// just settles the outline back in with a soft dip. Only when it's just been pressed.
+const DOT_COLORS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'];
+const DOTS = DOT_COLORS.flatMap((color, i) => {
+  const a = (i / DOT_COLORS.length) * Math.PI * 2 - Math.PI / 2;
+  return [
+    { color, a, size: 4.5, far: 21 },
+    { color, a: a + 0.32, size: 3, far: 16 },
+  ];
+});
 function Heart({ on }) {
   const was = useRef(on);
   const [burst, setBurst] = useState(0);
   useEffect(() => { if (on && !was.current) setBurst((n) => n + 1); was.current = on; }, [on]);
+  const popping = on && burst > 0;
   return (
     <span className="m-heart">
-      <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
-        animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
-      </motion.span>
-      {on && burst > 0 && (
-        <span key={burst} aria-hidden="true">
-          <motion.span className="m-ring" initial={{ scale: 0.2, opacity: 0.8 }} animate={{ scale: 1, opacity: 0 }} transition={{ duration: 0.45, ease: 'easeOut' }} />
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-            const a = (i / 8) * Math.PI * 2 + 0.4, far = i % 2 ? 21 : 26;
-            return <motion.span key={i} className="m-burst" initial={{ x: 0, y: 0, scale: 1, opacity: 1 }} animate={{ x: Math.cos(a) * far, y: Math.sin(a) * far, scale: 0.2, opacity: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} />;
-          })}
+      {popping && (
+        <span key={burst} className="m-pop" aria-hidden="true">
+          <motion.span className="m-ring" initial={{ scale: 0.2, borderWidth: 15, opacity: 1 }} animate={{ scale: 1, borderWidth: 0, opacity: [1, 1, 0] }}
+            transition={{ duration: 0.36, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36, times: [0, 0.75, 1] } }} />
+          {DOTS.map((d, i) => (
+            <motion.span key={i} className="m-burst" style={{ width: d.size, height: d.size, margin: -d.size / 2, background: d.color }}
+              initial={{ x: Math.cos(d.a) * 8, y: Math.sin(d.a) * 8, scale: 0, opacity: 1 }}
+              animate={{ x: Math.cos(d.a) * d.far, y: Math.sin(d.a) * d.far, scale: [0, 1, 0], opacity: [1, 1, 0] }}
+              transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55, delay: 0.14, times: [0, 0.3, 1] } }} />
+          ))}
         </span>
       )}
+      <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
+        initial={burst ? (on ? { scale: 0 } : { scale: 0.75 }) : false}
+        animate={{ scale: 1 }}
+        transition={on ? { type: 'spring', stiffness: 460, damping: 11, delay: 0.16 } : { type: 'spring', stiffness: 600, damping: 22 }}>
+        <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
+      </motion.span>
     </span>
   );
 }

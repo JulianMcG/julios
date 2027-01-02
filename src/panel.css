@@ -234,7 +234,11 @@
 .m-heart { position: relative; display: grid; place-items: center; }
 .m-burst, .m-ring { position: absolute; left: 50%; top: 50%; pointer-events: none; }
 .m-burst { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ff5c72; }
-.m-ring { width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 2px solid #ff5c72; }
+.m-ring { width: 30px; height: 30px; margin: -15px; box-sizing: border-box; border-radius: 50%; border: 15px solid #ff5c72; }
+.m-pop { position: absolute; inset: 0; pointer-events: none; }
+/* the heart gives a little under your finger */
+.more-menu .m-fav .m-heart { transition: transform 0.12s ease-out; }
+.more-menu .m-fav:active .m-heart { transform: scale(0.86); }
 
 /* the ... menu's pages (the game's info and back): the menu springs to the new page's
    height while the pages slide across */

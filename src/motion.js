@@ -16,14 +16,13 @@ export function useReduced() {
 }
 
 // How a popover opens from the button that opened it (the ... menu, notifications): it starts
-// a little small and faded and springs open quickly with a small, gentle overshoot, like the Mac's menu bar popovers,
-// then shrinks back into it when it closes. With Reduce motion, MotionConfig leaves only the fade.
+// small and faded and springs open with a small, gentle overshoot, like the Mac's menu bar
+// popovers, and closes by shrinking back into the button in 70% of the time it took to open
+// (30% faster). With Reduce motion, MotionConfig leaves only the fade.
+const OPEN = 0.34, CLOSE = OPEN * 0.7;
 export const POP = {
-  initial: { opacity: 0, scale: 0.6 },
+  initial: { opacity: 0, scale: 0.4 },
   animate: { opacity: 1, scale: 1 },
-  // closing mirrors opening: it shrinks back toward its button as it fades
-  exit: { opacity: 0, scale: 0.6, transition: { duration: 0.18, ease: [0.4, 0, 0.8, 0.6] } },
-  // unhurried but not slow (it settles in about a third of a second) with a small, soft overshoot (about 2%); the fade takes a little
-  // longer than the growth, so it comes in gently
-  transition: { type: 'spring', stiffness: 520, damping: 30, opacity: { duration: 0.24, ease: 'easeOut' } },
+  exit: { opacity: 0, scale: 0.4, transition: { duration: CLOSE, ease: [0.4, 0, 0.7, 0.4], opacity: { duration: CLOSE * 0.8, ease: 'easeIn' } } },
+  transition: { type: 'spring', duration: OPEN, bounce: 0.18, opacity: { duration: OPEN * 0.7, ease: 'easeOut' } },
 };
