@@ -3,9 +3,8 @@
 // YouTube's like button changes with the video). Temporary, like /toasts. Every heart works
 // without signing in and saves nothing. "Slow motion" plays them at a quarter speed.
 //
-// The hearts are drawn glossy rather than flat: a warm gradient body, a soft shade low on the
-// right, a bright highlight high on the left lobe and a small soft shadow under it, so they
-// read as a little pink object with some depth.
+// Everything is drawn in flat colours, like YouTube's and X's like buttons: the sense of depth
+// comes only from how things move (turning, foreshortening, overlapping), never from shading.
 import { useId, useState } from 'react';
 import { motion } from 'motion/react';
 import { Squircle } from '../components/ui.jsx';
@@ -25,54 +24,24 @@ const tw = (k, duration, more = {}) => ({ ...more, duration: duration * k, delay
 const sp = (k, stiffness, damping, delay = 0, mass = 1) => ({ type: 'spring', stiffness: stiffness / k / k, damping: damping / k, delay: delay * k, mass });
 const useKey = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 
-// ---- the glossy heart -------------------------------------------------------------------
+// ---- the heart --------------------------------------------------------------------------
 
-// its paints, once per drawing
+// each drawing's own clip path for the heart
 function Paints({ id }) {
-  return (
-    <defs>
-      <linearGradient id={`${id}b`} x1="5" y1="3" x2="19" y2="21" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stopColor="#ff9aa8" />
-        <stop offset="0.45" stopColor="#ff5c72" />
-        <stop offset="1" stopColor="#d9234a" />
-      </linearGradient>
-      <radialGradient id={`${id}s`} cx="17" cy="17" r="11" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stopColor="#8a0f2e" stopOpacity="0.55" />
-        <stop offset="1" stopColor="#8a0f2e" stopOpacity="0" />
-      </radialGradient>
-      <radialGradient id={`${id}h`} cx="0.5" cy="0.5" r="0.5">
-        <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
-        <stop offset="1" stopColor="#fff" stopOpacity="0" />
-      </radialGradient>
-      <filter id={`${id}f`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.9" /></filter>
-      <clipPath id={`${id}c`}><path d={HEART} /></clipPath>
-      <clipPath id={`${id}hc`}><path d={HALF} /></clipPath>
-    </defs>
-  );
+  return <defs><clipPath id={`${id}c`}><path d={HEART} /></clipPath></defs>;
 }
-// the heart itself (or `half` of it): shadow, body, shade, highlight
-function Body({ id, half, shadow = true }) {
-  const d = half ? HALF : HEART, clip = `url(#${id}${half ? 'hc' : 'c'})`;
-  return (
-    <g>
-      {shadow && <path d={d} fill="#2a0410" opacity="0.45" transform="translate(0 1.4)" filter={`url(#${id}f)`} />}
-      <path d={d} fill={`url(#${id}b)`} />
-      <g clipPath={clip}>
-        <rect x="0" y="0" width="24" height="24" fill={`url(#${id}s)`} />
-        {!half && <ellipse cx="7.4" cy="7.6" rx="3.4" ry="2.1" transform="rotate(-32 7.4 7.6)" fill={`url(#${id}h)`} />}
-        {half && <ellipse cx="17.2" cy="7.4" rx="3" ry="1.9" transform="rotate(28 17.2 7.4)" fill={`url(#${id}h)`} opacity="0.85" />}
-        {!half && <ellipse cx="17" cy="6.6" rx="1.5" ry="0.9" transform="rotate(25 17 6.6)" fill="#fff" opacity="0.35" />}
-      </g>
-      <path d={d} fill="none" stroke="#ffffff" strokeOpacity="0.18" strokeWidth="0.6" />
-    </g>
-  );
+// the heart itself (or `half` of it), in flat pink
+function Body({ half, tone = PINK }) {
+  return <path d={half ? HALF : HEART} fill={tone} />;
 }
+// drawn on a canvas twice the heart's size (the heart in its middle), so the bits that fly
+// out past the heart are never cut off
 const Svg = ({ size, children, style }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" style={{ overflow: 'visible', display: 'block', ...style }} aria-hidden="true">{children}</svg>
+  <svg width={size * 2} height={size * 2} viewBox="-12 -12 48 48" style={{ display: 'block', margin: -size / 2, ...style }} aria-hidden="true">{children}</svg>
 );
 function Still({ size }) {
   const id = useKey();
-  return <Svg size={size}><Paints id={id} /><Body id={id} /></Svg>;
+  return <Svg size={size}><Paints id={id} /><Body /></Svg>;
 }
 // not liked: the outline; unliking settles it back in with a soft dip
 const Outline = ({ size }) => <Svg size={size}><path d={HEART} fill="none" stroke="currentColor" strokeWidth={W(size)} strokeLinejoin="round" /></Svg>;
@@ -91,7 +60,7 @@ const anim = (Play) => function Heart(props) {
 
 // ---- six general ones ---------------------------------------------------------------------
 
-// 1. Twin Drops: two glossy teardrops swing in around each other, turning edge-on as they pass,
+// 1. Twin Drops: two teardrops swing in around each other, turning edge-on as they pass,
 // lock together into the heart as it finishes half a turn, then it settles with a bounce
 const TwinDrops = anim(function TwinDrops({ size, k }) {
   const id = useKey();
@@ -99,28 +68,28 @@ const TwinDrops = anim(function TwinDrops({ size, k }) {
     <motion.g style={MID} initial={{ x: 7 * side, y: -2, rotate: 80 * side, scaleX: 0.35, opacity: 0 }}
       animate={{ x: 0, y: 0, rotate: 0, scaleX: [0.35, 0.6, 1], opacity: 1 }}
       transition={{ ...tw(k, 0.52, { ease: [0.3, 0, 0.15, 1] }), opacity: tw(k, 0.1) }}>
-      <g transform={side < 0 ? MIRROR : undefined}><Body id={id} half shadow={false} /></g>
+      {/* the left drop starts a shade darker, as if turned away, and warms as it comes round */}
+      <g transform={side < 0 ? MIRROR : undefined}>
+        <motion.path d={HALF} initial={{ fill: side < 0 ? '#c8304d' : PINK }} animate={{ fill: PINK }} transition={tw(k, 0.5)} />
+      </g>
     </motion.g>
   );
   return (
     <Svg size={size}>
       <Paints id={id} />
-      {/* its shadow, gathering as the drops come together */}
-      <motion.ellipse cx="12" cy="22.6" rx="7" ry="1.3" fill="#000" style={MID} filter={`url(#${id}f)`}
-        initial={{ opacity: 0, scaleX: 1.6 }} animate={{ opacity: [0, 0.35, 0.25], scaleX: [1.6, 0.9, 1] }} transition={tw(k, 0.9)} />
       <motion.g style={MID} initial={{ scale: 0.7 }} animate={{ scale: [0.7, 1, 1.16, 0.94, 1.03, 1] }}
         transition={tw(k, 0.95, { times: [0, 0.5, 0.64, 0.78, 0.9, 1], ease: 'easeInOut' })}>
         <motion.g style={MID} initial={{ rotate: -200 }} animate={{ rotate: 0 }} transition={tw(k, 0.52, { ease: [0.2, 0.6, 0.3, 1] })}>
           {drop(-1)}{drop(1)}
         </motion.g>
-        {/* once they've met, the whole heart's light and shadow take over */}
-        <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tw(k, 0.12, { delay: 0.48 })}><Body id={id} shadow={false} /></motion.g>
+        {/* once they've met, one whole heart (no seam) */}
+        <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tw(k, 0.06, { delay: 0.5 })}><Body /></motion.g>
       </motion.g>
     </Svg>
   );
 });
 
-// 2. Flip: the outline turns over like a card and its back is the glossy heart, landing with a
+// 2. Flip: the outline turns over like a card and its back is the filled heart, landing with a
 // little overshoot
 const Flip = anim(function Flip({ size, k }) {
   const face = { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
@@ -136,8 +105,8 @@ const Flip = anim(function Flip({ size, k }) {
   );
 });
 
-// 3. Burst (what the menu has now, in gloss): a pink ring opens, the heart springs up out of it,
-// and little glossy beads scatter and fade
+// 3. Burst (what the menu has now): a pink ring opens, the heart springs up out of it, and
+// little coloured dots scatter and fade
 const BEADS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'].flatMap((c, i, all) => {
   const a = (i / all.length) * Math.PI * 2 - Math.PI / 2;
   return [{ c, a, r: 1.6, far: 27 }, { c, a: a + 0.34, r: 1.05, far: 20 }];
@@ -147,22 +116,21 @@ const Burst = anim(function Burst({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.circle cx="12" cy="12" fill="none" stroke={`url(#${id}b)`} initial={{ r: 3, strokeWidth: 7, opacity: 1 }}
+      <motion.circle cx="12" cy="12" fill="none" stroke={PINK} initial={{ r: 3, strokeWidth: 7, opacity: 1 }}
         animate={{ r: 18, strokeWidth: 0, opacity: [1, 1, 0] }} transition={tw(k, 0.38, { ease: [0.2, 0.7, 0.3, 1] })} />
       {BEADS.map((b, i) => (
         <motion.g key={i} initial={{ x: Math.cos(b.a) * 10, y: Math.sin(b.a) * 10, opacity: 0, scale: 0.4 }}
           animate={{ x: Math.cos(b.a) * (b.far - 12), y: Math.sin(b.a) * (b.far - 12), opacity: [0, 1, 0], scale: [0.4, 1, 0.6] }}
           transition={tw(k, 0.6, { delay: 0.14, ease: [0.16, 1, 0.3, 1] })}>
           <circle cx="12" cy="12" r={b.r} fill={b.c} />
-          <circle cx={12 - b.r * 0.35} cy={12 - b.r * 0.35} r={b.r * 0.4} fill="#fff" opacity="0.7" />
         </motion.g>
       ))}
-      <motion.g style={MID} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={sp(k, 460, 12, 0.16)}><Body id={id} /></motion.g>
+      <motion.g style={MID} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={sp(k, 460, 12, 0.16)}><Body /></motion.g>
     </Svg>
   );
 });
 
-// 4. Fill Up: glossy pink rises inside the outline like a glass filling, its surface rocking
+// 4. Fill Up: pink rises inside the outline like a glass filling, its surface rocking
 // gently, then the heart gives one small bounce when it's full
 const FillUp = anim(function FillUp({ size, k }) {
   const id = useKey();
@@ -172,10 +140,9 @@ const FillUp = anim(function FillUp({ size, k }) {
       <motion.g style={MID} animate={{ scale: [1, 1, 1.12, 0.96, 1] }} transition={tw(k, 0.85, { times: [0, 0.58, 0.72, 0.86, 1] })}>
         <g clipPath={`url(#${id}c)`}>
           <motion.g initial={{ y: 21 }} animate={{ y: -2 }} transition={tw(k, 0.55, { ease: [0.4, 0, 0.2, 1] })}>
-            <motion.path fill={`url(#${id}b)`} initial={{ x: 0 }} animate={{ x: -10 }} transition={tw(k, 0.55, { ease: 'linear' })}
+            <motion.path fill={PINK} initial={{ x: 0 }} animate={{ x: -10 }} transition={tw(k, 0.55, { ease: 'linear' })}
               d="M-4 4 Q1 1.6 6 4 T16 4 T26 4 T36 4 T46 4 V34 H-4Z" />
           </motion.g>
-          <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tw(k, 0.2, { delay: 0.45 })}><Body id={id} shadow={false} /></motion.g>
         </g>
         <path d={HEART} fill="none" stroke={PINK} strokeWidth="1.2" strokeLinejoin="round" />
       </motion.g>
@@ -183,11 +150,11 @@ const FillUp = anim(function FillUp({ size, k }) {
   );
 });
 
-// 5. Heartbeat: two quick beats, like a pulse, each sending a soft pink glow out behind it
+// 5. Heartbeat: two quick beats, like a pulse, each sending a thin pink ring out around it
 const Heartbeat = anim(function Heartbeat({ size, k }) {
   const glow = (delay) => (
-    <motion.span style={{ position: 'absolute', inset: '-45%', borderRadius: '50%', background: `radial-gradient(closest-side, ${PINK}99, ${PINK}00)` }}
-      initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: [0, 0.8, 0], scale: [0.5, 1, 1.3] }} transition={tw(k, 0.55, { delay, ease: 'easeOut' })} />
+    <motion.span style={{ position: 'absolute', inset: '-20%', borderRadius: '50%', border: `${Math.max(1.5, size / 24)}px solid ${PINK}` }}
+      initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: [0, 0.7, 0], scale: [0.5, 1, 1.25] }} transition={tw(k, 0.55, { delay, ease: 'easeOut' })} />
   );
   return (
     <span style={{ position: 'relative', display: 'grid' }}>
@@ -212,7 +179,7 @@ const SparkleOrbit = anim(function SparkleOrbit({ size, k }) {
         {/* squashed into an ellipse so the orbit looks tilted */}
         <g transform="translate(12 12) scale(1 0.42) translate(-12 -12)">
           <motion.path d={STAR} transform="translate(12 -4)" fill="#ffd36e" initial={{ scale: 0 }} animate={{ scale: [0, 1.3, 1, 0] }}
-            transition={tw(k, 0.85, { times: [0, 0.25, 0.7, 1] })} style={{ filter: 'drop-shadow(0 0 1px #ffb300)' }} />
+            transition={tw(k, 0.85, { times: [0, 0.25, 0.7, 1] })} />
         </g>
       </motion.g>
     );
@@ -220,7 +187,7 @@ const SparkleOrbit = anim(function SparkleOrbit({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={sp(k, 380, 11)}><Body id={id} /></motion.g>
+      <motion.g style={MID} initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={sp(k, 380, 11)}><Body /></motion.g>
       {[0, 1, 2].map(glint)}
     </Svg>
   );
@@ -241,7 +208,6 @@ const Arcade = anim(function Arcade({ size, k }) {
           <ellipse cx="12" cy="6.6" rx="2.7" ry="2.7" fill="#b8860b" />
           <circle cx="12" cy="6" r="2.7" fill="#ffcf3f" />
           <circle cx="12" cy="6" r="1.7" fill="none" stroke="#e0a400" strokeWidth="0.5" />
-          <ellipse cx="11.1" cy="5" rx="1" ry="0.6" fill="#fff" opacity="0.75" />
         </motion.g>
       </motion.g>
     );
@@ -249,7 +215,7 @@ const Arcade = anim(function Arcade({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.14, 0.96, 1] }} transition={tw(k, 0.45)}><Body id={id} /></motion.g>
+      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.14, 0.96, 1] }} transition={tw(k, 0.45)}><Body /></motion.g>
       {[0, 1, 2].map(coin)}
     </Svg>
   );
@@ -267,7 +233,7 @@ const Adventure = anim(function Adventure({ size, k }) {
         <motion.path fill="#ffcf3f" style={at(12.4, -1)} d="M12.4 -2.6 L18 -0.8 L12.4 1.2Z"
           animate={{ skewY: [0, -14, 8, -6, 3, 0], scaleX: [0.3, 1, 0.9, 1, 0.95, 1] }} transition={tw(k, 0.9, { delay: 0.22 })} />
       </motion.g>
-      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.1, 0.97, 1] }} transition={tw(k, 0.45)}><Body id={id} /></motion.g>
+      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.1, 0.97, 1] }} transition={tw(k, 0.45)}><Body /></motion.g>
     </Svg>
   );
 });
@@ -279,7 +245,7 @@ const Puzzle = anim(function Puzzle({ size, k }) {
   const piece = (x, y, w, h, fx, fy, i) => (
     <motion.g key={i} initial={{ x: fx, y: fy, rotate: fx * 3, opacity: 0 }} animate={{ x: 0, y: 0, rotate: 0, opacity: 1 }} style={MID}
       transition={{ ...sp(k, 420, 24, 0.04 * i), opacity: tw(k, 0.1, { delay: 0.04 * i }) }}>
-      <g clipPath={`url(#${id}q${i})`}><Body id={id} shadow={false} /></g>
+      <g clipPath={`url(#${id}q${i})`}><Body /></g>
       <defs><clipPath id={`${id}q${i}`}><rect x={x} y={y} width={w} height={h} /></clipPath></defs>
     </motion.g>
   );
@@ -300,7 +266,7 @@ const Strategy = anim(function Strategy({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.1, 0.97, 1] }} transition={tw(k, 0.45)}><Body id={id} /></motion.g>
+      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.1, 0.97, 1] }} transition={tw(k, 0.45)}><Body /></motion.g>
       <motion.g style={at(12, 3)} initial={{ y: -9, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ ...sp(k, 420, 14, 0.15), opacity: tw(k, 0.1, { delay: 0.15 }) }}>
         <path d="M8 3.6 L8.6 -1.4 L10.4 1.2 L12 -2.4 L13.6 1.2 L15.4 -1.4 L16 3.6Z" fill="#ffcf3f" stroke="#c98f00" strokeWidth="0.35" strokeLinejoin="round" />
         <rect x="8" y="2.9" width="8" height="0.9" fill="#e0a400" />
@@ -319,11 +285,11 @@ const Sports = anim(function Sports({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.ellipse cx="12" cy="22.4" rx="7" ry="1.2" fill="#000" filter={`url(#${id}f)`} style={MID}
+      <motion.ellipse cx="12" cy="22.6" rx="6" ry="1" fill="currentColor" style={MID}
         animate={{ opacity: [0.05, 0.4, 0.4, 0.15, 0.35, 0.25, 0.33, 0.3], scaleX: [0.4, 1.15, 1.15, 0.7, 1.05, 0.85, 1, 1] }} transition={T} />
       <motion.g style={at(12, 21)} initial={{ y: -14 }}
         animate={{ y: [-14, 0, 0, -6, 0, -2, 0, 0], scaleY: [1.05, 1, 0.78, 1.04, 0.9, 1.02, 0.97, 1], scaleX: [0.95, 1, 1.18, 0.97, 1.08, 0.99, 1.02, 1] }} transition={T}>
-        <Body id={id} shadow={false} />
+        <Body />
       </motion.g>
     </Svg>
   );
@@ -341,7 +307,7 @@ const Driving = anim(function Driving({ size, k }) {
       ))}
       <motion.g style={at(12, 21)} initial={{ x: -18, skewX: -18 }} animate={{ x: 0, skewX: [-18, -18, 10, -4, 0] }}
         transition={{ x: tw(k, 0.32, { ease: [0.2, 0.8, 0.3, 1] }), skewX: tw(k, 0.75, { times: [0, 0.35, 0.55, 0.8, 1] }) }}>
-        <Body id={id} />
+        <Body />
       </motion.g>
     </Svg>
   );
@@ -358,32 +324,30 @@ const Fighting = anim(function Fighting({ size, k }) {
       <motion.path d={bang} fill="#fff" style={MID} initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 0.8, 0.9], opacity: [0, 0.9, 0] }} transition={tw(k, 0.3, { delay: 0.06 })} />
       <motion.g style={MID} initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1, x: [0, 0, -1.4, 1.2, -0.7, 0.3, 0] }}
         transition={{ scale: tw(k, 0.12, { ease: 'easeIn' }), opacity: tw(k, 0.08), x: tw(k, 0.45, { delay: 0.1 }) }}>
-        <Body id={id} />
+        <Body />
       </motion.g>
     </Svg>
   );
 });
 
-// Horror: the heart fills a deeper red, flickers once, and a glossy drop runs off its tip
+// Horror: the heart fills a deeper red, flickers once, and a drop runs off its tip
 const Horror = anim(function Horror({ size, k }) {
   const id = useKey();
   return (
     <Svg size={size}>
       <Paints id={id} />
       <motion.g initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.35, 1, 1] }} transition={tw(k, 0.5, { times: [0, 0.3, 0.45, 0.6, 1] })}>
-        <Body id={id} />
-        <path d={HEART} fill="#5a0018" opacity="0.28" />
+        <Body tone="#c4163e" />
       </motion.g>
       <motion.g initial={{ y: 0, opacity: 0 }} animate={{ y: [0, 0, 5], opacity: [0, 1, 0] }} transition={tw(k, 0.9, { delay: 0.35, times: [0, 0.35, 1], ease: 'easeIn' })}>
         <motion.path d="M12 19.6 C12.9 21 13.3 21.8 13.3 22.4 A1.3 1.3 0 0 1 10.7 22.4 C10.7 21.8 11.1 21 12 19.6Z" fill="#c4163e" style={at(12, 19.6)}
           initial={{ scaleY: 0 }} animate={{ scaleY: [0, 1.3, 1] }} transition={tw(k, 0.5, { delay: 0.35 })} />
-        <circle cx="11.6" cy="22.2" r="0.35" fill="#fff" opacity="0.7" />
       </motion.g>
     </Svg>
   );
 });
 
-// .io: little glossy dots are pulled in from around it and the heart grows as it swallows them
+// .io: little dots are pulled in from around it and the heart grows as it swallows them
 const Io = anim(function Io({ size, k }) {
   const id = useKey();
   const dots = [0, 1, 2, 3, 4, 5].map((i) => (i / 6) * Math.PI * 2 + 0.3);
@@ -394,23 +358,22 @@ const Io = anim(function Io({ size, k }) {
         <motion.g key={i} initial={{ x: Math.cos(a) * 14, y: Math.sin(a) * 14, scale: 1, opacity: 0 }}
           animate={{ x: 0, y: 0, scale: 0.3, opacity: [0, 1, 1, 0] }} transition={tw(k, 0.42, { delay: 0.03 * i, ease: [0.5, 0, 0.9, 0.6] })}>
           <circle cx="12" cy="12" r="1.5" fill={['#5cd6a8', '#5ab0ff', '#ffc857'][i % 3]} />
-          <circle cx="11.5" cy="11.5" r="0.55" fill="#fff" opacity="0.75" />
         </motion.g>
       ))}
       <motion.g style={MID} initial={{ scale: 0.55 }} animate={{ scale: [0.55, 0.62, 0.72, 0.84, 1.1, 0.97, 1] }}
         transition={tw(k, 0.75, { times: [0, 0.2, 0.35, 0.5, 0.68, 0.84, 1] })}>
-        <Body id={id} />
+        <Body />
       </motion.g>
     </Svg>
   );
 });
 
 const GENERAL = [
-  ['Twin Drops', 'Two glossy teardrops swing around each other, turning edge-on, lock into the heart mid-turn, then bounce.', TwinDrops],
-  ['Flip', 'The outline turns over like a card in 3D, and its back is the glossy heart.', Flip],
-  ['Burst', 'What the menu has now, in gloss: a ring opens, the heart springs up, little beads scatter.', Burst],
+  ['Twin Drops', 'Two teardrops swing around each other, turning edge-on, lock into the heart mid-turn, then bounce.', TwinDrops],
+  ['Flip', 'The outline turns over like a card, and its back is the filled heart.', Flip],
+  ['Burst', 'What the menu has now: a ring opens, the heart springs up, little dots scatter.', Burst],
   ['Fill Up', 'Pink rises inside the outline like a glass filling, then one small bounce.', FillUp],
-  ['Heartbeat', 'Two quick beats, each sending a soft pink glow out behind it.', Heartbeat],
+  ['Heartbeat', 'Two quick beats, each sending a thin pink ring out around it.', Heartbeat],
   ['Sparkle Orbit', 'Three gold glints circle it once on a tilted orbit as it springs full.', SparkleOrbit],
 ];
 const GENRES = [
