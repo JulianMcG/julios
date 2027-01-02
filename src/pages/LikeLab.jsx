@@ -64,45 +64,63 @@ const anim = (Play) => function Heart(props) {
 
 // ---- six general ones ---------------------------------------------------------------------
 
-// 1. Twin Drops: the heart is its own two halves (the site's heart split down the middle),
-// both pinned at the bottom point. On a like, their round tops slide across in opposite
-// directions and pass through each other (each half rounding into a teardrop as it crosses the
-// middle, the one in front a little bigger), so the heart looks like a solid thing turning round
-// once on its point; then it settles, exactly the usual heart, with a small bounce. Both halves
-// stay the same pink throughout.
-// each outline as its start and four curves, so one can be blended into another
-const P_HALF = [[12, 20.5], [12.56, 20.5, 13.11, 20.32, 13.59, 19.97], [16.41, 17.86, 22, 13.03, 22, 8.69], [22, 5.83, 19.89, 3.5, 17, 3.5], [15.5, 3.5, 14, 4, 12, 6]];
-const P_MIRROR = P_HALF.map((seg) => seg.map((v, i) => (i % 2 ? v : 24 - v)));
-const P_DROP = [[12, 20.5], [12.3, 20.2, 12.6, 19.8, 12.9, 19.3], [14.6, 16.2, 17, 12, 17, 8.7], [17, 2.1, 7, 2.1, 7, 8.7], [7, 12.5, 10.2, 17.1, 12, 20.5]];
-const blend = (a, b, t) => a.map((seg, i) => seg.map((v, j) => v + (b[i][j] - v) * t));
-const toPath = (pts) => `M${pts[0].join(' ')}` + pts.slice(1).map((c) => `C${c.map((v) => v.toFixed(3)).join(' ')}`).join('') + 'Z';
-// where a half's top is: 1 at home, 0 in the middle, -1 on the other side
-const half = (c) => toPath(c >= 0 ? blend(P_DROP, P_HALF, c) : blend(P_DROP, P_MIRROR, -c));
-const TwinDrops = anim(function TwinDrops({ size, k }) {
+// ---- the two-halves turn, shared -----------------------------------------------------------
+
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const outCubic = (x) => 1 - (1 - clamp(x)) ** 3;
+// scale about a point
+const sc = (s, x = 12, y = 12) => `translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})`;
+// time since it started, in seconds at real speed, running for `total`
+function useClock(k, total) {
   const [t, setT] = useState(0);
   useEffect(() => {
-    const c = animate(0, 1, { duration: 1.05 * k, ease: 'linear', onUpdate: setT });
+    const c = animate(0, total, { duration: total * k, ease: 'linear', onUpdate: setT });
     return () => c.stop();
-  }, [k]);
-  // one full turn over the first 62%, easing out; then a small settling bounce
-  const TURN = 0.62, p = Math.min(1, t / TURN), e = 1 - (1 - p) ** 3;
-  const turn = e * Math.PI * 2;
-  const u = Math.max(0, (t - TURN) / (1 - TURN));
-  const grow = t < TURN ? 0.72 + 0.28 * e : 1 + 0.13 * Math.sin(u * Math.PI * 2.5) * (1 - u) ** 1.5;
-  const halves = [0, Math.PI].map((phase) => {
-    const a = turn + phase;
-    return { c: Math.cos(a), z: Math.sin(a) };
+  }, [k, total]);
+  return t;
+}
+// `n` whole turns easing out over `d` seconds from `t0`
+const spin = (t, t0, d, n = 1) => outCubic((t - t0) / d) * Math.PI * 2 * n;
+// a small settling bounce over `d` seconds from `t0` (1 before and after)
+const settle = (t, t0, d, amp = 0.13) => {
+  const u = clamp((t - t0) / d);
+  return t < t0 ? 1 : 1 + amp * Math.sin(u * Math.PI * 2.5) * (1 - u) ** 1.5;
+};
+// a springy arrival from `from` to 1
+const arrive = (t, from, t0 = 0) => (t < t0 ? from : 1 - (1 - from) * Math.exp(-8 * (t - t0)) * Math.cos(13 * (t - t0)));
+
+// 1. Twin Drops: the heart is its own two halves (the site's heart split down the middle), both
+// pinned at its bottom point. On a like, each half swings on that point so the round tops slide
+// across in opposite directions and pass each other, the one in front a little bigger and on top,
+// so the heart looks like a solid thing turning round once on its point; then it settles, exactly
+// the usual heart, with a small bounce. The halves never bend or stretch: each only swings on the
+// point and grows or shrinks evenly. Both stay the same pink throughout.
+const TIP = [12, 20.5];
+const REACH = Math.hypot(5, 11.8), LEAN = Math.atan2(5, 11.8);   // from the point to a top's centre
+// the heart as its two halves, turned `turn` round its point; at rest (whole turns) it's exactly
+// the still heart
+function Halves({ turn = 0, fill = PINK }) {
+  if (Math.abs(Math.sin(turn)) < 1e-6 && Math.cos(turn) > 0) return <Body tone={fill} />;
+  const halves = [[0, 1], [Math.PI, -1]].map(([phase, side]) => {
+    const c = Math.cos(turn + phase), z = Math.sin(turn + phase);
+    // swing it on the point until its top is where the turn puts it (5 * c across from the middle)
+    const swing = (Math.asin(clamp((5 * c / REACH + 1) / 2) * 2 - 1) - side * LEAN) * 180 / Math.PI;
+    return { side, z, swing };
   }).sort((a, b) => a.z - b.z);   // the one behind first
-  const tip = 'translate(12 20.5)', back = 'translate(-12 -20.5)';
   return (
-    <Svg size={size}>
-      <g transform={`${tip} scale(${grow}) ${back}`}>
-        {p < 1
-          ? halves.map((h, i) => <path key={i} d={half(h.c)} fill={PINK} transform={`${tip} scale(${1 + 0.1 * h.z}) ${back}`} />)
-          : <Body />}
-      </g>
-    </Svg>
+    <g>
+      {halves.map((h) => (
+        <g key={h.side} transform={`translate(${TIP[0]} ${TIP[1]}) rotate(${h.swing}) scale(${1 + 0.1 * h.z}) translate(${-TIP[0]} ${-TIP[1]})`}>
+          <path d={HALF} fill={fill} transform={h.side < 0 ? MIRROR : undefined} />
+        </g>
+      ))}
+    </g>
   );
+}
+const TwinDrops = anim(function TwinDrops({ size, k }) {
+  const t = useClock(k, 1.05);
+  const grow = t < 0.65 ? 0.72 + 0.28 * outCubic(t / 0.65) : settle(t, 0.65, 0.4);
+  return <Svg size={size}><g transform={sc(grow, 12, 20.5)}><Halves turn={spin(t, 0, 0.65)} /></g></Svg>;
 });
 
 // 2. Flip: the outline turns over like a card and its back is the filled heart, landing with a
@@ -141,10 +159,15 @@ const Burst = anim(function Burst({ size, k }) {
           <circle cx="12" cy="12" r={b.r} fill={b.c} />
         </motion.g>
       ))}
-      <motion.g style={MID} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={sp(k, 460, 12, 0.16)}><Body /></motion.g>
+      <BurstHeart k={k} />
     </Svg>
   );
 });
+// (the heart springs up out of the ring, turning round once as it does)
+function BurstHeart({ k }) {
+  const t = useClock(k, 0.95);
+  return <g transform={sc(Math.max(0, arrive(t, 0, 0.16)))}><Halves turn={spin(t, 0.16, 0.6)} /></g>;
+}
 
 // 4. Fill Up: pink rises inside the outline like a glass filling, its surface rocking
 // gently, then the heart gives one small bounce when it's full
@@ -203,11 +226,17 @@ const SparkleOrbit = anim(function SparkleOrbit({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={sp(k, 380, 11)}><Body /></motion.g>
+      <SpinHeart k={k} from={0.3} turnFor={0.7} />
       {[0, 1, 2].map(glint)}
     </Svg>
   );
 });
+
+// a heart that springs in from `from` while turning round once over `turnFor` seconds
+function SpinHeart({ k, from = 0.6, turnFor = 0.6, delay = 0 }) {
+  const t = useClock(k, delay + Math.max(1, turnFor + 0.4));
+  return <g transform={sc(arrive(t, from, delay))}><Halves turn={spin(t, delay, turnFor)} /></g>;
+}
 
 // ---- for the biggest genres ----------------------------------------------------------------
 
@@ -231,7 +260,7 @@ const Arcade = anim(function Arcade({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.14, 0.96, 1] }} transition={tw(k, 0.45)}><Body /></motion.g>
+      <SpinHeart k={k} />
       {[0, 1, 2].map(coin)}
     </Svg>
   );
@@ -243,13 +272,13 @@ const Adventure = anim(function Adventure({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={sp(k, 500, 18, 0.18)}>
+      <SpinHeart k={k} />
+      <motion.g initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={sp(k, 500, 18, 0.5)}>
         <rect x="11.55" y="-3.2" width="0.9" height="10" rx="0.45" fill="#d8d8de" />
         <circle cx="12" cy="-3.4" r="0.8" fill="#ffcf3f" />
         <motion.path fill="#ffcf3f" style={at(12.4, -1)} d="M12.4 -2.6 L18 -0.8 L12.4 1.2Z"
-          animate={{ skewY: [0, -14, 8, -6, 3, 0], scaleX: [0.3, 1, 0.9, 1, 0.95, 1] }} transition={tw(k, 0.9, { delay: 0.22 })} />
+          animate={{ skewY: [0, -14, 8, -6, 3, 0], scaleX: [0.3, 1, 0.9, 1, 0.95, 1] }} transition={tw(k, 0.9, { delay: 0.55 })} />
       </motion.g>
-      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.1, 0.97, 1] }} transition={tw(k, 0.45)}><Body /></motion.g>
     </Svg>
   );
 });
@@ -282,17 +311,23 @@ const Strategy = anim(function Strategy({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.1, 0.97, 1] }} transition={tw(k, 0.45)}><Body /></motion.g>
-      <motion.g style={at(12, 3)} initial={{ y: -9, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ ...sp(k, 420, 14, 0.15), opacity: tw(k, 0.1, { delay: 0.15 }) }}>
+      <SpinHeart k={k} />
+      <motion.g style={at(12, 3)} initial={{ y: -9, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ ...sp(k, 420, 14, 0.5), opacity: tw(k, 0.1, { delay: 0.5 }) }}>
         <path d="M8 3.6 L8.6 -1.4 L10.4 1.2 L12 -2.4 L13.6 1.2 L15.4 -1.4 L16 3.6Z" fill="#ffcf3f" stroke="#c98f00" strokeWidth="0.35" strokeLinejoin="round" />
         <rect x="8" y="2.9" width="8" height="0.9" fill="#e0a400" />
         <circle cx="12" cy="-2.5" r="0.55" fill="#fff6d6" />
         <motion.rect x="7" y="-3" width="1.6" height="8" fill="#fff" opacity="0.7" transform="rotate(20 12 1)"
-          initial={{ x: 0 }} animate={{ x: 10, opacity: [0, 0.8, 0] }} transition={tw(k, 0.4, { delay: 0.45 })} />
+          initial={{ x: 0 }} animate={{ x: 10, opacity: [0, 0.8, 0] }} transition={tw(k, 0.4, { delay: 0.8 })} />
       </motion.g>
     </Svg>
   );
 });
+
+// the halves turning once over `d` seconds, for hearts already moved by something else
+function SpunHalves({ k, d }) {
+  const t = useClock(k, d);
+  return <Halves turn={spin(t, 0, d)} />;
+}
 
 // Sports: the heart drops in like a ball, squashes as it lands on its shadow, and bounces twice
 const Sports = anim(function Sports({ size, k }) {
@@ -305,26 +340,33 @@ const Sports = anim(function Sports({ size, k }) {
         animate={{ opacity: [0.05, 0.4, 0.4, 0.15, 0.35, 0.25, 0.33, 0.3], scaleX: [0.4, 1.15, 1.15, 0.7, 1.05, 0.85, 1, 1] }} transition={T} />
       <motion.g style={at(12, 21)} initial={{ y: -14 }}
         animate={{ y: [-14, 0, 0, -6, 0, -2, 0, 0], scaleY: [1.05, 1, 0.78, 1.04, 0.9, 1.02, 0.97, 1], scaleX: [0.95, 1, 1.18, 0.97, 1.08, 0.99, 1.02, 1] }} transition={T}>
-        <Body />
+        <SpunHalves k={k} d={0.75} />
       </motion.g>
     </Svg>
   );
 });
 
-// Driving: the heart zooms in from the left with speed lines, leans into the stop and rocks back
+// Driving: the heart comes up a road from the bottom left, growing as it gets closer, brakes to
+// a stop in front of you (dipping forward, then rocking back), and turns round once on its point
 const Driving = anim(function Driving({ size, k }) {
-  const id = useKey();
+  const t = useClock(k, 1.75);
+  const go = outCubic(t / 0.75);   // along the road, slowing to a stop
+  const tx = -9 + 21 * go, ty = 36 - 15.5 * go;   // where its point is
+  const s = 0.22 + 0.78 * go;   // nearer is bigger
+  // braking: it dips forward as it stops, then rocks back and settles
+  const b = clamp((t - 0.55) / 0.45);
+  const pitch = t < 0.55 ? 0 : Math.sin(b * Math.PI * 2) * (1 - b) * 0.12;
+  const road = t < 0.1 ? t / 0.1 : 1 - clamp((t - 0.6) / 0.35);
+  const dash = t * 60;
   return (
     <Svg size={size}>
-      <Paints id={id} />
-      {[5, 11, 17].map((y, i) => (
-        <motion.rect key={y} y={y} height="1" rx="0.5" fill="#fff" initial={{ x: -14, width: 0, opacity: 0 }}
-          animate={{ x: [-14, -4, 2], width: [0, 9, 0], opacity: [0, 0.55, 0] }} transition={tw(k, 0.4, { delay: 0.04 * i, ease: 'easeOut' })} />
-      ))}
-      <motion.g style={at(12, 21)} initial={{ x: -18, skewX: -18 }} animate={{ x: 0, skewX: [-18, -18, 10, -4, 0] }}
-        transition={{ x: tw(k, 0.32, { ease: [0.2, 0.8, 0.3, 1] }), skewX: tw(k, 0.75, { times: [0, 0.35, 0.55, 0.8, 1] }) }}>
-        <Body />
-      </motion.g>
+      <g opacity={road * 0.5} fill="currentColor" stroke="currentColor">
+        <path d="M-20 38 L0 38 L14.5 21 L11 21Z" stroke="none" opacity="0.35" />
+        <path d="M-10 38 L12.75 21" fill="none" strokeWidth="0.9" strokeDasharray="2.2 2.6" strokeDashoffset={-dash} />
+      </g>
+      <g transform={`translate(${tx} ${ty}) scale(${s * (1 + pitch)} ${s * (1 - pitch)}) translate(-12 -20.5)`}>
+        <Halves turn={spin(t, 1.0, 0.6)} />
+      </g>
     </Svg>
   );
 });
@@ -346,17 +388,17 @@ const Fighting = anim(function Fighting({ size, k }) {
   );
 });
 
-// Horror: the heart fills a deeper red, flickers once, and a drop runs off its tip
+// Horror: the heart comes in a deep red, flickers once, a drop runs off its tip, and it warms back
+// to the usual pink as it settles
 const Horror = anim(function Horror({ size, k }) {
-  const id = useKey();
+  const DARK = '#9e1234';
   return (
     <Svg size={size}>
-      <Paints id={id} />
       <motion.g initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.35, 1, 1] }} transition={tw(k, 0.5, { times: [0, 0.3, 0.45, 0.6, 1] })}>
-        <Body tone="#c4163e" />
+        <motion.path d={HEART} initial={{ fill: DARK }} animate={{ fill: [DARK, DARK, PINK] }} transition={tw(k, 1.3, { times: [0, 0.6, 1], ease: 'easeInOut' })} />
       </motion.g>
       <motion.g initial={{ y: 0, opacity: 0 }} animate={{ y: [0, 0, 5], opacity: [0, 1, 0] }} transition={tw(k, 0.9, { delay: 0.35, times: [0, 0.35, 1], ease: 'easeIn' })}>
-        <motion.path d="M12 19.6 C12.9 21 13.3 21.8 13.3 22.4 A1.3 1.3 0 0 1 10.7 22.4 C10.7 21.8 11.1 21 12 19.6Z" fill="#c4163e" style={at(12, 19.6)}
+        <motion.path d="M12 19.6 C12.9 21 13.3 21.8 13.3 22.4 A1.3 1.3 0 0 1 10.7 22.4 C10.7 21.8 11.1 21 12 19.6Z" fill={DARK} style={at(12, 19.6)}
           initial={{ scaleY: 0 }} animate={{ scaleY: [0, 1.3, 1] }} transition={tw(k, 0.5, { delay: 0.35 })} />
       </motion.g>
     </Svg>
@@ -376,32 +418,37 @@ const Io = anim(function Io({ size, k }) {
           <circle cx="12" cy="12" r="1.5" fill={['#5cd6a8', '#5ab0ff', '#ffc857'][i % 3]} />
         </motion.g>
       ))}
-      <motion.g style={MID} initial={{ scale: 0.55 }} animate={{ scale: [0.55, 0.62, 0.72, 0.84, 1.1, 0.97, 1] }}
-        transition={tw(k, 0.75, { times: [0, 0.2, 0.35, 0.5, 0.68, 0.84, 1] })}>
-        <Body />
-      </motion.g>
+      <IoHeart k={k} />
     </Svg>
   );
 });
 
+// (growing a step with each dot it swallows, then a turn as it's done)
+function IoHeart({ k }) {
+  const t = useClock(k, 1.15);
+  const eaten = clamp(t / 0.55);
+  const s = t < 0.55 ? 0.55 + 0.3 * eaten : 0.85 + 0.15 * outCubic((t - 0.55) / 0.2);
+  return <g transform={sc(t < 0.75 ? s : settle(t, 0.75, 0.4, 0.08))}><Halves turn={spin(t, 0.5, 0.6)} /></g>;
+}
+
 const GENERAL = [
-  ['Twin Drops', 'The heart\u2019s two halves, pinned at the point, slide through each other so it turns round once like a solid thing, then bounce.', TwinDrops],
+  ['Twin Drops', 'The heart\u2019s two halves swing on its point so their tops pass each other, like a solid heart turning round once, then it bounces.', TwinDrops],
   ['Flip', 'The outline turns over like a card, and its back is the filled heart.', Flip],
-  ['Burst', 'What the menu has now: a ring opens, the heart springs up, little dots scatter.', Burst],
+  ['Burst', 'A ring opens, the heart springs up out of it turning round once, little dots scatter.', Burst],
   ['Fill Up', 'Pink rises inside the outline like a glass filling, then one small bounce.', FillUp],
   ['Heartbeat', 'Two quick beats, each sending a thin pink ring out around it.', Heartbeat],
-  ['Sparkle Orbit', 'Three gold glints circle it once on a tilted orbit as it springs full.', SparkleOrbit],
+  ['Sparkle Orbit', 'Three gold glints circle it on a tilted orbit as it springs in, turning round once.', SparkleOrbit],
 ];
 const GENRES = [
-  ['arcade', 'Three gold coins spin up out of the heart and drop away.', Arcade],
-  ['adventure', 'A little pennant is planted in the top of the heart and flutters.', Adventure],
+  ['arcade', 'The heart turns round once as three gold coins spin up out of it and drop away.', Arcade],
+  ['adventure', 'The heart turns round once, then a little pennant is planted in its top and flutters.', Adventure],
   ['puzzle', 'Four pieces slide in and lock together, with a flash along the seams.', Puzzle],
-  ['strategy', 'A small gold crown settles onto the heart and catches the light.', Strategy],
-  ['sports', 'It drops in like a ball, squashes on landing and bounces twice.', Sports],
+  ['strategy', 'The heart turns round once, then a small gold crown settles on it and catches the light.', Strategy],
+  ['sports', 'It drops in spinning like a ball, squashes on landing and bounces twice.', Sports],
   ['fighting', 'It punches in with an impact flash behind it and a short shake.', Fighting],
-  ['driving', 'It zooms in from the left with speed lines and rocks to a stop.', Driving],
-  ['io', 'Little dots get pulled in and it grows as it swallows them.', Io],
-  ['horror', 'It fills a deeper red, flickers once, and a drop runs off its tip.', Horror],
+  ['driving', 'It comes up a road from the bottom left, growing as it nears, brakes in front of you and turns round once.', Driving],
+  ['io', 'Little dots get pulled in, it grows as it swallows them, then turns round once.', Io],
+  ['horror', 'It comes in deep red, flickers, a drop runs off its tip, and it warms back to pink.', Horror],
 ];
 
 function Option({ n, name, line, Anim, k }) {
