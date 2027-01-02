@@ -10,6 +10,7 @@
 //   anything else     A 404
 //   /header           The header effect on its own, for working on it
 //   /toasts           Every toast, for working on them (temporary)
+//   /like-lab         Like button animations to pick from (temporary)
 import { useSyncExternalStore } from 'react';
 
 const listeners = new Set();
@@ -46,6 +47,7 @@ export function parse(loc = window.location) {
   if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
   if (parts[0] === 'toasts') return { page: 'toasts' };
+  if (parts[0] === 'like-lab') return { page: 'like-lab' };
   if ((parts[0] === 'terms' || parts[0] === 'privacy' || parts[0] === 'contact') && !parts[1]) return { page: 'legal', doc: parts[0] };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
   return { page: 'missing' };

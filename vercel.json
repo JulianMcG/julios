@@ -103,11 +103,11 @@
   ],
   "rewrites": [
     {
-      "source": "/:page(search|terms|privacy|contact|dev|header|toasts)",
+      "source": "/:page(search|terms|privacy|contact|dev|header|toasts|like-lab)",
       "destination": "/index.html"
     },
     {
-      "source": "/:page(search|terms|privacy|contact|dev|header|toasts)/",
+      "source": "/:page(search|terms|privacy|contact|dev|header|toasts|like-lab)/",
       "destination": "/index.html"
     },
     {

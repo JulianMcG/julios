@@ -263,6 +263,7 @@ export default function seo() {
         'Disallow: /api/',
         'Disallow: /header',
         'Disallow: /toasts',
+        'Disallow: /like-lab',
         '',
         `Sitemap: ${SITE}/sitemap.xml`, '',
       ].join('\n'));
