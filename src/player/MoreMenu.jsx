@@ -4,7 +4,7 @@
 // problem. Info and Controls open as a page of their own, with a way back. Pause and
 // mute join the first group for games that can be paused and muted from here.
 // Controls shows the game's controls along the bottom again.
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
@@ -22,7 +22,8 @@ import { POP } from '../motion.js';
 // Liking, the way Threads and X do it: the outline heart gives way to a burst (a filled circle
 // that swells and hollows out into a ring), the filled heart springs up out of it a beat later
 // with a bouncy overshoot, and little pairs of coloured dots scatter outward and fade. Unliking
-// just settles the outline back in with a soft dip. Only when it's just been pressed.
+// just settles the outline back in with a soft dip. It plays off the press itself (`pop` counts
+// presses), so it can't miss one.
 const DOT_COLORS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'];
 const DOTS = DOT_COLORS.flatMap((color, i) => {
   const a = (i / DOT_COLORS.length) * Math.PI * 2 - Math.PI / 2;
@@ -31,10 +32,8 @@ const DOTS = DOT_COLORS.flatMap((color, i) => {
     { color, a: a + 0.32, size: 3, far: 16 },
   ];
 });
-function Heart({ on }) {
-  const was = useRef(on);
-  const [burst, setBurst] = useState(0);
-  useEffect(() => { if (on && !was.current) setBurst((n) => n + 1); was.current = on; }, [on]);
+function Heart({ on, pop }) {
+  const burst = pop;
   const popping = on && burst > 0;
   return (
     <span className="m-heart">
@@ -60,13 +59,18 @@ function Heart({ on }) {
   );
 }
 
-// the menu's corners are 18 and it's padded 6, so its rows' corners are 12
-const ROW_RADIUS = 12;
+// rows are only softly rounded; where a row meets one of the menu's corners (18, padded 6)
+// that corner follows the menu's at 12, as in the in-game search
+const ROW_RADIUS = 8;
+const EDGE = 12;
+const TOP_LEFT = { topLeft: EDGE, topRight: ROW_RADIUS, bottomRight: ROW_RADIUS, bottomLeft: ROW_RADIUS };
+const TOP = { topLeft: EDGE, topRight: EDGE, bottomRight: ROW_RADIUS, bottomLeft: ROW_RADIUS };
+const BOTTOM = { topLeft: ROW_RADIUS, topRight: ROW_RADIUS, bottomRight: EDGE, bottomLeft: EDGE };
 // icons at the site's usual stroke (1.8), a size up for desktop; `big` for the d-pad, which
 // draws smaller inside its box (the control pill sizes it up the same way)
-const Item = forwardRef(function Item({ icon, name, big, children, ...rest }, ref) {
+const Item = forwardRef(function Item({ icon, name, big, radius = ROW_RADIUS, children, ...rest }, ref) {
   return (
-    <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
+    <Squircle ref={ref} as="button" type="button" radius={radius} className="m-item" {...rest}>
       <Icon icon={icon} size={big ? 18 : 16} stroke={big ? 1.8 * 16 / 18 : 1.8} style={big ? { margin: '0 -1px' } : undefined} /><span className="lbl">{name}</span>{children}
     </Squircle>
   );
@@ -104,6 +108,7 @@ const SLIDE = {
 export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, filter, onRestart, onReport, reported, controls, onControls, onShowControls, onTour, startPage = null, onClose }) {
   const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
   const dir = useRef(1);
+  const [pop, setPop] = useState(0);   // heart presses, for its animation
   const setPage = (p) => { dir.current = p ? 1 : -1; setPageNow(p); };
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
@@ -129,9 +134,9 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={1.8} /><span className="lbl">{game.name}</span></div>
+              <Squircle radius={TOP} className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={1.8} /><span className="lbl">{game.name}</span></Squircle>
             ) : (
-              <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => setPage(null)}>
+              <Squircle as="button" type="button" radius={TOP} className="m-item m-back" onClick={() => setPage(null)}>
                 <Icon icon={ArrowLeft01Icon} size={16} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
               </Squircle>
             )}
@@ -148,21 +153,21 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
           <>
             {/* the game itself: a tap shows its info; the heart sits beside it */}
             <div className="m-game">
-              <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
+              <Squircle as="button" type="button" radius={TOP_LEFT} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
                 <Thumb game={game} size={32} />
                 <span className="m-game-text">
                   <span className="m-game-name lbl">{game.name}</span>
                   <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>
                 </span>
               </Squircle>
-              <Squircle as="button" radius={ROW_RADIUS} type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+              <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
-                  onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
+                  setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
-                <Heart on={favorite && signedIn} />
-              </Squircle>
+                <Heart on={favorite && signedIn} pop={pop} />
+              </button>
             </div>
             <div className="m-line" />
             {controls && <>
@@ -184,7 +189,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               </Item>
             )}
             <div className="m-line" />
-            <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a Problem'} className="m-item m-quiet" aria-disabled={reported || undefined}
+            <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a Problem'} className="m-item m-quiet" radius={BOTTOM} aria-disabled={reported || undefined}
               onClick={() => { if (!reported) onReport(); }} />
           </>
         )}

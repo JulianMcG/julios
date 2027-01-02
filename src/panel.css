@@ -243,15 +243,18 @@
 /* the ... menu's pages (the game's info and back): the menu springs to the new page's
    height while the pages slide across */
 /* compact, like a desktop menu: 32px rows at 14px with 16px icons, the game on top at 32px,
-   and the heart the same rounded square as the row beside it (not a circle) */
-.more-menu { transform-origin: calc(100% - 24px) -32px; }
-.player-side .more-menu { transform-origin: -32px calc(100% - 24px); }
+   and the heart in a circle as tall as that row, inset from the menu's edges just as the rows are */
+/* it sits a few pixels into the game, so it reads as over it rather than lined up with its edge */
+.more-menu { transform-origin: calc(100% - 24px) -38px; }
+.player .more-menu.menu-wrap { top: calc(100% + 16px); }
+.player-side .more-menu { transform-origin: -38px calc(100% - 24px); }
+.player .player-side .more-menu.menu-wrap { left: calc(100% + 16px); top: auto; }
 .more-menu .m-menu { width: 248px; background: var(--surface); }
 .more-menu .m-game { gap: 2px; }
 .more-menu .m-game-info { height: 48px; gap: 10px; padding: 0 8px; }
 .more-menu .m-game-name { font-size: 14px; }
 .more-menu .m-game-kinds { font-size: 12.5px; }
-.more-menu .m-fav { width: 40px; height: 48px; margin: 0; border-radius: 0; }
+.more-menu .m-fav { width: 48px; height: 48px; margin: 0; border-radius: 50%; }
 .more-menu .m-item { height: 32px; gap: 10px; padding: 0 10px; font-size: 14px; color: var(--text); }
 .more-menu .m-line { margin: 5px 10px; background: rgb(var(--ink) / 0.04); }
 .more-menu .m-page { font-size: 13.5px; color: rgb(var(--ink) / 0.72); }
@@ -260,11 +263,16 @@
    quieter words, its faint dividers and its 7% highlight */
 .m-shadow { position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
 .more-menu > svg { mix-blend-mode: plus-lighter; }
-.more-menu .m-item > svg { color: rgb(var(--ink) / 0.5); }
+/* icons in a solid grey (the see-through grey showed where strokes cross) */
+.more-menu { --m-icon: color-mix(in srgb, rgb(var(--ink)) 50%, var(--surface)); }
+.more-menu .m-item > svg { color: var(--m-icon); }
 .more-menu .m-game-kinds, .more-menu .m-kinds { color: rgb(var(--ink) / 0.45); }
-.more-menu .m-quiet, .more-menu .m-quiet > svg { color: rgb(var(--ink) / 0.5); }
+.more-menu .m-quiet, .more-menu .m-quiet > svg { color: var(--m-icon); }
 .more-menu .m-quiet:hover, .more-menu .m-quiet:hover > svg { color: var(--text); }
-.more-menu .m-fav { color: rgb(var(--ink) / 0.5); }
+.more-menu .m-fav { color: var(--m-icon); }
+/* greyed out by colour, not by fading, for the same reason */
+.more-menu .m-off { opacity: 1; color: color-mix(in srgb, var(--text) 38%, var(--surface)); }
+.more-menu .m-off > svg { color: color-mix(in srgb, rgb(var(--ink)) 20%, var(--surface)); }
 .more-menu .m-fav:hover { color: var(--text); }
 .more-menu .m-fav.on, .more-menu .m-fav.on:hover { color: #ff5c72; }
 .more-menu :is(.m-item, .m-game-info, .m-fav):not([aria-disabled], .m-title-only):hover { background: rgb(var(--ink) / 0.07); }
