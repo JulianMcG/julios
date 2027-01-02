@@ -36,8 +36,12 @@ function Body({ half, tone = PINK }) {
 }
 // drawn on a canvas twice the heart's size (the heart in its middle), so the bits that fly
 // out past the heart are never cut off
+// (the drawing itself sits in an inner 24 x 24 box, so every part turns and grows about the
+// point it names in the heart's own coordinates, its centre at 12, 12)
 const Svg = ({ size, children, style }) => (
-  <svg width={size * 2} height={size * 2} viewBox="-12 -12 48 48" style={{ display: 'block', margin: -size / 2, ...style }} aria-hidden="true">{children}</svg>
+  <svg width={size * 2} height={size * 2} viewBox="-12 -12 48 48" style={{ display: 'block', margin: -size / 2, ...style }} aria-hidden="true">
+    <svg x="0" y="0" width="24" height="24" viewBox="0 0 24 24" overflow="visible">{children}</svg>
+  </svg>
 );
 function Still({ size }) {
   const id = useKey();
