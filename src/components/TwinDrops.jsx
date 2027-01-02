@@ -2,7 +2,7 @@
 // it calmly spins to a stop with a little bounce, while a burst of confetti in the game's own
 // colours pops out, arcs, falls and fades into the background. Flat colours only; the depth comes
 // from the motion. Used by the heart in the game's … menu (and the /like-lab page).
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { animate } from 'motion/react';
 import { fromLab, toLab } from './GameCard.jsx';
 
@@ -101,12 +101,12 @@ export function makeConfetti() {
   const R = Math.random;
   const slots = Array.from({ length: PIECES }, (_, i) => i).sort(() => R() - 0.5);
   return slots.map((slot, i) => {
-    const a = ((slot + R() * 1.4 - 0.2) / PIECES) * Math.PI * 2;
+    const a = ((slot + 0.5 + (R() - 0.5) * 0.7) / PIECES) * Math.PI * 2;   // evenly round, each nudged a little
     const back = i % 3 === 1;   // about a third sit further back: slower, smaller, part-blended into the background
-    const speed = (55 + R() * 48) * (back ? 0.7 : 1);
+    const speed = (74 + R() * 30) * (back ? 0.7 : 1);
     return {
-      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - (14 + R() * 18),   // a harder kick, upward
-      x0: (R() - 0.5) * 6, y0: (R() - 0.5) * 5, shape: Math.floor(R() * 3),   // 0 dot, 1 bar, 2 square
+      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - (18 + R() * 10),   // a harder kick, upward
+      x0: (R() - 0.5) * 3, y0: (R() - 0.5) * 3, shape: Math.floor(R() * 3),   // 0 dot, 1 bar, 2 square
       spin: (R() - 0.5) * 900, tilt: R() * 180, wobble: R() * 6, life: 0.95 + R() * 0.3,
       back, haze: back ? 30 + R() * 20 : 0, size: back ? 0.78 : 0.9 + R() * 0.2, seed: R() * 1000,
     };
@@ -160,14 +160,25 @@ export function Confetti({ t, hue, set }) {
 export function TwinDrops({ size, k = 1, hue, fill = PINK, edge = 0 }) {
   const t = useClock(k, 1.3);
   const [set] = useState(makeConfetti);   // a new scatter for each tap
+  const cut = `td${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // the confetti is the tap's answer, right at the press; the turn follows a beat behind it
   const u = Math.max(0, t - 0.08);
   const turn = Math.PI * 2 * (1 - Math.exp(-7 * u) * (1 + 7 * u));   // eases to a stop, no overshoot
   const grow = 1 - 0.4 * Math.exp(-5 * t) * Math.cos(8 * t);        // a little past full size and back
+  const heart = (paint, line) => <g transform={sc(grow, 12, 20.5)}><Halves turn={turn} fill={paint} edge={line} /></g>;
+  // To keep the heart easy to read over the confetti, the confetti is cut away in a thin gap all
+  // round the heart (like a sticker's border, but see-through), so the two never touch. The gap
+  // follows the heart as it turns and grows.
   return (
     <Svg size={size}>
-      <Confetti t={t} hue={hue} set={set} />
-      <g transform={sc(grow, 12, 20.5)}><Halves turn={turn} fill={fill} edge={edge} /></g>
+      <defs>
+        <mask id={cut} maskUnits="userSpaceOnUse" x="-24" y="-24" width="72" height="72">
+          <rect x="-24" y="-24" width="72" height="72" fill="#fff" />
+          {heart('#000', edge + 3.2)}
+        </mask>
+      </defs>
+      <g mask={`url(#${cut})`}><Confetti t={t} hue={hue} set={set} /></g>
+      {heart(fill, edge)}
     </Svg>
   );
 }
