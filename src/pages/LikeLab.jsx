@@ -142,15 +142,15 @@ function Halves({ turn = 0, fill = PINK }) {
 const PALETTE = ['#ff5c72', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff8a5c', '#ff7ad1'];
 const rnd = (i, n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };   // steady "random"
 const CONFETTI = Array.from({ length: 26 }, (_, i) => {
-  const a = -Math.PI / 2 + (rnd(i, 1) - 0.5) * Math.PI * 1.55;   // mostly up and out
-  const speed = 30 + rnd(i, 2) * 22;
+  const a = (i / 26) * Math.PI * 2 + (rnd(i, 1) - 0.5) * 0.5;   // all the way round
+  const speed = 48 + rnd(i, 2) * 30;
   return {
-    c: PALETTE[i % PALETTE.length], vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+    c: PALETTE[i % PALETTE.length], vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 22,   // a harder kick, upward
     x0: (rnd(i, 3) - 0.5) * 5, y0: (rnd(i, 4) - 0.5) * 4, shape: i % 3,   // 0 dot, 1 bar, 2 square
     spin: (rnd(i, 5) - 0.5) * 900, tilt: rnd(i, 6) * 180, life: 0.95 + rnd(i, 7) * 0.3,
   };
 });
-const DRAG = 2.6, GRAVITY = 30;
+const DRAG = 4.2, GRAVITY = 34;   // bursts out fast, slows quickly, then falls
 // The confetti's colours, from the game's icon: its liveliest colour's hue, and a set of accents
 // that go with it (hues near it and near its opposite), each piece a slightly different one,
 // all bright enough to read on the dark menu. A grey icon gets the usual party colours.
@@ -176,7 +176,7 @@ function Confetti({ t, hue }) {
     const r = p.tilt + p.spin * t, flip = Math.abs(Math.cos(t * 9 + i));   // tumbling: turns and flips edge-on
     return (
       <g key={i} transform={`translate(${x} ${y}) rotate(${r}) scale(${pop} ${pop * (0.35 + 0.65 * flip)})`} opacity={fade}>
-        {(() => { const c = confettiColor(hue, i); return p.shape === 0 ? <circle r="0.85" fill={c} /> : p.shape === 1 ? <rect x="-0.55" y="-1.2" width="1.1" height="2.4" rx="0.3" fill={c} /> : <rect x="-0.8" y="-0.8" width="1.6" height="1.6" rx="0.25" fill={c} />; })()}
+        {(() => { const c = confettiColor(hue, i); return p.shape === 0 ? <circle r="1.35" fill={c} /> : p.shape === 1 ? <rect x="-0.9" y="-1.9" width="1.8" height="3.8" rx="0.45" fill={c} /> : <rect x="-1.25" y="-1.25" width="2.5" height="2.5" rx="0.4" fill={c} />; })()}
       </g>
     );
   });
