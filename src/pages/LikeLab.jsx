@@ -151,20 +151,27 @@ const CONFETTI = Array.from({ length: 26 }, (_, i) => {
   };
 });
 const DRAG = 4.2, GRAVITY = 34;   // bursts out fast, slows quickly, then falls
-// The confetti's colours, from the game's icon: its liveliest colour's hue, and a set of accents
-// that go with it (hues near it and near its opposite), each piece a slightly different one,
-// all bright enough to read on the dark menu. A grey icon gets the usual party colours.
+// The confetti's colours, from the game's icon (its two colours), each piece a slightly different
+// shade, all bright enough to read on the dark menu. A grey icon gets the usual party colours.
 const hex2rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-export function iconHue(game) {
-  const cs = (game?.color || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => toLab(hex2rgb(c)));
-  const best = cs.sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2]))[0];
-  return best && Math.hypot(best[1], best[2]) > 0.05 ? Math.atan2(best[2], best[1]) : null;
+// the icon's colours as hues, liveliest first (greys left out)
+export function iconHues(game) {
+  return (game?.color || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => toLab(hex2rgb(c)))
+    .filter((l) => Math.hypot(l[1], l[2]) > 0.04)
+    .sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2]))
+    .map((l) => Math.atan2(l[2], l[1]));
 }
-const ACCENTS = [0, 35, -35, 180, 150, -150, 70, -70];   // around the icon's hue and its opposite
-const confettiColor = (hue, i) => {
-  if (hue == null) return PALETTE[i % PALETTE.length];
-  const h = hue + ((ACCENTS[i % ACCENTS.length] + (rnd(i, 8) - 0.5) * 24) * Math.PI) / 180;
-  const L = 0.7 + rnd(i, 9) * 0.12, C = 0.13 + rnd(i, 10) * 0.05;
+export const iconHue = (game) => iconHues(game)[0] ?? null;
+// Most pieces sit right around the icon's main colour, some around its second colour, and a
+// few are its opposite for a spark of contrast; each is nudged a little in hue and lightness
+// so no two are the same.
+const confettiColor = (hues, i) => {
+  if (!hues || !hues.length) return PALETTE[i % PALETTE.length];
+  const [h1, h2 = h1 + 0.45] = hues;
+  const slot = i % 10;
+  const base = slot < 5 ? h1 : slot < 8 ? h2 : h1 + Math.PI;
+  const h = base + (rnd(i, 8) - 0.5) * 0.5;
+  const L = 0.66 + rnd(i, 9) * 0.18, C = 0.12 + rnd(i, 10) * 0.07;
   return `rgb(${fromLab([L, C * Math.cos(h), C * Math.sin(h)]).join(' ')})`;
 };
 function Confetti({ t, hue }) {
@@ -545,7 +552,7 @@ function Playground({ games, k }) {
         </div>
         {game && <p className="ll-picked">As {game.name}</p>}
       </div>
-      <Option name="" line="" Anim={TwinDrops} k={k} hue={game ? iconHue(game) : null} bare />
+      <Option key={game?.slug} name="" line="" Anim={TwinDrops} k={k} hue={game ? iconHues(game) : null} bare />
     </Squircle>
   );
 }
