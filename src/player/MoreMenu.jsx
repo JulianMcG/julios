@@ -69,7 +69,7 @@ function Heart({ on, pop }) {
 }
 
 // Restarting: the arrow winds up into a turn, becomes a spinner that whirls (blurred at speed)
-// while the game reloads, and slows back into the arrow, upright again.
+// (just a touch blurred at speed) while the game reloads, and slows back into the arrow, upright again.
 const TURN = { duration: 1.3, ease: [0.6, 0, 0.2, 1] };
 const SWAP = [0, 0.2, 0.32, 0.66, 0.82, 1];
 function RestartIcon({ run }) {
@@ -78,7 +78,7 @@ function RestartIcon({ run }) {
   return (
     <Fresh>
       <motion.span key={run} className="m-anim-icon" initial={go ? { rotate: 0, filter: 'blur(0px)' } : false}
-        animate={go ? { rotate: 1080, filter: ['blur(0px)', 'blur(0px)', 'blur(1.1px)', 'blur(1.1px)', 'blur(0px)', 'blur(0px)'] } : {}}
+        animate={go ? { rotate: 1080, filter: ['blur(0px)', 'blur(0px)', 'blur(0.35px)', 'blur(0.35px)', 'blur(0px)', 'blur(0px)'] } : {}}
         transition={{ rotate: TURN, filter: { duration: TURN.duration, times: SWAP } }}>
         <motion.span initial={{ opacity: 1 }} animate={go ? { opacity: [1, 1, 0, 0, 1, 1] } : { opacity: 1 }} transition={{ duration: TURN.duration, times: SWAP }}>
           <Icon icon={Refresh01Icon} size={16} stroke={1.8} />
@@ -91,18 +91,19 @@ function RestartIcon({ run }) {
   );
 }
 
-// Copying the link: its two links knock apart a hair and bounce back together.
+// Copying the link: the two links give a small hop, the second a beat behind the first, like a
+// short chain being lifted and set down.
 const [LINK_A, LINK_B] = Link01Icon.map(([, a]) => a.d);
-const KNOCK = { duration: 0.6, times: [0, 0.2, 0.5, 0.75, 1], ease: 'easeInOut' };
+const HOP = { duration: 0.5, times: [0, 0.3, 0.6, 0.8, 1], ease: 'easeOut' };
 function LinkIcon({ run }) {
   const calm = useReducedMotionConfig();
   const go = run > 0 && !calm;
-  const far = (k) => (go ? [0, 2.2 * k, -0.8 * k, 0.3 * k, 0] : 0);
+  const hop = go ? [0, -2.4, 0, -0.7, 0] : 0;   // (in the icon's 24-unit space, so about 1.5px at most)
   return (
     <Fresh>
       <svg className="m-anim-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-        <motion.path key={`a${run}`} d={LINK_A} initial={{ x: 0, y: 0 }} animate={{ x: far(-1), y: far(1) }} transition={KNOCK} />
-        <motion.path key={`b${run}`} d={LINK_B} initial={{ x: 0, y: 0 }} animate={{ x: far(1), y: far(-1) }} transition={KNOCK} />
+        <motion.path key={`a${run}`} d={LINK_A} initial={{ y: 0 }} animate={{ y: hop }} transition={HOP} />
+        <motion.path key={`b${run}`} d={LINK_B} initial={{ y: 0 }} animate={{ y: hop }} transition={{ ...HOP, delay: 0.06 }} />
       </svg>
     </Fresh>
   );
