@@ -57,7 +57,18 @@ export default function ForYou({ data }) {
   // (Trending moves every minute: it leaves out what's already in the row above, and the
   // rows under it leave out what Trending shows)
   const above = new Set(picks.map((r) => r.game.slug));
-  const live = trending.filter((g) => !above.has(g.slug));
+  // (topped up to 10 with the most played games of the week, so it never sits half empty)
+  const live = useMemo(() => {
+    const out = trending.filter((g) => !above.has(g.slug));
+    const all = stats?.games || {};
+    const more = Object.keys(all).sort((a, b) => (all[b][0] - all[a][0]) || (all[b][3] - all[a][3]))
+      .map((s) => data.bySlug[s]).filter((g) => g?.icon && g.slug !== EMULATOR && !g.slug.startsWith('emu-'));
+    for (const g of more) {
+      if (out.length >= 10) break;
+      if (!above.has(g.slug) && !out.includes(g)) out.push(g);
+    }
+    return out;
+  }, [trending, stats, data, picks]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowShown = new Set(live.length >= 4 ? live.map((g) => g.slug) : []);
   const get = (slugs) => slugs.map((s) => data.bySlug[s]).filter(Boolean);
   const recent = get(snap.history);
