@@ -32,6 +32,8 @@ const DOTS = DOT_COLORS.flatMap((color, i) => {
     { color, a: a + 0.32, size: 3, far: 16 },
   ];
 });
+// TEMPORARY: ?like-demo=slow plays it 12x slower, to check it frame by frame (removed next commit)
+const SLOW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('like-demo') === 'slow' ? 12 : 1;
 function Heart({ on, pop }) {
   const burst = pop;
   const popping = on && burst > 0;
@@ -40,19 +42,19 @@ function Heart({ on, pop }) {
       {popping && (
         <span key={burst} className="m-pop" aria-hidden="true">
           <motion.span className="m-ring" initial={{ scale: 0.2, borderWidth: 15, opacity: 1 }} animate={{ scale: 1, borderWidth: 0, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.36, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36, times: [0, 0.75, 1] } }} />
+            transition={{ duration: 0.36 * SLOW, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36 * SLOW, times: [0, 0.75, 1] } }} />
           {DOTS.map((d, i) => (
             <motion.span key={i} className="m-burst" style={{ width: d.size, height: d.size, margin: -d.size / 2, background: d.color }}
               initial={{ x: Math.cos(d.a) * 8, y: Math.sin(d.a) * 8, scale: 0, opacity: 1 }}
               animate={{ x: Math.cos(d.a) * d.far, y: Math.sin(d.a) * d.far, scale: [0, 1, 0], opacity: [1, 1, 0] }}
-              transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55, delay: 0.14, times: [0, 0.3, 1] } }} />
+              transition={{ duration: 0.55 * SLOW, delay: 0.14 * SLOW, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55 * SLOW, delay: 0.14 * SLOW, times: [0, 0.3, 1] } }} />
           ))}
         </span>
       )}
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
         initial={burst ? (on ? { scale: 0 } : { scale: 0.75 }) : false}
         animate={{ scale: 1 }}
-        transition={on ? { type: 'spring', stiffness: 460, damping: 11, delay: 0.16 } : { type: 'spring', stiffness: 600, damping: 22 }}>
+        transition={on ? { type: 'spring', stiffness: 460 / SLOW / SLOW, damping: 11 / SLOW, delay: 0.16 * SLOW } : { type: 'spring', stiffness: 600, damping: 22 }}>
         <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
     </span>
