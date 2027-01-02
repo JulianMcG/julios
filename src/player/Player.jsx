@@ -493,8 +493,9 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const again = useRef(null);
   useEffect(() => keepSandboxed(iframe.current, () => again.current()), []);
-  const restart = () => {
-    setMenu(false);
+  // (from the … menu, the menu stays open while it restarts)
+  const restart = (how) => {
+    if (!how?.keepMenu) setMenu(false);
     setPaused(false);
     if (!src) return;
     setLoaded(false);
@@ -735,7 +736,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
                   onFavorite={() => actions.toggleFavorite(counts)}
                   // your own games: the screen filter is a switch in here
                   filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
-                  onRestart={restart}
+                  onRestart={() => restart({ keepMenu: true })}
                   // a popup for saying what went wrong (optional), then it's sent
                   reported={reported}
                   onReport={() => { setMenu(false); setReporting(true); }}

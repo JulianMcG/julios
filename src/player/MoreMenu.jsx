@@ -5,9 +5,9 @@
 // mute join the first group for games that can be paused and muted from here.
 // Controls shows the game's controls along the bottom again.
 import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, PresenceContext, motion, useReducedMotionConfig } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { SIGN_UP } from '../components/Welcome.jsx';
@@ -24,6 +24,12 @@ import { POP } from '../motion.js';
 // with a bouncy overshoot, and little pairs of coloured dots scatter outward and fade. Unliking
 // just settles the outline back in with a soft dip. It plays off the press itself (`pop` counts
 // presses), so it can't miss one.
+//
+// The little animations inside the menu sit in `Fresh`: the menu's pages are in an
+// AnimatePresence that skips its first page's entrance, and that tells anything animated that
+// mounts later on that page to skip its start and jump to its end, which is why the like
+// animation never showed. Inside `Fresh` they play from the start.
+const Fresh = ({ children }) => <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
 const DOT_COLORS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'];
 const DOTS = DOT_COLORS.flatMap((color, i) => {
   const a = (i / DOT_COLORS.length) * Math.PI * 2 - Math.PI / 2;
@@ -33,9 +39,11 @@ const DOTS = DOT_COLORS.flatMap((color, i) => {
   ];
 });
 function Heart({ on, pop }) {
-  const burst = pop;
+  const calm = useReducedMotionConfig();
+  const burst = calm ? 0 : pop;
   const popping = on && burst > 0;
   return (
+    <Fresh>
     <span className="m-heart">
       {popping && (
         <span key={burst} className="m-pop" aria-hidden="true">
@@ -56,6 +64,47 @@ function Heart({ on, pop }) {
         <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
     </span>
+    </Fresh>
+  );
+}
+
+// Restarting: the arrow winds up into a turn, becomes a spinner that whirls (blurred at speed)
+// while the game reloads, and slows back into the arrow, upright again.
+const TURN = { duration: 1.3, ease: [0.6, 0, 0.2, 1] };
+const SWAP = [0, 0.2, 0.32, 0.66, 0.82, 1];
+function RestartIcon({ run }) {
+  const calm = useReducedMotionConfig();
+  const go = run > 0 && !calm;
+  return (
+    <Fresh>
+      <motion.span key={run} className="m-anim-icon" initial={go ? { rotate: 0, filter: 'blur(0px)' } : false}
+        animate={go ? { rotate: 1080, filter: ['blur(0px)', 'blur(0px)', 'blur(1.1px)', 'blur(1.1px)', 'blur(0px)', 'blur(0px)'] } : {}}
+        transition={{ rotate: TURN, filter: { duration: TURN.duration, times: SWAP } }}>
+        <motion.span initial={{ opacity: 1 }} animate={go ? { opacity: [1, 1, 0, 0, 1, 1] } : { opacity: 1 }} transition={{ duration: TURN.duration, times: SWAP }}>
+          <Icon icon={Refresh01Icon} size={16} stroke={1.8} />
+        </motion.span>
+        <motion.span initial={{ opacity: 0 }} animate={go ? { opacity: [0, 0, 1, 1, 0, 0] } : { opacity: 0 }} transition={{ duration: TURN.duration, times: SWAP }}>
+          <Icon icon={Loading03Icon} size={16} stroke={1.8} />
+        </motion.span>
+      </motion.span>
+    </Fresh>
+  );
+}
+
+// Copying the link: its two links knock apart a hair and bounce back together.
+const [LINK_A, LINK_B] = Link01Icon.map(([, a]) => a.d);
+const KNOCK = { duration: 0.6, times: [0, 0.2, 0.5, 0.75, 1], ease: 'easeInOut' };
+function LinkIcon({ run }) {
+  const calm = useReducedMotionConfig();
+  const go = run > 0 && !calm;
+  const far = (k) => (go ? [0, 2.2 * k, -0.8 * k, 0.3 * k, 0] : 0);
+  return (
+    <Fresh>
+      <svg className="m-anim-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <motion.path key={`a${run}`} d={LINK_A} initial={{ x: 0, y: 0 }} animate={{ x: far(-1), y: far(1) }} transition={KNOCK} />
+        <motion.path key={`b${run}`} d={LINK_B} initial={{ x: 0, y: 0 }} animate={{ x: far(1), y: far(-1) }} transition={KNOCK} />
+      </svg>
+    </Fresh>
   );
 }
 
@@ -68,10 +117,10 @@ const TOP = { topLeft: EDGE, topRight: EDGE, bottomRight: ROW_RADIUS, bottomLeft
 const BOTTOM = { topLeft: ROW_RADIUS, topRight: ROW_RADIUS, bottomRight: EDGE, bottomLeft: EDGE };
 // icons at the site's usual stroke (1.8), a size up for desktop; `big` for the d-pad, which
 // draws smaller inside its box (the control pill sizes it up the same way)
-const Item = forwardRef(function Item({ icon, name, big, radius = ROW_RADIUS, children, ...rest }, ref) {
+const Item = forwardRef(function Item({ icon, glyph, name, big, radius = ROW_RADIUS, children, ...rest }, ref) {
   return (
     <Squircle ref={ref} as="button" type="button" radius={radius} className="m-item" {...rest}>
-      <Icon icon={icon} size={big ? 18 : 16} stroke={big ? 1.8 * 16 / 18 : 1.8} style={big ? { margin: '0 -1px' } : undefined} /><span className="lbl">{name}</span>{children}
+      {glyph || <Icon icon={icon} size={big ? 18 : 16} stroke={big ? 1.8 * 16 / 18 : 1.8} style={big ? { margin: '0 -1px' } : undefined} />}<span className="lbl">{name}</span>{children}
     </Squircle>
   );
 });
@@ -109,6 +158,8 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
   const dir = useRef(1);
   const [pop, setPop] = useState(0);   // heart presses, for its animation
+  const [turns, setTurns] = useState(0);   // restarts, for the arrow's spin
+  const [copies, setCopies] = useState(0);   // copies, for the links' bounce
   const setPage = (p) => { dir.current = p ? 1 : -1; setPageNow(p); };
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
@@ -116,6 +167,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
+      setCopies((n) => n + 1);
       toast(Link01Icon, 'Link copied', { game, look: 'good' });
     } catch { toast(Link01Icon, 'Couldn’t copy the link', { game, look: 'bad' }); }
   };
@@ -174,11 +226,12 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
-            <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
+            {/* the menu stays open while the game restarts behind it */}
+            <Item glyph={<RestartIcon run={turns} />} name="Restart Game" onClick={() => { setTurns((n) => n + 1); onRestart(); }} />
             <Item icon={GamepadDirectionalIcon} big name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
               onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
-            <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
+            <Item glyph={<LinkIcon run={copies} />} name="Copy Link" onClick={copy} />
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
             {filter && <div className="m-line" />}

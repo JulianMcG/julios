@@ -254,7 +254,15 @@
 .more-menu .m-game-info { height: 48px; gap: 10px; padding: 0 8px; }
 .more-menu .m-game-name { font-size: 14px; }
 .more-menu .m-game-kinds { font-size: 12.5px; }
-.more-menu .m-fav { width: 48px; height: 48px; margin: 0; border-radius: 50%; }
+.more-menu .m-fav { position: relative; width: 48px; height: 48px; margin: 0; border-radius: 50%; }
+/* the heart's highlight is a smaller circle inside its (unchanged) 48px tap area */
+.more-menu .m-fav::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; }
+.more-menu .m-fav:hover::before { background: rgb(var(--ink) / 0.07); }
+.more-menu .m-fav .m-heart { z-index: 1; }
+/* the restart arrow and its spinner share a spot; so do the copy link's two links */
+.m-anim-icon { flex: none; display: grid; width: 16px; height: 16px; color: var(--m-icon); }
+.m-anim-icon > * { grid-area: 1 / 1; display: grid; }
+.more-menu .m-item > svg.m-anim-icon { overflow: visible; }
 .more-menu .m-item { height: 32px; gap: 10px; padding: 0 10px; font-size: 14px; color: var(--text); }
 .more-menu .m-line { margin: 5px 10px; background: rgb(var(--ink) / 0.04); }
 .more-menu .m-page { font-size: 13.5px; color: rgb(var(--ink) / 0.72); }
@@ -275,7 +283,8 @@
 .more-menu .m-off > svg { color: color-mix(in srgb, rgb(var(--ink)) 20%, var(--surface)); }
 .more-menu .m-fav:hover { color: var(--text); }
 .more-menu .m-fav.on, .more-menu .m-fav.on:hover { color: #ff5c72; }
-.more-menu :is(.m-item, .m-game-info, .m-fav):not([aria-disabled], .m-title-only):hover { background: rgb(var(--ink) / 0.07); }
+.more-menu :is(.m-item, .m-game-info):not([aria-disabled], .m-title-only):hover { background: rgb(var(--ink) / 0.07); }
+.more-menu .m-fav:hover { background: none; }
 /* the game dims behind it, as behind the in-game search */
 .menu-open .frame-inner { filter: brightness(0.42); }
 /* its highlights come and go at once under the pointer, with no fade either way */
