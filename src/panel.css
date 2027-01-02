@@ -302,16 +302,17 @@
 .menu-open .frame-inner { filter: brightness(0.42); }
 /* its highlights come and go at once under the pointer, with no fade either way */
 .more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
-/* Invite a Friend: your friends, each with Invite */
-.m-friends { display: flex; flex-direction: column; gap: 2px; margin: -2px -4px 0; }
-.m-friend { display: flex; align-items: center; gap: 10px; height: 40px; }
+/* Invite a Friend: your friends, each a row you tap to invite them */
+.m-friends { display: flex; flex-direction: column; margin: 0 -10px -8px; }
+.m-friend { width: 100%; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; text-align: left; color: var(--text); }
+.m-friend:not([aria-disabled]):hover { background: rgb(var(--ink) / 0.07); }
+.m-friend[aria-disabled] { cursor: default; }
 .m-friend .f-face { flex: none; }
 .m-friend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .m-friend-name { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-friend-state { font-size: 12px; color: rgb(var(--ink) / 0.45); white-space: nowrap; }
-.m-friend-btn { flex: none; height: 26px; padding: 0 11px; font-size: 12.5px; color: var(--text); background: rgb(var(--ink) / 0.1); }
-.m-friend-btn:hover:not(:disabled) { background: rgb(var(--ink) / 0.16); }
-.m-friend-btn:disabled { color: rgb(var(--ink) / 0.5); background: rgb(var(--ink) / 0.06); cursor: default; }
+.m-friend-act { flex: none; font-size: 12.5px; color: var(--text); }
+.m-friend-act.done { color: rgb(var(--ink) / 0.45); }
 .m-none { margin: 4px 0 2px; }
 .m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */
 .m-slide { width: 100%; }

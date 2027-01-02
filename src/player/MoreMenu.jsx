@@ -122,38 +122,36 @@ const Item = forwardRef(function Item({ icon, glyph, name, big, radius = ROW_RAD
     </Squircle>
   );
 });
-// Inviting a friend: your friends list, online first, with the same Invite their profile has
-// (for friends who are online and not already in this game): it sends them the invite to this
-// game, which shows in their notifications with a Play button, and then reads Invited (or
-// what went wrong)
+// Inviting a friend: your friends list, online first. Tapping a friend sends them the same
+// invite their profile's Invite button does: it shows in their notifications with a Play
+// button (right away if they're online, or when they're next on). The row then reads Invited,
+// or what went wrong. Someone already playing this game can't be invited to it.
 function Friends({ game }) {
   const { friends } = useFriends();
-  const [note, setNote] = useState({});   // name -> 'Invited' or what went wrong
+  const [note, setNote] = useState({});   // name -> 'Inviting' | 'Invited' | what went wrong
   useEffect(() => watch(), []);   // (keeps who's online fresh while it's open)
   const list = [...friends].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
   const send = async (name) => {
-    setNote((n) => ({ ...n, [name]: '…' }));
+    setNote((n) => ({ ...n, [name]: 'Inviting' }));
     const said = await invite(name) || 'Invited';
     setNote((n) => ({ ...n, [name]: said }));
   };
   if (!list.length) return <p className="m-none">No friends yet. Add friends from your profile, then invite them to games here.</p>;
   return (
     <div className="m-friends">
-      {list.map((p) => {
-        const here = p.online && p.game === game.slug;
+      {list.map((p, i) => {
+        const here = p.online && p.game === game.slug, said = note[p.name];
+        const last = i === list.length - 1;
         return (
-          <div key={p.name} className="m-friend">
+          <Squircle key={p.name} as="button" type="button" radius={last ? BOTTOM : ROW_RADIUS} className="m-friend"
+            aria-disabled={here || !!said || undefined} onClick={() => { if (!here && !said) send(p.name); }}>
             <Face p={p} size={28} on={p.online} />
             <span className="m-friend-text">
               <span className="m-friend-name lbl"><Name name={p.name} /></span>
               <span className="m-friend-state lbl">{here ? 'Playing this now' : p.online ? 'Online' : 'Offline'}</span>
             </span>
-            {p.online && !here && (
-              <Squircle as="button" type="button" radius={8} className="m-friend-btn" disabled={!!note[p.name]} onClick={() => send(p.name)}>
-                {note[p.name] || 'Invite'}
-              </Squircle>
-            )}
-          </div>
+            {!here && <span className={`m-friend-act${said ? ' done' : ''}`}>{said || 'Invite'}</span>}
+          </Squircle>
         );
       })}
     </div>
