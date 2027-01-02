@@ -1047,7 +1047,7 @@
 .p-amb-side { position: absolute; left: 0; top: 0; bottom: 0; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 12px; }
 .p-amb-tabs { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 38px; padding: 11px 0; border-radius: 19px; background: #1a1a20; box-shadow: inset 0 0 0 1px #202228; color: rgb(255 255 255 / 0.6); transition: background 0.6s ease, box-shadow 0.6s ease; }
 .p-amb.on .p-amb-tabs { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05); }
-.p-row .p-knob > .p-knob-in { background: none; }
+.p-knob > .p-knob-in { background: none; }   /* (only its inner pill is white: wherever the switch sits) */
 
 /* the (i) after a setting's name, and the tip it shows */
 .p-tip { display: inline-grid; place-items: center; vertical-align: -2px; margin-left: 8px; color: var(--muted); cursor: help; transition: color 0.15s; }

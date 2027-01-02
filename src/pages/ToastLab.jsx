@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FavouriteIcon, Flag02Icon, Link01Icon } from '@hugeicons/core-free-icons';
 import { toast, ToastCard } from '../components/Toast.jsx';
 import { openFriend } from '../friends.js';
+import Switch from '../components/Switch.jsx';
 
 export default function ToastLab({ data }) {
   const [light, setLight] = useState(document.documentElement.dataset.theme === 'light');
@@ -36,6 +37,7 @@ export default function ToastLab({ data }) {
   const playAll = () => flat.forEach(([, icon, text, more], i) => setTimeout(() => toast(icon, text, more), i * 1400));
   const flip = () => { const l = !light; document.documentElement.dataset.theme = l ? 'light' : 'dark'; setLight(l); };
 
+  const [sw, setSw] = useState(true);
   return (
     <div className="tl">
       <header className="tl-head">
@@ -48,6 +50,11 @@ export default function ToastLab({ data }) {
           <button className="tl-btn main" onClick={playAll}>Play all</button>
         </div>
       </header>
+      {/* (for checking the switch outside the settings panel: small as in the game menu, and big) */}
+      <div className="tl-switches" style={{ display: 'flex', gap: 24, alignItems: 'center', margin: '24px 0' }} aria-label="Switches">
+        <button type="button" role="switch" aria-checked={sw} onClick={() => setSw(!sw)} style={{ display: 'flex' }}><Switch small on={sw} onChange={setSw} /></button>
+        <button type="button" role="switch" aria-checked={sw} onClick={() => setSw(!sw)} style={{ display: 'flex' }}><Switch on={sw} onChange={setSw} /></button>
+      </div>
       {all.map(({ group, items }) => (
         <section key={group} className="tl-group">
           <h2>{group}</h2>
