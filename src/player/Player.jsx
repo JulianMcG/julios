@@ -736,6 +736,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
                   onFavorite={() => actions.toggleFavorite(counts)}
                   // your own games: the screen filter is a switch in here
                   filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
+                  emu={!!consoleGame}
                   onRestart={() => restart({ keepMenu: true })}
                   // a popup for saying what went wrong (optional), then it's sent
                   reported={reported}
@@ -747,7 +748,7 @@ export default function Player({ game, fromRect, from, swap, direct, onClosed, o
                   // and a way to see the walkthrough again
                   onTour={game.emulation ? () => { setMenu(false); setTour(true); } : undefined}
                   // pause and mute move into this menu only when the sidebar has no room for them
-                  controls={canControl && !onBar ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: canMute ? toggleMute : null } : null}
+                  controls={canControl && !onBar ? { paused, muted, onPause: togglePause, onMute: canMute ? toggleMute : null } : null}
                 />
               )}
             </AnimatePresence>

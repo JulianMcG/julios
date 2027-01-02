@@ -7,8 +7,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, PresenceContext, motion, useReducedMotionConfig } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon, UserAdd01Icon,
-  VolumeHighIcon, VolumeOffIcon,
+  ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, Refresh01Icon, Tick02Icon, Tv01Icon, UserAdd01Icon,
 } from '@hugeicons/core-free-icons';
 import { SIGN_UP } from '../components/Welcome.jsx';
 import { Face } from '../components/Friends.jsx';
@@ -20,6 +19,8 @@ import Controls from './Controls.jsx';
 import { label } from '../data.js';
 import { Thumb } from '../components/GameCard.jsx';
 import { POP } from '../motion.js';
+import Switch from '../components/Switch.jsx';
+import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { TwinDrops, TWIN_DROPS_LENGTH, iconHues } from '../components/TwinDrops.jsx';
 
 // Liking, the way Threads and X do it: the outline heart gives way to a burst (a filled circle
@@ -150,11 +151,6 @@ function Friends({ game }) {
   );
 }
 
-const Switch = ({ on }) => (
-  <Squircle as="span" radius={11} className={`p-switch small${on ? ' on' : ''}`} aria-hidden="true">
-    <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
-  </Squircle>
-);
 
 // Going to the game's info and back: the pages slide across (forward to the info, back to
 // the menu) while the menu springs to the new page's height. With Reduce motion they only fade.
@@ -180,7 +176,7 @@ const SLIDE = {
   out: (d) => ({ opacity: 0, x: -24 * d }),
 };
 
-export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, filter, onRestart, onReport, reported, controls, onControls, onShowControls, onTour, startPage = null, onClose }) {
+export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, filter, onRestart, onReport, reported, controls, onControls, onShowControls, onTour, emu = false, startPage = null, onClose }) {
   const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
   const dir = useRef(1);
   const [pop, setPop] = useState(0);   // heart presses, for its animation
@@ -258,23 +254,25 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
             </div>
             <div className="m-line" />
             {controls && <>
-              <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
-              {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
+              {/* the same animated icons as on the game bar; the menu stays open */}
+              <Item glyph={<span className="m-anim-icon"><PlayPauseIcon paused={controls.paused} size={16} /></span>} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
+              {controls.onMute && <Item glyph={<span className="m-anim-icon"><MuteIcon muted={controls.muted} size={16} /></span>} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             {/* the menu stays open while the game restarts behind it */}
             <Item glyph={<RestartIcon run={armed.turn ? turns : 0} />} name="Restart Game" onClick={() => { arm('turn'); setTurns((n) => n + 1); onRestart(); }} />
-            <Item icon={GamepadDirectionalIcon} big name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
+            {/* (your own emulated games have Controls on the game bar already, and nothing to share) */}
+            {!emu && <Item icon={GamepadDirectionalIcon} big name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
-              onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
-            <Item glyph={<LinkIcon run={armed.copy ? copies : 0} />} name="Copy Link" onClick={copy} />
-            <Item icon={UserAdd01Icon} name="Invite a Friend" onClick={inviteFriend} />
+              onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />}
+            {!emu && <Item glyph={<LinkIcon run={armed.copy ? copies : 0} />} name="Copy Link" onClick={copy} />}
+            {!emu && <Item icon={UserAdd01Icon} name="Invite a Friend" onClick={inviteFriend} />}
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
             {filter && <div className="m-line" />}
             {filter && (
-              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen Filter' : `${filter.name} Look`} role="switch" aria-checked={filter.on}
+              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen Filter' : `${filter.name} Filter`} role="switch" aria-checked={filter.on}
                 aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
-                <Switch on={filter.on} />
+                <Switch small on={filter.on} onChange={(v) => { if (filter.ready && v !== filter.on) filter.onToggle(); }} />
               </Item>
             )}
             <div className="m-line" />

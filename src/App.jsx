@@ -27,6 +27,7 @@ const Dev = lazy(() => import('./pages/Dev.jsx'));
 const HeaderLab = lazy(() => import('./pages/HeaderLab.jsx'));
 const ToastLab = lazy(() => import('./pages/ToastLab.jsx'));
 const LikeLab = lazy(() => import('./pages/LikeLab.jsx'));
+const LikeMath = lazy(() => import('./pages/LikeMath.jsx'));
 
 
 export default function App() {
@@ -171,6 +172,7 @@ export default function App() {
   if (!data) return <div className="boot" />;
   if (route.page === 'header') return <Suspense fallback={null}><HeaderLab data={data} /></Suspense>;
   if (route.page === 'like-lab') return <Suspense fallback={null}><LikeLab /></Suspense>;
+  if (route.page === 'like-math') return <Suspense fallback={null}><LikeMath /></Suspense>;
   if (route.page === 'toasts') return <Suspense fallback={null}><ToastLab data={data} /><Toasts /></Suspense>;
 
   return (

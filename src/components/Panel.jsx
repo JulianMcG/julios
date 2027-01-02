@@ -3,9 +3,10 @@
 // along the top, and one plain page of settings under it at a time.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { InformationCircleIcon, Cancel01Icon, ImageUpload01Icon, Camera01Icon, PencilEdit02Icon, Tick02Icon, SourceCodeIcon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { Avatar, AvatarImg, Icon, Logo, LogoMark, Name, Squircle } from './ui.jsx';
+import Switch from './Switch.jsx';
 import { SEARCH_STROKE, SearchIcon, even, navItems } from './Nav.jsx';
 import Week, { thisWeek } from './Week.jsx';
 import Friends, { FriendPage, usePlay } from './Friends.jsx';
@@ -20,7 +21,7 @@ import { navigate } from '../router.js';
 import { DEVS, MAX_NAME, MIN_PASSWORD, NAME_RULE, RENAMES, RENAME_DAYS, VERIFIED, nameProblem, passwordProblem } from '../names.js';
 import { changeName, changePassword, claimName, deleteAccount, dropClaim, leave, signIn, signUp, useAccount, withGoogle } from '../account.js';
 import { PREVIEW, startDemo } from '../demo.js';
-import { GlidePills, LEAN, LIFT, PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
+import { GlidePills, PillFill, useIconMask, usePillGlide } from './PillGlide.jsx';
 import { TAB_ICONS } from './tabIcons.js';
 
 const TABS = [
@@ -107,63 +108,12 @@ function Go({ name, note, tip, to, onClose }) {
   );
 }
 
-// A switch with the nav bar's feel: press it and the knob lifts a little; keep holding and
-// slide, and the knob leans after your finger and crosses over when you pass the middle
-// (the green comes and goes with it). Letting go keeps where it is; a plain tap flips it.
+// a row with the site's switch (Switch.jsx): a tap anywhere on it flips it
 function Toggle({ name, note, tip, on, onChange }) {
-  const box = useRef(null);
-  const press = useRef(null);       // { id, x, moved }
-  const skip = useRef(false);       // the click after a press is already handled
-  const [held, setHeld] = useState(null);
-  const [down, setDown] = useState(false);
-  const calm = useStore((st) => st.calm);
-  const still = useReducedMotion() || calm;
-  const raw = useMotionValue(0);
-  const lean = useSpring(raw, { stiffness: 700, damping: 45 });
-  const shown = held ?? !!on;
-  const end = (keep) => {
-    const p = press.current;
-    press.current = null;
-    setDown(false);
-    raw.set(0);
-    if (!p) return;
-    skip.current = true;
-    setTimeout(() => { skip.current = false; }, 400);
-    if (keep && p.moved) { if (held !== null && held !== !!on) onChange(held); }
-    else if (keep) onChange(!on);
-    setHeld(null);
-  };
-  const move = (e) => {
-    const p = press.current;
-    if (!p || e.pointerId !== p.id) return;
-    if (Math.abs(e.clientX - p.x) > 3) p.moved = true;
-    if (!p.moved) return;
-    const r = box.current.getBoundingClientRect();
-    const right = e.clientX > r.left + r.width / 2;
-    setHeld(right);
-    const knob = right ? r.right - 3 - 17.5 : r.left + 3 + 17.5;
-    raw.set(still ? 0 : Math.max(-6, Math.min(6, (e.clientX - knob) * LEAN)));
-  };
   return (
-    <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => { if (!skip.current) onChange(!on); }}>
+    <button type="button" role="switch" aria-checked={!!on} className="p-row" onClick={() => onChange(!on)}>
       <Words name={name} note={note} tip={tip} />
-      <Squircle as="span" ref={box} radius={14} className={`p-switch${shown ? ' on' : ''}`} aria-hidden="true"
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          press.current = { id: e.pointerId, x: e.clientX, moved: false };
-          setDown(true);
-          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* (a tap still works) */ }
-        }}
-        onPointerMove={move}
-        onPointerUp={(e) => { if (press.current?.id === e.pointerId) end(true); }}
-        onPointerCancel={(e) => { if (press.current?.id === e.pointerId) end(false); }}
-        onLostPointerCapture={(e) => { if (press.current?.id === e.pointerId) end(true); }}>
-        <motion.span className="p-knob" initial={false} animate={{ x: shown ? 19 : 0 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}>
-          <motion.span className="p-knob-in" style={{ x: lean }} animate={{ scale: down && !still ? LIFT + 0.06 : 1 }} transition={{ type: 'spring', stiffness: 520, damping: 30 }}>
-            <Squircle as="span" radius={11} />
-          </motion.span>
-        </motion.span>
-      </Squircle>
+      <Switch on={on} onChange={onChange} />
     </button>
   );
 }

@@ -50,6 +50,7 @@ export function parse(loc = window.location) {
   // test pages: on previews only, never on julios.games itself
   if (parts[0] === 'toasts' && !LIVE) return { page: 'toasts' };
   if (parts[0] === 'like-lab' && !LIVE) return { page: 'like-lab' };
+  if (parts[0] === 'like-math' && !LIVE) return { page: 'like-math' };
   if ((parts[0] === 'terms' || parts[0] === 'privacy' || parts[0] === 'contact') && !parts[1]) return { page: 'legal', doc: parts[0] };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
   return { page: 'missing' };
