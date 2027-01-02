@@ -40,7 +40,7 @@ function since(secs) {
   return d < 60 ? ago(w, 'week') : 'A while ago';
 }
 
-function Face({ p, size = 44, on = false }) {
+export function Face({ p, size = 44, on = false }) {
   const own = p.avatar?.own ? `/api/picture?u=${encodeURIComponent(p.name)}&v=${p.avatar.own}` : null;
   return (
     <span className={`f-face${on ? ' on' : ''}`} data-face={p.name} style={{ width: size, height: size, '--o': `${size * 0.146}px`, '--d': `${Math.round(size * 0.15 + 4.5)}px`, '--gap': `${size > 60 ? 4 : 2.5}px` }}>

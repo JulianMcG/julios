@@ -244,11 +244,11 @@
    height while the pages slide across */
 /* compact, like a desktop menu: 32px rows at 14px with 16px icons, the game on top at 32px,
    and the heart in a circle as tall as that row, inset from the menu's edges just as the rows are */
-/* it sits a few pixels into the game, so it reads as over it rather than lined up with its edge */
-.more-menu { transform-origin: calc(100% - 24px) -38px; }
-.player .more-menu.menu-wrap { top: calc(100% + 16px); }
-.player-side .more-menu { transform-origin: -38px calc(100% - 24px); }
-.player .player-side .more-menu.menu-wrap { left: calc(100% + 16px); top: auto; }
+/* it opens at the notifications' height: 12px under its button (14px beside it in the sidebar) */
+.more-menu { transform-origin: calc(100% - 22px) -34px; }
+.player .more-menu.menu-wrap { top: calc(100% + 12px); }
+.player-side .more-menu { transform-origin: -36px calc(100% - 22px); }
+.player .player-side .more-menu.menu-wrap { left: calc(100% + 14px); top: auto; }
 .more-menu .m-menu { width: 248px; background: var(--surface); }
 .more-menu .m-game { gap: 2px; }
 .more-menu .m-game-info { height: 48px; gap: 10px; padding: 0 8px; }
@@ -289,6 +289,16 @@
 .menu-open .frame-inner { filter: brightness(0.42); }
 /* its highlights come and go at once under the pointer, with no fade either way */
 .more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
+/* Invite a Friend: your friends, each with Invite */
+.m-friends { display: flex; flex-direction: column; gap: 2px; margin: -2px -4px 0; }
+.m-friend { display: flex; align-items: center; gap: 10px; height: 40px; }
+.m-friend .f-face { flex: none; }
+.m-friend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.m-friend-name { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-friend-state { font-size: 12px; color: rgb(var(--ink) / 0.45); white-space: nowrap; }
+.m-friend-btn { flex: none; height: 26px; padding: 0 11px; font-size: 12.5px; color: var(--text); background: rgb(var(--ink) / 0.1); }
+.m-friend-btn:hover:not(:disabled) { background: rgb(var(--ink) / 0.16); }
+.m-friend-btn:disabled { color: rgb(var(--ink) / 0.5); background: rgb(var(--ink) / 0.06); cursor: default; }
 .m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */
 .m-slide { width: 100%; }
 

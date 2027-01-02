@@ -4,15 +4,17 @@
 // problem. Info and Controls open as a page of their own, with a way back. Pause and
 // mute join the first group for games that can be paused and muted from here.
 // Controls shows the game's controls along the bottom again.
-import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, PresenceContext, motion, useReducedMotionConfig } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
+  ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon, UserAdd01Icon,
   VolumeHighIcon, VolumeOffIcon,
 } from '@hugeicons/core-free-icons';
 import { SIGN_UP } from '../components/Welcome.jsx';
+import { Face } from '../components/Friends.jsx';
+import { invite, useFriends, watch } from '../friends.js';
 import { toast } from '../components/Toast.jsx';
-import { Icon, Squircle } from '../components/ui.jsx';
+import { Icon, Name, Squircle } from '../components/ui.jsx';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import { label } from '../data.js';
@@ -125,6 +127,42 @@ const Item = forwardRef(function Item({ icon, glyph, name, big, radius = ROW_RAD
     </Squircle>
   );
 });
+// Inviting a friend: your friends (online first), each with Invite, which sends them the
+// invite to this game that their notifications show, with a Play button
+function Friends({ game }) {
+  const { friends } = useFriends();
+  const [sent, setSent] = useState({});   // name -> 'Sending' | 'Invited'
+  useEffect(() => watch(), []);   // (keeps who's online fresh while it's open)
+  const list = [...friends].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
+  const send = async (name) => {
+    setSent((s) => ({ ...s, [name]: 'Sending' }));
+    const wrong = await invite(name);
+    setSent((s) => ({ ...s, [name]: wrong ? undefined : 'Invited' }));
+    if (wrong) toast(UserAdd01Icon, wrong, { game, look: 'bad' });
+  };
+  return (
+    <div className="m-friends">
+      {list.map((p) => {
+        const here = p.online && p.game === game.slug;
+        return (
+          <div key={p.name} className="m-friend">
+            <Face p={p} size={28} on={p.online} />
+            <span className="m-friend-text">
+              <span className="m-friend-name lbl"><Name name={p.name} /></span>
+              <span className="m-friend-state lbl">{here ? 'Playing this now' : p.online ? 'Online' : 'Offline'}</span>
+            </span>
+            {!here && (
+              <Squircle as="button" type="button" radius={8} className="m-friend-btn" disabled={!!sent[p.name]} onClick={() => send(p.name)}>
+                {sent[p.name] || 'Invite'}
+              </Squircle>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 const Switch = ({ on }) => (
   <Squircle as="span" radius={11} className={`p-switch small${on ? ' on' : ''}`} aria-hidden="true">
     <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
@@ -165,6 +203,19 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
   const noControls = !onControls && !onShowControls;
+  const { friends } = useFriends();
+  const link = () => `${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`;
+  // with friends on Julio's, pick who to invite; otherwise share the game's link (the share
+  // sheet where there is one, or copied)
+  const inviteFriend = async () => {
+    if (signedIn && friends.length) { setPage('invite'); return; }
+    if (navigator.share) {
+      try { await navigator.share({ title: `${game.name} on Julio's`, text: `Play ${game.name} with me on Julio's`, url: link() }); } catch { /* closed */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(link()); toast(UserAdd01Icon, 'Link copied. Send it to a friend', { game, look: 'good' }); }
+    catch { toast(UserAdd01Icon, 'Couldn’t copy the link', { game, look: 'bad' }); }
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
@@ -190,11 +241,11 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               <Squircle radius={TOP} className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={1.8} /><span className="lbl">{game.name}</span></Squircle>
             ) : (
               <Squircle as="button" type="button" radius={TOP} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={16} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+                <Icon icon={ArrowLeft01Icon} size={16} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : page === 'invite' ? 'Invite a Friend' : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
-              {page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>) : (
+              {page === 'invite' ? <Friends game={game} /> : page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>) : (
                 <>
                   <div className="m-kinds">{game.categories.map(label).join(', ')}</div>
                   <p>{game.description || 'Nothing written about this game yet.'}</p>
@@ -233,6 +284,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
               onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
             <Item glyph={<LinkIcon run={copies} />} name="Copy Link" onClick={copy} />
+            <Item icon={UserAdd01Icon} name="Invite a Friend" onClick={inviteFriend} />
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
             {filter && <div className="m-line" />}
