@@ -73,26 +73,18 @@ function Heart({ on, pop }) {
   );
 }
 
-// Restarting: the arrow winds up into a turn, becomes a spinner that whirls (blurred at speed)
-// (just a touch blurred at speed) while the game reloads, and slows back into the arrow, upright again.
-const TURN = { duration: 1.3, ease: [0.6, 0, 0.2, 1] };
-const SWAP = [0, 0.2, 0.32, 0.66, 0.82, 1];
+// Restarting: the arrow winds up into a turn, becomes a spinner that whirls (a touch blurred at
+// speed) while the game reloads, and slows back into the arrow, upright again. Done in CSS
+// (m-turn in panel.css) so it runs off the main thread and stays smooth while the game reloads;
+// two turns, so the spinner's eight spokes never move fast enough to seem to stutter.
 function RestartIcon({ run }) {
   const calm = useReducedMotionConfig();
   const go = run > 0 && !calm;
   return (
-    <Fresh>
-      <motion.span key={run} className="m-anim-icon" initial={go ? { rotate: 0, filter: 'blur(0px)' } : false}
-        animate={go ? { rotate: 1080, filter: ['blur(0px)', 'blur(0px)', 'blur(0.35px)', 'blur(0.35px)', 'blur(0px)', 'blur(0px)'] } : {}}
-        transition={{ rotate: TURN, filter: { duration: TURN.duration, times: SWAP } }}>
-        <motion.span initial={{ opacity: 1 }} animate={go ? { opacity: [1, 1, 0, 0, 1, 1] } : { opacity: 1 }} transition={{ duration: TURN.duration, times: SWAP }}>
-          <Icon icon={Refresh01Icon} size={16} stroke={weight(16)} />
-        </motion.span>
-        <motion.span initial={{ opacity: 0 }} animate={go ? { opacity: [0, 0, 1, 1, 0, 0] } : { opacity: 0 }} transition={{ duration: TURN.duration, times: SWAP }}>
-          <Icon icon={Loading03Icon} size={16} stroke={weight(16)} />
-        </motion.span>
-      </motion.span>
-    </Fresh>
+    <span key={run} className={`m-anim-icon${go ? ' m-turn' : ''}`}>
+      <span className="m-turn-a"><Icon icon={Refresh01Icon} size={16} stroke={weight(16)} /></span>
+      <span className="m-turn-b"><Icon icon={Loading03Icon} size={16} stroke={weight(16)} /></span>
+    </span>
   );
 }
 

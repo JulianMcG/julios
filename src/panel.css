@@ -263,6 +263,19 @@
 .m-anim-icon { flex: none; display: grid; width: 16px; height: 16px; color: var(--m-icon); }
 .m-anim-icon > * { grid-area: 1 / 1; display: grid; }
 .more-menu .m-item > svg.m-anim-icon { overflow: visible; }
+.m-turn-b { opacity: 0; }
+.m-turn { animation: m-turn 1.5s cubic-bezier(0.45, 0, 0.25, 1); will-change: transform, filter; }
+.m-turn .m-turn-a { animation: m-turn-a 1.5s linear; }
+.m-turn .m-turn-b { animation: m-turn-b 1.5s linear; }
+@keyframes m-turn {
+  0% { transform: rotate(0deg); filter: blur(0); }
+  30% { filter: blur(0); }
+  45%, 60% { filter: blur(0.3px); }
+  75% { filter: blur(0); }
+  100% { transform: rotate(720deg); filter: blur(0); }
+}
+@keyframes m-turn-a { 0%, 22% { opacity: 1; } 36%, 66% { opacity: 0; } 82%, 100% { opacity: 1; } }
+@keyframes m-turn-b { 0%, 22% { opacity: 0; } 36%, 66% { opacity: 1; } 82%, 100% { opacity: 0; } }
 .more-menu .m-item { height: 32px; gap: 10px; padding: 0 10px; font-size: 14px; color: var(--text); }
 .more-menu .m-line { margin: 5px 10px; background: rgb(var(--ink) / 0.04); }
 .more-menu .m-page { font-size: 13.5px; color: rgb(var(--ink) / 0.72); }
