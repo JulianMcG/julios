@@ -4,90 +4,227 @@
 // problem. Info and Controls open as a page of their own, with a way back. Pause and
 // mute join the first group for games that can be paused and muted from here.
 // Controls shows the game's controls along the bottom again.
-import { forwardRef, useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, PresenceContext, motion, useReducedMotionConfig } from 'motion/react';
 import {
-  ArrowLeft01Icon, FavouriteIcon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, KeyboardIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon,
-  VolumeHighIcon, VolumeOffIcon,
+  ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, Refresh01Icon, Tick02Icon, Tv01Icon, UserAdd01Icon,
 } from '@hugeicons/core-free-icons';
+import { SIGN_UP } from '../components/Welcome.jsx';
+import { Face } from '../components/Friends.jsx';
+import { invite, useFriends, watch } from '../friends.js';
 import { toast } from '../components/Toast.jsx';
-import { Icon, Squircle } from '../components/ui.jsx';
+import { Icon, Name, Squircle } from '../components/ui.jsx';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import { label } from '../data.js';
 import { Thumb } from '../components/GameCard.jsx';
+import { POP } from '../motion.js';
+import Switch from '../components/Switch.jsx';
+import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
+import { TwinDrops, TWIN_DROPS_LENGTH, iconHues } from '../components/TwinDrops.jsx';
 
-// pops and throws off a few sparks, but only when it's just been pressed
-function Heart({ on }) {
-  const was = useRef(on);
-  const [burst, setBurst] = useState(0);
-  useEffect(() => { if (on && !was.current) setBurst((n) => n + 1); was.current = on; }, [on]);
+// Liking, the way Threads and X do it: the outline heart gives way to a burst (a filled circle
+// that swells and hollows out into a ring), the filled heart springs up out of it a beat later
+// with a bouncy overshoot, and little pairs of coloured dots scatter outward and fade. Unliking
+// just settles the outline back in with a soft dip. It plays off the press itself (`pop` counts
+// presses), so it can't miss one.
+//
+// The little animations inside the menu sit in `Fresh`: the menu's pages are in an
+// AnimatePresence that skips its first page's entrance, and that tells anything animated that
+// mounts later on that page to skip its start and jump to its end, which is why the like
+// animation never showed. Inside `Fresh` they play from the start.
+// icon strokes drawn as thick as the site's big 20px icons (1.8 at 20px = 1.5px on screen),
+// so these smaller ones don't look thinner
+const weight = (size) => 36 / size;
+const Fresh = ({ children }) => <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
+function Heart({ on, pop, game }) {
+  const calm = useReducedMotionConfig();
+  const burst = calm ? 0 : pop;
+  // liking plays Twin Drops with confetti in the game's own colours; once it's done it hands over
+  // to the usual heart icon, so it always ends on exactly the same heart
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    if (!on || !burst) return undefined;
+    const id = setTimeout(() => setDone(burst), TWIN_DROPS_LENGTH * 1000 + 60);
+    return () => clearTimeout(id);
+  }, [on, burst]);
+  const hues = useMemo(() => iconHues(game), [game]);
+  const playing = on && burst > 0 && done !== burst;
   return (
+    <Fresh>
     <span className="m-heart">
-      <motion.span key={`${on}${burst}`} style={{ display: 'flex' }} initial={burst ? { scale: on ? 0.4 : 0.8 } : false}
-        animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: on ? 12 : 24 }}>
-        <Icon icon={FavouriteIcon} size={18} stroke={2} fill={on ? 'currentColor' : 'none'} />
-      </motion.span>
-      {on && burst > 0 && (
-        <span key={burst} aria-hidden="true">
-          <motion.span className="m-ring" initial={{ scale: 0.2, opacity: 0.8 }} animate={{ scale: 1, opacity: 0 }} transition={{ duration: 0.45, ease: 'easeOut' }} />
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-            const a = (i / 8) * Math.PI * 2 + 0.4, far = i % 2 ? 21 : 26;
-            return <motion.span key={i} className="m-burst" initial={{ x: 0, y: 0, scale: 1, opacity: 1 }} animate={{ x: Math.cos(a) * far, y: Math.sin(a) * far, scale: 0.2, opacity: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} />;
-          })}
-        </span>
+      {playing ? <TwinDrops key={burst} size={18} hue={hues} fill="currentColor" edge={weight(18)} /> : (
+        <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
+          initial={burst && !on ? { scale: 0.75 } : false}
+          animate={{ scale: 1 }}
+          transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
+          <Icon icon={FavouriteIcon} size={18} stroke={weight(18)} fill={on ? 'currentColor' : 'none'} />
+        </motion.span>
       )}
+    </span>
+    </Fresh>
+  );
+}
+
+// Restarting: the arrow winds up into a turn, becomes a spinner that whirls (a touch blurred at
+// speed) while the game reloads, and slows back into the arrow, upright again. Done in CSS
+// (m-turn in panel.css) so it runs off the main thread and stays smooth while the game reloads;
+// two turns, so the spinner's eight spokes never move fast enough to seem to stutter.
+function RestartIcon({ run }) {
+  const calm = useReducedMotionConfig();
+  const go = run > 0 && !calm;
+  return (
+    <span key={run} className={`m-anim-icon${go ? ' m-turn' : ''}`}>
+      <span className="m-turn-a"><Icon icon={Refresh01Icon} size={16} stroke={weight(16)} /></span>
+      <span className="m-turn-b"><Icon icon={Loading03Icon} size={16} stroke={weight(16)} /></span>
     </span>
   );
 }
 
-// the menu's corners are 18 and it's padded 6, so its rows' corners are 12
-const ROW_RADIUS = 12;
-const Item = forwardRef(function Item({ icon, name, children, ...rest }, ref) {
+// Copying the link: the two links give a small hop, the second a beat behind the first, like a
+// short chain being lifted and set down.
+const [LINK_A, LINK_B] = Link01Icon.map(([, a]) => a.d);
+const HOP = { duration: 0.5, times: [0, 0.3, 0.6, 0.8, 1], ease: 'easeOut' };
+function LinkIcon({ run }) {
+  const calm = useReducedMotionConfig();
+  const go = run > 0 && !calm;
+  const hop = go ? [0, -2.4, 0, -0.7, 0] : 0;   // (in the icon's 24-unit space, so about 1.5px at most)
   return (
-    <Squircle ref={ref} as="button" type="button" radius={ROW_RADIUS} className="m-item" {...rest}>
-      <Icon icon={icon} size={16} stroke={2} /><span className="lbl">{name}</span>{children}
+    <Fresh>
+      <svg className="m-anim-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={weight(16)} strokeLinecap="round" aria-hidden="true">
+        <motion.path key={`a${run}`} d={LINK_A} initial={{ y: 0 }} animate={{ y: hop }} transition={HOP} />
+        <motion.path key={`b${run}`} d={LINK_B} initial={{ y: 0 }} animate={{ y: hop }} transition={{ ...HOP, delay: 0.06 }} />
+      </svg>
+    </Fresh>
+  );
+}
+
+// rows are only softly rounded; where a row meets one of the menu's corners (18, padded 6)
+// that corner follows the menu's at 12, as in the in-game search
+const ROW_RADIUS = 8;
+const EDGE = 12;
+const TOP_LEFT = { topLeft: EDGE, topRight: ROW_RADIUS, bottomRight: ROW_RADIUS, bottomLeft: ROW_RADIUS };
+const TOP = { topLeft: EDGE, topRight: EDGE, bottomRight: ROW_RADIUS, bottomLeft: ROW_RADIUS };
+const BOTTOM = { topLeft: ROW_RADIUS, topRight: ROW_RADIUS, bottomRight: EDGE, bottomLeft: EDGE };
+// icons at the site's usual stroke (1.8), a size up for desktop; `big` for the d-pad, which
+// draws smaller inside its box (the control pill sizes it up the same way)
+const Item = forwardRef(function Item({ icon, glyph, name, big, radius = ROW_RADIUS, children, ...rest }, ref) {
+  return (
+    <Squircle ref={ref} as="button" type="button" radius={radius} className="m-item" {...rest}>
+      {glyph || <Icon icon={icon} size={big ? 18 : 16} stroke={weight(big ? 18 : 16)} style={big ? { margin: '0 -1px' } : undefined} />}<span className="lbl">{name}</span>{children}
     </Squircle>
   );
 });
-const Switch = ({ on }) => (
-  <Squircle as="span" radius={11} className={`p-switch small${on ? ' on' : ''}`} aria-hidden="true">
-    <span className="p-knob"><Squircle as="span" radius={8.5} /></span>
-  </Squircle>
-);
+// Inviting a friend: your friends list, online first. Tapping a friend sends them the same
+// invite their profile's Invite button does: it shows in their notifications with a Play
+// button (right away if they're online, or when they're next on). The row then reads Invited,
+// or what went wrong. Someone already playing this game can't be invited to it.
+function Friends({ game }) {
+  const { friends } = useFriends();
+  const [note, setNote] = useState({});   // name -> 'Inviting' | 'Invited' | what went wrong
+  useEffect(() => watch(), []);   // (keeps who's online fresh while it's open)
+  const list = [...friends].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
+  const send = async (name) => {
+    setNote((n) => ({ ...n, [name]: 'Inviting' }));
+    const said = await invite(name) || 'Invited';
+    setNote((n) => ({ ...n, [name]: said }));
+  };
+  if (!list.length) return <p className="m-none">No friends yet. Add friends from your profile, then invite them to games here.</p>;
+  return (
+    <div className="m-friends">
+      {list.map((p, i) => {
+        const here = p.online && p.game === game.slug, said = note[p.name];
+        const last = i === list.length - 1;
+        return (
+          <Squircle key={p.name} as="button" type="button" radius={last ? BOTTOM : ROW_RADIUS} className="m-friend"
+            aria-disabled={here || !!said || undefined} onClick={() => { if (!here && !said) send(p.name); }}>
+            <Face p={p} size={28} on={p.online} />
+            <span className="m-friend-text">
+              <span className="m-friend-name lbl"><Name name={p.name} /></span>
+              <span className="m-friend-state lbl">{here ? 'Playing this now' : p.online ? 'Online' : 'Offline'}</span>
+            </span>
+            {!here && <span className={`m-friend-act${said ? ' done' : ''}`}>{said || 'Invite'}</span>}
+          </Squircle>
+        );
+      })}
+    </div>
+  );
+}
 
-export default function MoreMenu({ game, side, favorite, onFavorite, ambient, onAmbient, filter, onRestart, onReport, controls, onControls, onShowControls, onTour, startPage = null }) {
-  const [page, setPage] = useState(startPage);  // 'controls' | 'info' | null
-  const [reported, setReported] = useState(false);
+
+// Going to the game's info and back: the pages slide across (forward to the info, back to
+// the menu) while the menu springs to the new page's height. With Reduce motion they only fade.
+const PAGE = { type: 'spring', stiffness: 520, damping: 44 };
+function Fit({ children }) {
+  const inner = useRef(null);
+  const [h, setH] = useState('auto');
+  useLayoutEffect(() => {
+    const el = inner.current;
+    const ro = new ResizeObserver(() => setH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <motion.div className="m-fit" initial={false} animate={{ height: h }} transition={PAGE}>
+      <div ref={inner}>{children}</div>
+    </motion.div>
+  );
+}
+const SLIDE = {
+  in: (d) => ({ opacity: 0, x: 24 * d }),
+  on: { opacity: 1, x: 0 },
+  out: (d) => ({ opacity: 0, x: -24 * d }),
+};
+
+export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, filter, onRestart, onReport, reported, controls, onControls, onShowControls, onTour, emu = false, startPage = null, onClose }) {
+  const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
+  const dir = useRef(1);
+  const [pop, setPop] = useState(0);   // heart presses, for its animation
+  const [turns, setTurns] = useState(0);   // restarts, for the arrow's spin
+  const [copies, setCopies] = useState(0);   // copies, for the links' bounce
+  // (the little press animations play only for a press on the page you're on: going to another
+  // page and back redraws the rows, and they mustn't play again then)
+  const [armed, setArmed] = useState({});
+  const arm = (what) => setArmed((a) => ({ ...a, [what]: true }));
+  const setPage = (p) => { dir.current = p ? 1 : -1; setArmed({}); setPageNow(p); };
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
   const noControls = !onControls && !onShowControls;
+  // friends are kept with your account: without one, it asks you to sign up, like the heart
+  const inviteFriend = () => {
+    if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
+    setPage('invite');
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
+      arm('copy'); setCopies((n) => n + 1);
       toast(Link01Icon, 'Link copied', { game, look: 'good' });
     } catch { toast(Link01Icon, 'Couldn’t copy the link', { game, look: 'bad' }); }
   };
   return (
     <motion.div
       className="menu-wrap more-menu"
-      initial={{ opacity: 0, scale: 0.97, y: side ? 3 : -3 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }}
-      transition={{ duration: 0.13, ease: [0.2, 0.8, 0.2, 1] }}
+      {...POP}
     >
-      <Squircle radius={18} className="m-menu" border="#2a2b31">
+      <div className="m-shadow" aria-hidden="true" />
+      {/* the in-game search's hairline, just outside the edge */}
+      <Squircle radius={18} className="m-menu" ring={{ color: '#ffffff', opacity: 0.2 }}>
+        <Fit>
+          <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
+            <motion.div key={page || 'menu'} className="m-slide" custom={dir.current} variants={SLIDE} initial="in" animate="on" exit="out"
+              transition={{ ...PAGE, opacity: { duration: 0.16 } }}>
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <div className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={2} /><span className="lbl">{game.name}</span></div>
+              <Squircle radius={TOP} className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={weight(16)} /><span className="lbl">{game.name}</span></Squircle>
             ) : (
-              <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={16} stroke={2} /><span className="lbl">{page === 'info' ? game.name : 'Controls'}</span>
+              <Squircle as="button" type="button" radius={TOP} className="m-item m-back" onClick={() => setPage(null)}>
+                <Icon icon={ArrowLeft01Icon} size={16} stroke={weight(16)} /><span className="lbl">{page === 'info' ? game.name : page === 'invite' ? 'Invite a Friend' : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
-              {page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>) : (
+              {page === 'invite' ? <Friends game={game} /> : page === 'controls' ? (CONTROLS[game.slug] ? <Controls list={CONTROLS[game.slug]} className="rows" /> : <p>{game.controlsNote || 'No controls listed yet. Most games show them on their start screen.'}</p>) : (
                 <>
                   <div className="m-kinds">{game.categories.map(label).join(', ')}</div>
                   <p>{game.description || 'Nothing written about this game yet.'}</p>
@@ -99,42 +236,53 @@ export default function MoreMenu({ game, side, favorite, onFavorite, ambient, on
           <>
             {/* the game itself: a tap shows its info; the heart sits beside it */}
             <div className="m-game">
-              <Squircle as="button" type="button" radius={ROW_RADIUS} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
-                <Thumb game={game} size={36} />
+              <Squircle as="button" type="button" radius={TOP_LEFT} className="m-game-info" onClick={() => setPage('info')} aria-label={`About ${game.name}`}>
+                <Thumb game={game} size={32} />
                 <span className="m-game-text">
                   <span className="m-game-name lbl">{game.name}</span>
                   <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>
                 </span>
               </Squircle>
-              <button type="button" className={`m-fav${favorite ? ' on' : ''}`} aria-pressed={favorite} aria-label={favorite ? 'Remove from Favorites' : 'Add to Favorites'}
-                onClick={() => { onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' }); }}>
-                <Heart on={favorite} />
+              <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+                onClick={() => {
+                  // favorites are kept with your account: without one, the heart asks you to sign up
+                  if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
+                  arm('heart'); setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
+                }}>
+                <Heart on={favorite && signedIn} pop={armed.heart ? pop : 0} game={game} />
               </button>
             </div>
             <div className="m-line" />
             {controls && <>
-              <Item icon={controls.paused ? PlayIcon : PauseIcon} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
-              {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
+              {/* the same animated icons as on the game bar; the menu stays open */}
+              <Item glyph={<span className="m-anim-icon"><PlayPauseIcon paused={controls.paused} size={16} /></span>} name={controls.paused ? 'Resume Game' : 'Pause Game'} onClick={controls.onPause} />
+              {controls.onMute && <Item glyph={<span className="m-anim-icon"><MuteIcon muted={controls.muted} size={16} /></span>} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
-            <Item icon={Refresh01Icon} name="Restart Game" onClick={onRestart} />
-            <Item icon={KeyboardIcon} name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
+            {/* the menu stays open while the game restarts behind it */}
+            <Item glyph={<RestartIcon run={armed.turn ? turns : 0} />} name="Restart Game" onClick={() => { arm('turn'); setTurns((n) => n + 1); onRestart(); }} />
+            {/* (your own emulated games have Controls on the game bar already, and nothing to share) */}
+            {!emu && <Item icon={GamepadDirectionalIcon} big name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
-              onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
-            <Item icon={Link01Icon} name="Copy Link" onClick={copy} />
+              onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />}
+            {!emu && <Item glyph={<LinkIcon run={armed.copy ? copies : 0} />} name="Copy Link" onClick={copy} />}
+            {!emu && <Item icon={UserAdd01Icon} name="Invite a Friend" onClick={inviteFriend} />}
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
             {filter && <div className="m-line" />}
             {filter && (
-              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen Filter' : `${filter.name} Look`} role="switch" aria-checked={filter.on}
+              <Item icon={Tv01Icon} name={filter.name === 'Screen filter' ? 'Screen Filter' : `${filter.name} Filter`} role="switch" aria-checked={filter.on}
                 aria-disabled={!filter.ready || undefined} onClick={() => { if (filter.ready) filter.onToggle(); }}>
-                <Switch on={filter.on} />
+                <Switch small on={filter.on} onChange={(v) => { if (filter.ready && v !== filter.on) filter.onToggle(); }} />
               </Item>
             )}
             <div className="m-line" />
-            <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a Problem'} className="m-item m-quiet" aria-disabled={reported || undefined}
-              onClick={() => { if (!reported) { onReport(); setReported(true); toast(Flag02Icon, 'Game reported, thanks', { game }); } }} />
+            <Item icon={reported ? Tick02Icon : Flag02Icon} name={reported ? 'Reported' : 'Report a Problem'} className="m-item m-quiet" radius={BOTTOM} aria-disabled={reported || undefined}
+              onClick={() => { if (!reported) onReport(); }} />
           </>
         )}
+            </motion.div>
+          </AnimatePresence>
+        </Fit>
       </Squircle>
     </motion.div>
   );

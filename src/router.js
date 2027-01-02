@@ -10,6 +10,7 @@
 //   anything else     A 404
 //   /header           The header effect on its own, for working on it
 //   /toasts           Every toast, for working on them (temporary)
+//   /like-lab         Like button animations to pick from (temporary)
 import { useSyncExternalStore } from 'react';
 
 const listeners = new Set();
@@ -22,6 +23,7 @@ function count() {
   const path = window.location.pathname + window.location.search;
   if (path === counted) return;
   counted = path;
+  document.getElementById('page-about')?.remove();   // (the first page's own words, from scripts/seo.js)
   const href = window.location.href;
   setTimeout(() => window.gtag?.('event', 'page_view', { page_location: href, page_title: document.title }), 300);   // (after the tab title catches up)
 }
@@ -37,6 +39,7 @@ window.addEventListener('popstate', () => {
 // (an address with a stray % in it can't be decoded)
 const decode = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
 
+const LIVE = /(^|\.)julios\.games$/.test(window.location.hostname);
 export function parse(loc = window.location) {
   const parts = loc.pathname.split('/').filter(Boolean).map(decode);
   if (!parts.length || loc.pathname === '/index.html') return { page: 'home' };
@@ -44,7 +47,10 @@ export function parse(loc = window.location) {
   if (parts[0] === 'explore') return { page: 'explore', category: parts[1] || null };
   if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
-  if (parts[0] === 'toasts') return { page: 'toasts' };
+  // test pages: on previews only, never on julios.games itself
+  if (parts[0] === 'toasts' && !LIVE) return { page: 'toasts' };
+  if (parts[0] === 'like-lab' && !LIVE) return { page: 'like-lab' };
+  if (parts[0] === 'like-math' && !LIVE) return { page: 'like-math' };
   if ((parts[0] === 'terms' || parts[0] === 'privacy' || parts[0] === 'contact') && !parts[1]) return { page: 'legal', doc: parts[0] };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
   return { page: 'missing' };

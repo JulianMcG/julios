@@ -11,6 +11,7 @@ import { label, search } from '../data.js';
 import { navigate } from '../router.js';
 import { usePageShown } from '../pageShown.js';
 import Empty from '../components/Empty.jsx';
+import { focusSoon } from '../focusSoon.js';
 
 export default function Search({ data, q: initial }) {
   const [q, setQ] = useState(initial);
@@ -22,7 +23,7 @@ export default function Search({ data, q: initial }) {
   // (the page stays built while you're elsewhere: it keeps your words, and only
   // takes the focus and the address bar while it's the page on screen)
   const on = usePageShown();
-  useEffect(() => { if (on) input.current?.focus(); }, [on]);
+  useEffect(() => (on ? focusSoon(() => input.current) : undefined), [on]);
   // a search from somewhere else (a link, back and forward) replaces what was typed
   const was = useRef(initial);
   useEffect(() => { if (initial !== was.current) { was.current = initial; setQ(initial); } }, [initial]);

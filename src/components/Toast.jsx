@@ -23,7 +23,10 @@ export function ToastCard({ t, onClick }) {
   const { icon, text, look, game, face } = t;
   // a game's toast says which game under its words
   const note = t.note || (game && !face ? game.name : null);
-  const glyph = icon && <Icon icon={icon} size={face || game ? 12 : 17} stroke={face || game ? 2.2 : 1.9} fill={look === 'heart' ? 'currentColor' : 'none'} />;
+  // the icon sits plainly beside the words, in their colour (pink for a like, red when something
+  // went wrong), not in a badge or a coloured circle
+  const glyph = icon && <Icon icon={icon} size={game && !face ? 15 : 18} stroke={game && !face ? 2.1 : 1.9} fill={look === 'heart' ? 'currentColor' : 'none'} />;
+  const inline = game && !face && glyph;
   const height = note ? HEIGHT.two : HEIGHT.one;
   let lead, size = 0;
   if (face) {
@@ -45,7 +48,6 @@ export function ToastCard({ t, onClick }) {
     lead = (
       <span className="toast-lead">
         <Thumb game={game} size={size} />
-        {glyph && <span className={`toast-badge glyph ${look}`}>{glyph}</span>}
       </span>
     );
   } else if (glyph) {
@@ -61,7 +63,7 @@ export function ToastCard({ t, onClick }) {
       border="#ffffff" borderOpacity={0.09} onClick={onClick}>
       {lead}
       <span className="toast-words">
-        <span className="toast-title">{face ? <Name name={text} /> : text}</span>
+        <span className="toast-title">{inline && <span className={`toast-glyph ${look}`}>{glyph}</span>}{face ? <Name name={text} /> : text}</span>
         {note && <small>{note}</small>}
       </span>
     </Squircle>

@@ -26,6 +26,8 @@ import './panel.css';
 const Dev = lazy(() => import('./pages/Dev.jsx'));
 const HeaderLab = lazy(() => import('./pages/HeaderLab.jsx'));
 const ToastLab = lazy(() => import('./pages/ToastLab.jsx'));
+const LikeLab = lazy(() => import('./pages/LikeLab.jsx'));
+const LikeMath = lazy(() => import('./pages/LikeMath.jsx'));
 
 
 export default function App() {
@@ -98,9 +100,10 @@ export default function App() {
   }, [route.page, route.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  const openGame = useCallback((slug, rect) => {
+  // (`from`: extra about where it opened from, e.g. a Featured card: see Player.jsx)
+  const openGame = useCallback((slug, rect, from) => {
     direct.current = false;
-    setPlayer({ slug, rect: rect || null });
+    setPlayer({ slug, rect: rect || null, from: from || null });
     navigate(`/play/${encodeURIComponent(slug)}`, { state: { fromApp: true } });
   }, []);
 
@@ -168,6 +171,8 @@ export default function App() {
 
   if (!data) return <div className="boot" />;
   if (route.page === 'header') return <Suspense fallback={null}><HeaderLab data={data} /></Suspense>;
+  if (route.page === 'like-lab') return <Suspense fallback={null}><LikeLab /></Suspense>;
+  if (route.page === 'like-math') return <Suspense fallback={null}><LikeMath /></Suspense>;
   if (route.page === 'toasts') return <Suspense fallback={null}><ToastLab data={data} /><Toasts /></Suspense>;
 
   return (
@@ -186,6 +191,7 @@ export default function App() {
             key={player.slug}
             game={game}
             fromRect={player.rect}
+            from={player.from}
             swap={!!player.swap}
             direct={!!player.direct}
             onSwitch={(slug) => navigate(`/play/${encodeURIComponent(slug)}`, { replace: true, state: window.history.state })}

@@ -77,14 +77,14 @@
 /* the wide, pill-thumbed switch from iOS 26 */
 .p-switch { flex: none; position: relative; width: 60px; height: 28px; background: rgb(var(--ink) / 0.17); transition: background 0.25s; }
 .p-knob { position: absolute; top: 3px; left: 3px; width: 35px; height: 22px; transition: transform 0.32s cubic-bezier(0.3, 1.25, 0.5, 1); }
-.p-row .p-switch { touch-action: none; cursor: pointer; }
-.p-row .p-knob { transition: none; }
+.p-switch.live { touch-action: none; cursor: pointer; }
+.p-switch.live .p-knob { transition: none; }
 .p-knob-in { display: block; width: 100%; height: 100%; }
 .p-knob-in > span { display: block; width: 100%; height: 100%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
 .p-knob > span { display: block; width: 100%; height: 100%; background: #fff; }
 .p-switch.on { background: #34c759; }
 .p-switch.on .p-knob { transform: translateX(19px); }
-.p-row .p-switch.on .p-knob { transform: none; }   /* (a panel switch's knob is moved by motion) */
+
 .p-pick { flex: none; display: flex; padding: 4px; background: rgb(var(--ink) / 0.06); }
 .p-pick button { position: relative; height: 28px; min-width: 0; padding: 0 12px; font-size: 14px; color: var(--text-2); transition: color 0.15s; }
 .p-pick button.on, .p-pick button:hover { color: var(--text); }
@@ -184,8 +184,8 @@
 .contrast .p-row .p-pick { background: rgb(var(--ink) / 0.14); }
 .contrast .p-row .p-pick .nav-active-fill { background: rgb(var(--ink) / 0.34); }
 .contrast[data-theme='light'] .p-row .p-pick .nav-active-fill { background: #fff; }
-.contrast .p-size-line { background: rgb(var(--ink) / 0.4); }
-.contrast .p-size-tick { background: rgb(var(--ink) / 0.7); }
+.contrast .p-size-line { background: color-mix(in srgb, rgb(var(--ink)) 40%, var(--surface)); }
+.contrast .p-size-tick { background: color-mix(in srgb, rgb(var(--ink)) 70%, var(--surface)); }
 .contrast .p-size-knob > span > span, .contrast .p-knob-in > span { box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.55), 0 1px 4px rgb(0 0 0 / 0.3); }
 .contrast :is(.fav-circle, .p-edit, .together-btn, .p-face, .p-change-pic) { box-shadow: inset 0 0 0 1.5px var(--outline); }
 .contrast .avatar::after { box-shadow: inset 0 0 0 1.5px rgb(var(--ink) / 0.55); }
@@ -232,9 +232,104 @@
 
 /* the heart filling in */
 .m-heart { position: relative; display: grid; place-items: center; }
-.m-burst, .m-ring { position: absolute; left: 50%; top: 50%; pointer-events: none; }
-.m-burst { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ff5c72; }
-.m-ring { width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 2px solid #ff5c72; }
+/* the heart gives a little under your finger */
+.more-menu .m-fav .m-heart { transition: transform 0.12s ease-out; }
+.more-menu .m-fav:active .m-heart { transform: scale(0.86); }
+
+/* the ... menu's pages (the game's info and back): the menu springs to the new page's
+   height while the pages slide across */
+/* compact, like a desktop menu: 32px rows at 14px with 16px icons, the game on top at 32px,
+   and the heart in a circle as tall as that row, inset from the menu's edges just as the rows are */
+/* it opens at the notifications' height: 12px under its button (14px beside it in the sidebar) */
+.more-menu { transform-origin: calc(100% - 22px) -34px; }
+.player .more-menu.menu-wrap { top: calc(100% + 12px); }
+.player-side .more-menu { transform-origin: -36px calc(100% - 22px); }
+.player .player-side .more-menu.menu-wrap { left: calc(100% + 14px); top: auto; }
+.more-menu .m-menu { --confetti-bg: var(--surface); width: 248px; background: var(--surface); }
+.more-menu .m-game { gap: 2px; }
+.more-menu .m-game-info { height: 48px; gap: 10px; padding: 0 8px; }
+.more-menu .m-game-name { font-size: 14px; }
+.more-menu .m-game-kinds { font-size: 12.5px; }
+.more-menu .m-fav { position: relative; width: 48px; height: 48px; margin: 0; border-radius: 50%; }
+/* the heart's highlight is a smaller circle inside its (unchanged) 48px tap area */
+.more-menu .m-fav::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; }
+.more-menu .m-fav:hover::before { background: rgb(var(--ink) / 0.07); }
+.more-menu .m-fav .m-heart { z-index: 1; }
+/* the restart arrow and its spinner share a spot; so do the copy link's two links */
+.m-anim-icon { flex: none; display: grid; width: 16px; height: 16px; color: var(--m-icon); }
+.m-anim-icon > * { grid-area: 1 / 1; display: grid; }
+.more-menu .m-item > svg.m-anim-icon { overflow: visible; }
+.m-turn-b { opacity: 0; }
+.m-turn { animation: m-turn 1.5s cubic-bezier(0.45, 0, 0.25, 1); will-change: transform, filter; }
+.m-turn .m-turn-a { animation: m-turn-a 1.5s linear; }
+.m-turn .m-turn-b { animation: m-turn-b 1.5s linear; }
+@keyframes m-turn {
+  0% { transform: rotate(0deg); filter: blur(0); }
+  30% { filter: blur(0); }
+  45%, 60% { filter: blur(0.3px); }
+  75% { filter: blur(0); }
+  100% { transform: rotate(720deg); filter: blur(0); }
+}
+@keyframes m-turn-a { 0%, 22% { opacity: 1; } 36%, 66% { opacity: 0; } 82%, 100% { opacity: 1; } }
+@keyframes m-turn-b { 0%, 22% { opacity: 0; } 36%, 66% { opacity: 1; } 82%, 100% { opacity: 0; } }
+.more-menu .m-item { height: 32px; gap: 10px; padding: 0 10px; font-size: 14px; color: var(--text); }
+.more-menu .m-line { margin: 5px 10px; background: rgb(var(--ink) / 0.04); }
+.more-menu .m-page { font-size: 13.5px; color: rgb(var(--ink) / 0.72); }
+/* the in-game search's look: its shadow as a layer of its own, its bright hairline just outside
+   (added to what's behind, so it shows over dark and busy games), its greys for icons and the
+   quieter words, its faint dividers and its 7% highlight */
+.m-shadow { position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
+.more-menu > svg { mix-blend-mode: plus-lighter; }
+/* icons in a solid grey (the see-through grey showed where strokes cross) */
+.more-menu { --m-icon: color-mix(in srgb, rgb(var(--ink)) 50%, var(--surface)); }
+.more-menu .m-item > svg { color: var(--m-icon); }
+.more-menu .m-game-kinds, .more-menu .m-kinds { color: rgb(var(--ink) / 0.45); }
+.more-menu .m-quiet, .more-menu .m-quiet > svg { color: var(--m-icon); }
+.more-menu .m-quiet:hover, .more-menu .m-quiet:hover > svg { color: var(--text); }
+.more-menu .m-fav { color: var(--m-icon); }
+/* greyed out by colour, not by fading, for the same reason */
+.more-menu .m-off { opacity: 1; color: color-mix(in srgb, var(--text) 38%, var(--surface)); }
+.more-menu .m-off > svg { color: color-mix(in srgb, rgb(var(--ink)) 20%, var(--surface)); }
+.more-menu .m-fav:hover { color: var(--text); }
+.more-menu .m-fav.on, .more-menu .m-fav.on:hover { color: #ff5c72; }
+.more-menu :is(.m-item, .m-game-info):not([aria-disabled], .m-title-only):hover { background: rgb(var(--ink) / 0.07); }
+.more-menu .m-fav:hover { background: none; }
+/* the game dims behind it, as behind the in-game search */
+.menu-open .frame-inner { filter: brightness(0.42); }
+/* its highlights come and go at once under the pointer, with no fade either way */
+.more-menu :is(.m-item, .m-game-info, .m-fav) { transition: none; }
+/* Invite a Friend: your friends, each a row you tap to invite them */
+.m-friends { display: flex; flex-direction: column; margin: 0 -10px -8px; }
+.m-friend { width: 100%; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; text-align: left; color: var(--text); }
+.m-friend:not([aria-disabled]):hover { background: rgb(var(--ink) / 0.07); }
+.m-friend[aria-disabled] { cursor: default; }
+.m-friend .f-face { flex: none; }
+.m-friend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.m-friend-name { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-friend-state { font-size: 12px; color: rgb(var(--ink) / 0.45); white-space: nowrap; }
+.m-friend-act { flex: none; font-size: 12.5px; color: var(--text); }
+.m-friend-act.done { color: rgb(var(--ink) / 0.45); }
+.m-none { margin: 4px 0 2px; }
+.m-fit { overflow: clip; overflow-clip-margin: 6px; }   /* (room for the heart's sparks) */
+.m-slide { width: 100%; }
+
+/* Report a problem: the Welcome popup's box, a box to write in, and Send */
+.report-pop { width: min(440px, 100%); }
+.r-box { padding: 26px 24px 22px; }
+.r-x { top: 14px; }
+.r-x button { background: rgb(var(--ink) / 0.08); color: var(--text); }
+.r-x button:hover { background: rgb(var(--ink) / 0.14); }
+.r-game { display: flex; align-items: center; gap: 14px; padding: 0 52px 0 4px; }
+.r-game .thumb-wrap { flex: none; }
+.r-words { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.r-words h2 { margin: 0; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; color: var(--strong); }
+.r-words .lbl { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; top: 0; }
+.r-field { margin-top: 20px; padding: 0 16px; background: rgb(var(--ink) / 0.06); transition: background 0.15s; }
+.r-field:focus-within { background: rgb(var(--ink) / 0.09); }
+.r-field .c-text { min-height: 112px; padding: 14px 0; font-size: 15.5px; overflow: auto; scrollbar-width: none; }
+.r-ends { display: flex; align-items: center; justify-content: flex-end; gap: 22px; margin-top: 18px; }
+.r-ends .j-out { margin: 0; }
+.r-ends .p-btn.strong { height: 44px; padding: 0 22px; font-size: 15px; }
 
 /* ---------- Toasts (components/Toast.jsx) ---------- */
 .toasts { position: fixed; z-index: 120; top: 14px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none;
@@ -249,19 +344,15 @@
 .toast-lead { position: relative; flex: none; display: flex; }
 .toast-lead .thumb-wrap { display: block; }
 .toast-badge { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; }
-.toast-badge.glyph { width: 20px; height: 20px; border-radius: 50%; background: #3a3b45; color: #fff; box-shadow: 0 0 0 2.5px var(--t-ring); }
-.toast-badge.glyph.heart { background: #ff3b5c; }
-.toast-badge.glyph.good { background: #2fbf71; }
-.toast-badge.glyph.bad { background: #e5484d; }
 /* a game icon over a face: cut out of it by a ring in the toast's colour, the icon's own shape grown by the ring */
 .toast-badge.game { right: -4px; bottom: -4px; }
 .toast-ring { position: absolute; background: var(--t-ring); }
 .toast-badge.game .thumb-wrap { position: relative; }
 .toast-badge.dot { right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: #34d27b; box-shadow: 0 0 0 2.5px var(--t-ring); }
-.toast-chip { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--t-chip); color: #d6d7dd; }
-.toast-chip.heart { background: rgb(255 59 92 / 0.16); color: #ff5c78; }
-.toast-chip.good { background: rgb(47 191 113 / 0.16); color: #3ddc84; }
-.toast-chip.bad { background: rgb(229 72 77 / 0.16); color: #ff6369; }
+.toast-chip { flex: none; display: grid; place-items: center; width: 30px; height: 30px; color: var(--t-note); }
+.toast-chip.heart, .toast-glyph.heart { color: #ff5c72; }
+.toast-chip.bad, .toast-glyph.bad { color: #ff6369; }
+.toast-glyph { display: inline-flex; vertical-align: -2px; margin-right: 6px; color: var(--t-note); }
 .toast-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.2; position: relative; top: -1px; }
 .toast-title { font-weight: 500; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; }
 .toast-slot.go { cursor: pointer; }
@@ -272,8 +363,6 @@
 .toast-title, .toast-words small { padding-block: 0.25em; margin-block: -0.25em; }
 [data-theme='light'] .toasts { --t-bg: #fff; --t-ring: #fff; --t-text: #17181c; --t-note: #6b6c75; --t-chip: rgb(20 21 26 / 0.06); }
 [data-theme='light'] .toast-slot { filter: drop-shadow(0 1px 1px rgb(20 21 26 / 0.08)) drop-shadow(0 12px 28px rgb(20 21 26 / 0.16)); }
-[data-theme='light'] .toast-chip { color: #44454d; }
-[data-theme='light'] .toast-badge.glyph:not(.heart, .good, .bad) { background: #17181c; }
 
 /* ---------- Controls (player/Controls.jsx) ---------- */
 .k-bar-wrap { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: flex-start; pointer-events: none; }
@@ -924,8 +1013,9 @@
 .p-size-a { flex: none; width: 20px; text-align: center; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .p-size-a.big { font-size: 22px; }
 .p-size-track { position: relative; flex: 1; height: 32px; margin: 0 12px; cursor: pointer; touch-action: none; }
-.p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ink) / 0.12); }
-.p-size-tick { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: rgb(var(--ink) / 0.25); }
+/* Solid greys, mixed with the card they sit on, so the ticks and the line never show through each other */
+.p-size-line { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: color-mix(in srgb, rgb(var(--ink)) 12%, var(--surface)); }
+.p-size-tick { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: color-mix(in srgb, rgb(var(--ink)) 25%, var(--surface)); }
 .p-size-knob { position: absolute; top: 50%; width: 35px; height: 22px; margin: -11px 0 0 -17.5px; }
 .p-size-knob > span { display: block; width: 100%; height: 100%; }
 .p-size-knob > span > span { display: block; width: 100%; height: 100%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
@@ -957,7 +1047,7 @@
 .p-amb-side { position: absolute; left: 0; top: 0; bottom: 0; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 12px; }
 .p-amb-tabs { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 38px; padding: 11px 0; border-radius: 19px; background: #1a1a20; box-shadow: inset 0 0 0 1px #202228; color: rgb(255 255 255 / 0.6); transition: background 0.6s ease, box-shadow 0.6s ease; }
 .p-amb.on .p-amb-tabs { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05); }
-.p-row .p-knob > .p-knob-in { background: none; }
+.p-knob > .p-knob-in { background: none; }   /* (only its inner pill is white: wherever the switch sits) */
 
 /* the (i) after a setting's name, and the tip it shows */
 .p-tip { display: inline-grid; place-items: center; vertical-align: -2px; margin-left: 8px; color: var(--muted); cursor: help; transition: color 0.15s; }
@@ -1003,3 +1093,61 @@
 .p-with { display: inline-flex; align-items: center; gap: 8px; }
 .p-with-g { display: inline-grid; place-items: center; width: 15px; height: 15px; color: var(--muted); }
 .g-mono path { fill: currentColor; }
+
+/* /like-lab: like button animations to pick from (temporary) */
+.ll { max-width: 1120px; margin: 0 auto; padding: 48px 24px 96px; color: var(--text); }
+.ll-head h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; color: var(--strong); }
+.ll-head p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+.ll-games { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--text-2); }
+.ll-games > span { margin-right: 4px; }
+.ll-game { padding: 3px; border-radius: 12px; outline: 2px solid transparent; }
+.ll-game.on { outline-color: var(--text); }
+.ll-slow { display: flex; width: fit-content;  display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.ll-section { margin: 40px 0 14px; font-size: 20px; color: var(--strong); }
+.ll-note { margin: -6px 0 14px; color: var(--muted); font-size: 14px; }
+.ll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.ll-card { display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--surface); }
+.ll-words h2 { margin: 0; font-size: 17px; color: var(--strong); }
+.ll-words p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; color: rgb(var(--ink) / 0.6); }
+.ll-n { float: left; margin-right: 8px; font-size: 17px; font-weight: 600; color: rgb(var(--ink) / 0.35); }
+.ll-try { --confetti-bg: color-mix(in srgb, var(--surface), rgb(var(--ink)) 4%); display: flex; align-items: center; justify-content: center; gap: 44px; height: 150px; border-radius: 18px; background: rgb(var(--ink) / 0.04); }
+.ll-btn { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: color-mix(in srgb, rgb(var(--ink)) 50%, var(--surface)); }
+.ll-btn::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; }
+.ll-btn:hover::before { background: rgb(var(--ink) / 0.07); }
+.ll-btn > * { position: relative; }
+.ll-btn.big { width: 112px; height: 112px; }
+.ll-btn.big::before { inset: 0; }
+
+.ll-play { display: grid; grid-template-columns: 1fr 340px; gap: 20px; margin-top: 32px; padding: 24px; background: var(--surface); }
+.ll-play-words h2 { margin: 0; font-size: 22px; color: var(--strong); }
+.ll-play-words p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: rgb(var(--ink) / 0.6); }
+.ll-play .ll-games { margin-top: 16px; }
+.ll-shuffle { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13.5px; color: var(--text); background: rgb(var(--ink) / 0.08); }
+.ll-shuffle:hover { background: rgb(var(--ink) / 0.13); }
+.ll-picked { font-size: 13.5px; color: var(--text-2) !important; }
+.ll-card.bare { padding: 0; background: none; justify-content: center; }
+.ll-card.bare .ll-try { height: 220px; }
+@media (max-width: 720px) { .ll-play { grid-template-columns: 1fr; } }
+
+/* /like-math: the like animation's wireframe (previews only) */
+.lm-switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 14px; color: var(--text-2); cursor: pointer; user-select: none; }
+.lm-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.lm-track { position: relative; width: 36px; height: 22px; border-radius: 11px; background: rgb(var(--ink) / 0.14); transition: background 0.18s; }
+.lm-track span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.lm-switch input:checked + .lm-track { background: #ff5c72; }
+.lm-switch input:checked + .lm-track span { transform: translateX(14px); }
+.lm-switch input:focus-visible + .lm-track { outline: 2px solid rgb(var(--ink) / 0.5); outline-offset: 2px; }
+.lm-stage { --confetti-bg: var(--surface); position: relative; display: grid; grid-template-columns: 200px 1fr; align-items: center; min-height: 620px; margin-top: 32px; padding: 24px; background: var(--surface); overflow: hidden; }
+.lm-small { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); }
+.lm-big { display: grid; place-items: center; }
+.lm-big-btn { display: grid; place-items: center; width: 200px; height: 200px; color: color-mix(in srgb, rgb(var(--ink)) 50%, var(--surface)); }
+.lm-key { position: absolute; right: 24px; bottom: 22px; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.lm-key li { display: flex; align-items: center; gap: 8px; }
+.lm-key i { flex: none; width: 16px; height: 0; border-top: 1px solid rgb(var(--ink) / 0.7); }
+.lm-key .lm-k-pivot { width: 8px; height: 8px; border: 1.5px solid #ff5c72; border-radius: 50%; margin: 0 4px; }
+.lm-key .lm-k-swing { border-top-style: dashed; border-top-color: rgb(var(--ink) / 0.35); }
+.lm-key .lm-k-gap { height: 6px; border: 0; border-radius: 3px; background: rgb(var(--ink) / 0.12); }
+.lm-key .lm-k-path { border-top: 1px dashed #ffc857; }
+@media (max-width: 720px) { .lm-stage { grid-template-columns: 1fr; } .lm-key { position: static; margin-top: 16px; } }
+
+.p-switch.live.on .p-knob, .p-switch.live.small.on .p-knob { transform: none; }   /* (the live switch's knob is moved by motion) */

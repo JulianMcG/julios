@@ -14,7 +14,8 @@ const post = (body) => fetch('/api/message', {
 
 // a game from the ... menu. One of your own games in Julio's Emulator is reported as the
 // emulator and its system, never the name of your file.
-export function reportGame(game) {
+// `note`: what went wrong, if they wrote it (optional)
+export function reportGame(game, note = '') {
   const own = !!game.emulation;
   post({
     kind: 'report',
@@ -22,6 +23,7 @@ export function reportGame(game) {
     name: own ? 'Julio’s Emulator' : game.name,
     emu: own ? SYSTEM[game.core] || game.core : undefined,
     page: own ? `/play/${EMULATOR}` : window.location.pathname,
+    ...(note.trim() ? { note: note.trim().slice(0, 1000) } : {}),
   }).catch(() => { /* they've been thanked; a report that can't go isn't worth a second word */ });
 }
 

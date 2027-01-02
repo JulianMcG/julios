@@ -538,6 +538,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .ctl-pill button:hover, .ctl-pill button.on { background: rgb(var(--ink) / 0.1); }
 /* Julio's Emulator: save, load and controls sit before full screen, set off by a thin line */
 .ctl-pill button[aria-disabled] { opacity: 0.35; cursor: default; }
+/* pressing a toolbar button: its highlight grows a touch and its icon gives a touch */
+.ctl-pill button, .ctl-pill button > * { transition: background 0.15s, transform 0.14s ease-out; }
+.ctl-pill button:not([aria-disabled]):active { transform: scale(1.07); background: rgb(var(--ink) / 0.1); }
+.ctl-pill button:not([aria-disabled]):active > * { transform: scale(0.85); }
 /* pause and mute travel as a pair (the walkthrough points at both at once) */
 .ctl-pair { display: flex; flex-direction: inherit; }
 .ctl-pill button[aria-disabled]:hover { background: none; }
@@ -551,7 +555,13 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .frame-cover.gone { opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0s 0.4s; }
 .frame-cover.back { opacity: 1; visibility: visible; transition: opacity 0.18s ease; }
 .cover-icon { position: absolute; transform-origin: 0 0; will-change: transform; }
-.cover-blur { position: absolute; inset: -15%; width: 130%; height: 130%; object-fit: cover; filter: blur(70px) saturate(1.2); opacity: 0.14; }
+.cover-blur { position: absolute; inset: -15%; width: 130%; height: 130%; object-fit: cover; opacity: 0; }
+/* (already blurred: see CoverBlur.jsx. It fades in only if its picture wasn't ready yet) */
+.cover-blur.on { opacity: 0.14; }
+.cover-blur.fade { transition: opacity 0.35s ease; }
+/* opened from a Featured card: the card's picture, growing to fill the frame as it fades into the glow */
+.cover-art { position: absolute; object-fit: cover; object-position: 50% 40%; transform-origin: 0 0; will-change: transform, opacity; pointer-events: none; }
+.cover-art.wide { object-position: 50% 50%; }
 .cover-icon-inner { width: 100%; height: 100%; }
 .cover-icon-inner img { width: 100%; height: 100%; display: block; }
 /* Arc-style loading line: a breathing pulse while waiting, then a thin line
@@ -559,25 +569,34 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .arc-load {
   position: absolute; left: 50%; bottom: 30px; width: 160px; height: 3px;
   transform: translateX(-50%); pointer-events: none;
+  contain: layout paint style;            /* nothing in here can make the page re-lay out */
+  will-change: opacity;
   /* the whole thing fades in and out; nothing pops */
   opacity: 0; transition: opacity 0.4s ease;
 }
-.arc-load.shown { opacity: 1; }
+.arc-load.shown { opacity: 1; transition-duration: 0.1s; }
 .arc-pulse, .arc-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: #fff; }
 .arc-pulse {
   left: 50%; width: 44px; margin-left: -22px; background: none;
-  transition: opacity 0.45s ease;            /* fades as a whole... */
+  transform-origin: 50% 50%; will-change: transform, opacity;
+  /* fades as a whole, and stretches out into the track when it becomes a bar... */
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(.3, .7, .2, 1);
 }
-.arc-pulse::after {                           /* ...while the inside breathes */
-  content: ''; position: absolute; inset: 0; border-radius: 2px; background: #fff;
-  animation: arc-breathe 1.3s ease-in-out infinite;
+.arc-breath {                                 /* ...while the inside breathes */
+  position: absolute; inset: 0; border-radius: 2px; background: #fff;
+  will-change: transform, opacity;
+  /* it shows up at the bottom of its breath (the line fades in fast), is seen
+     there for a beat, then grows quickly */
+  opacity: 0.4; transform: scaleX(0.55);
 }
+.arc-load.shown .arc-breath { animation: arc-breathe 1.3s 0.15s infinite both; }
 @keyframes arc-breathe {
-  0%, 100% { opacity: 0.25; transform: scaleX(0.55); }
-  50%      { opacity: 0.95; transform: scaleX(1); }
+  /* quick to start growing from the bottom, soft at the top, gentle on the way down */
+  0%, 100% { opacity: 0.4; transform: scaleX(0.55); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  50%      { opacity: 0.95; transform: scaleX(1); animation-timing-function: ease-in-out; }
 }
 .arc-fill {
-  left: 0; width: 100%; transform-origin: 0 50%; transform: scaleX(0);
+  left: 0; width: 100%; transform-origin: 0 50%; transform: scaleX(0); will-change: transform, opacity;
   opacity: 0; transition: opacity 0.45s ease;
 }
 /* a faint track appears once it's a real bar */
@@ -586,9 +605,14 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
   background: rgba(255, 255, 255, 0.14); opacity: 0; transition: opacity 0.45s ease;
 }
 .arc-load.load::before, .arc-load.done::before { opacity: 1; }
-.arc-load.load .arc-pulse, .arc-load.done .arc-pulse { opacity: 0; }
+.arc-load.load .arc-pulse, .arc-load.done .arc-pulse { opacity: 0; transform: scaleX(3.64); }
 .arc-load.load .arc-fill, .arc-load.done .arc-fill { opacity: 1; }
-.arc-load.done .arc-fill { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), opacity 0.25s ease; }
+.arc-load.load::before { transition-delay: 0.1s; }
+.arc-load.load .arc-fill { transition-delay: 0.15s; }
+/* reduce motion: a still, soft line, and a plain crossfade into the bar */
+.arc-load.still .arc-breath, .arc-load.still.shown .arc-breath { animation: none; opacity: 0.6; transform: none; }
+.arc-load.still .arc-pulse { transform: none !important; transition: opacity 0.3s ease; }
+.arc-load.done .arc-fill { transition: opacity 0.25s ease; }
 .menu-catch { position: absolute; inset: 0; }
 /* paused: the game stays as it is under a light dim, with a Resume button in the
    middle; a click anywhere carries on */

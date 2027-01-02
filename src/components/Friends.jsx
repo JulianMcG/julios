@@ -13,6 +13,7 @@ import { navigate } from '../router.js';
 import { getState, useStore } from '../store.js';
 import { MAX_NAME, VERIFIED, nameProblem } from '../names.js';
 import { useLight } from '../theme.js';
+import { POP } from '../motion.js';
 import Empty from './Empty.jsx';
 
 // open a game from a list, whether or not you're already in one
@@ -28,17 +29,18 @@ export function usePlay(onClose) {
   };
 }
 
-// '2 hr ago'
+// '2 hours ago'
 function since(secs) {
-  const m = Math.floor(secs / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  const m = Math.floor(secs / 60), h = Math.floor(m / 60), d = Math.floor(h / 24), w = Math.floor(d / 7);
+  const ago = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   if (m < 1) return 'Just now';
-  if (m < 60) return `${m} min ago`;
-  if (h < 24) return `${h} hr ago`;
-  if (d < 7) return d === 1 ? 'Yesterday' : `${d} days ago`;
-  return d < 60 ? `${Math.floor(d / 7)} wk ago` : 'A while ago';
+  if (m < 60) return ago(m, 'minute');
+  if (h < 24) return ago(h, 'hour');
+  if (d < 7) return d === 1 ? 'Yesterday' : ago(d, 'day');
+  return d < 60 ? ago(w, 'week') : 'A while ago';
 }
 
-function Face({ p, size = 44, on = false }) {
+export function Face({ p, size = 44, on = false }) {
   const own = p.avatar?.own ? `/api/picture?u=${encodeURIComponent(p.name)}&v=${p.avatar.own}` : null;
   return (
     <span className={`f-face${on ? ' on' : ''}`} data-face={p.name} style={{ width: size, height: size, '--o': `${size * 0.146}px`, '--d': `${Math.round(size * 0.15 + 4.5)}px`, '--gap': `${size > 60 ? 4 : 2.5}px` }}>
@@ -391,7 +393,7 @@ function List({ at, onClose, onWho }) {
   return (
     <div className="n-layer">
       <div className="n-away" onClick={onClose} />
-      <motion.div className="n-pop" style={at} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }} transition={{ type: 'spring', stiffness: 520, damping: 36 }}>
+      <motion.div className="n-pop" style={at} {...POP}>
         <Squircle ref={box} radius={20} tabIndex={-1} role="dialog" aria-label="Notifications" className="n-box" border={light ? '#e3e3e8' : '#2c2d34'}>
           <header className="n-head"><h2>Notifications</h2>{notices.length > 1 && <button type="button" className="n-clear" onClick={clearNotices}>Clear all</button>}</header>
           <div className="n-list">
@@ -645,8 +647,9 @@ export function Bell() {
     const r = btn.current.getBoundingClientRect(), side = r.left < window.innerWidth / 2;
     // under the bell, or beside it in the sidebar
     setAt(side
-      ? { left: r.right + 14, bottom: Math.max(12, window.innerHeight - r.bottom), transformOrigin: 'bottom left' }
-      : { right: Math.max(12, Math.min(document.documentElement.clientWidth - r.right, document.documentElement.clientWidth - 12 - Math.min(316, window.innerWidth - 24))), top: r.bottom + 12, transformOrigin: 'top right' });
+      ? { left: r.right + 14, bottom: Math.max(12, window.innerHeight - r.bottom), transformOrigin: `-${14 + r.width / 2}px calc(100% - ${r.height / 2}px)` }
+      : { right: Math.max(12, Math.min(document.documentElement.clientWidth - r.right, document.documentElement.clientWidth - 12 - Math.min(316, window.innerWidth - 24))), top: r.bottom + 12, transformOrigin: `calc(100% - ${r.width / 2}px) -${12 + r.height / 2}px` });
+    // (it grows out of the bell itself)
   };
   return (
     <div className="bell">

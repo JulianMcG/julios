@@ -7,9 +7,11 @@ import { MS as NAV_MS, navMoved } from '../navMove.js';
 import CONTROLS from '../controls.js';
 import Controls from './Controls.jsx';
 import MoreMenu from './MoreMenu.jsx';
+import ReportDialog from './ReportDialog.jsx';
 import { ControlsMenu, EmuTour, SavesMenu, capturing } from './EmuMenus.jsx';
 import Spotlight from './Spotlight.jsx';
 import LoadingBar from './LoadingBar.jsx';
+import CoverBlur from './CoverBlur.jsx';
 import { EMULATOR, markPlayed } from '../emulations.js';
 import { reportGame } from '../inbox.js';
 // Game player: opens with an iOS-style expand from the thumbnail, loads the game
@@ -19,8 +21,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   PauseIcon, FullScreenIcon, MinimizeScreenIcon,
   MoreHorizontalIcon, MoreVerticalIcon,
-  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon,
+  FloppyDiskIcon, GameController01Icon, GamepadDirectionalIcon, InformationCircleIcon, Flag02Icon,
 } from '@hugeicons/core-free-icons';
+import { toast } from '../components/Toast.jsx';
 import { Icon, Logo, LogoMark, Squircle } from '../components/ui.jsx';
 import { MuteIcon, PlayPauseIcon } from './BarIcons.jsx';
 import { visible } from '../visible.js';
@@ -92,6 +95,15 @@ function offsetTo(el, r) {
   return `translate(${r.left + r.width / 2 - (b.left + b.width / 2)}px, ${r.top + r.height / 2 - (b.top + b.height / 2)}px)`;
 }
 
+// Transform that grows a picture laid over rect `r` until it covers the whole frame
+// (as object-fit: cover would), kept centred.
+function coverFrom(r, b) {
+  const s = Math.max(b.width / r.width, b.height / r.height);
+  const tx = (b.width - r.width * s) / 2 - (r.left - b.left);
+  const ty = (b.height - r.height * s) / 2 - (r.top - b.top);
+  return `translate(${tx}px, ${ty}px) scale(${s})`;
+}
+
 // Find where the card for this game is on screen now (for the closing animation).
 function cardRect(slug) {
   const el = visible(`[data-card="${CSS.escape(slug)}"] [data-thumb]`);
@@ -101,7 +113,9 @@ function cardRect(slug) {
   return rectOf(r);
 }
 
-export default function Player({ game, fromRect, swap, direct, onClosed, onNavigate, onSwitch, closing }) {
+// `from`, when it opened from a Featured card: { icon: the card's icon's rect, radius: the
+// card's corners, art: { src, wide } the card's picture }
+export default function Player({ game, fromRect, from, swap, direct, onClosed, onNavigate, onSwitch, closing }) {
   const [spot, setSpot] = useState(false);       // spotlight search over the game
   const user = useStore((s) => s.user);
   const side = useStore((s) => s.navPosition) === 'left';
@@ -118,6 +132,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   const rootRef = useRef(null);
   const frameRef = useRef(null);
   const iconRef = useRef(null);
+  const artRef = useRef(null);
   const barRef = useRef(null);
   const bgRef = useRef(null);
   const [ghost, setGhost] = useState(null);       // the nav pill, travelling with the links as it fades
@@ -175,6 +190,8 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   const [immersive, setImmersive] = useState(false);
   const [barPeek, setBarPeek] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);   // the Report a problem popup
+  const [reported, setReported] = useState(false);     // (once per game)
   const [glow, setGlow] = useState(false);       // is the ambient light on? the bar matches it
   const moreRef = useRef(null);
   const [card, setCard] = useState(false);       // the controls, shown as a game opens
@@ -216,8 +233,15 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
       return;
     } else if (start) {
       const opts = { duration: OPEN_MS, easing: EASE };
-      anim = frame.animate([{ clipPath: insetFor(start, b, THUMB_RADIUS) }, { clipPath: `inset(0px 0px 0px 0px round ${FRAME_RADIUS}px)` }], opts);
-      icon?.animate([{ transform: iconFrom(start, b) }, { transform: 'none' }], opts);
+      anim = frame.animate([{ clipPath: insetFor(start, b, from?.radius ?? THUMB_RADIUS) }, { clipPath: `inset(0px 0px 0px 0px round ${FRAME_RADIUS}px)` }], opts);
+      // from a Featured card the icon comes from the card's own small icon (not the whole
+      // card blown up), and the card's picture grows with the frame, melting into the glow
+      icon?.animate([{ transform: iconFrom(from?.icon || start, b) }, { transform: 'none' }], opts);
+      const art = artRef.current;
+      if (art) {
+        art.animate([{ transform: 'none' }, { transform: coverFrom(start, b) }], { ...opts, fill: 'forwards' });
+        art.animate([{ opacity: 1 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: OPEN_MS * 0.8, easing: 'ease-out', fill: 'forwards' });
+      }
     } else {
       anim = frame.animate([{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE });
     }
@@ -469,8 +493,9 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const again = useRef(null);
   useEffect(() => keepSandboxed(iframe.current, () => again.current()), []);
-  const restart = () => {
-    setMenu(false);
+  // (from the … menu, the menu stays open while it restarts)
+  const restart = (how) => {
+    if (!how?.keepMenu) setMenu(false);
     setPaused(false);
     if (!src) return;
     setLoaded(false);
@@ -600,7 +625,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
   const showBar = !immersive || barPeek || menu;
 
   return (
-    <div ref={rootRef} className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}`}>
+    <div ref={rootRef} className={`player${phase === 'closing' ? ' player-closing' : ''}${spot ? ' spot-open' : ''}${menu === 'more' || menu === 'info' ? ' menu-open' : ''}`}>
       {/* hide the card this game opened from (it reappears as the game shrinks back into it;
           with reduce motion nothing shrinks into it, so it stays) */}
       {!calm && <style>{`[data-card="${CSS.escape(game.slug)}"]{visibility:hidden}`}</style>}
@@ -702,17 +727,20 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
               {(menu === 'more' || menu === 'info') && (
                 <MoreMenu
                   key={menu}
+                  side={side}
                   startPage={menu === 'info' ? 'info' : null}
                   game={game}
-                  side={side}
+                  signedIn={!!user}
+                  onClose={() => setMenu(false)}
                   favorite={favorite}
                   onFavorite={() => actions.toggleFavorite(counts)}
-                  ambient={ambient}
-                  onAmbient={() => setAmbientHere(!ambient)}
                   // your own games: the screen filter is a switch in here
                   filter={consoleGame ? { name: filterName, on: crt, ready: emuReady, onToggle: toggleCrt } : null}
-                  onRestart={restart}
-                  onReport={() => { actions.report(counts); reportGame(game); }}
+                  emu={!!consoleGame}
+                  onRestart={() => restart({ keepMenu: true })}
+                  // a popup for saying what went wrong (optional), then it's sent
+                  reported={reported}
+                  onReport={() => { setMenu(false); setReporting(true); }}
                   // your own emulated games have a controls menu of their own
                   onControls={consoleGame ? () => setMenu('controls') : undefined}
                   // the controls along the bottom again, as when the game opened
@@ -720,7 +748,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
                   // and a way to see the walkthrough again
                   onTour={game.emulation ? () => { setMenu(false); setTour(true); } : undefined}
                   // pause and mute move into this menu only when the sidebar has no room for them
-                  controls={canControl && !onBar ? { paused, muted, onPause: () => { setMenu(false); togglePause(); }, onMute: canMute ? toggleMute : null } : null}
+                  controls={canControl && !onBar ? { paused, muted, onPause: togglePause, onMute: canMute ? toggleMute : null } : null}
                 />
               )}
             </AnimatePresence>
@@ -728,6 +756,17 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
           <span className="bar-me"><Together game={game} /><Bell /><ProfileButton size={44} /></span>
         </div>
       </motion.header>
+
+      <ReportDialog
+        game={game}
+        open={reporting}
+        onClose={() => setReporting(false)}
+        onSend={(note) => {
+          setReporting(false); setReported(true);
+          actions.report(counts); reportGame(game, note);
+          toast(Flag02Icon, 'Game reported, thanks', { game });
+        }}
+      />
 
       <AnimatePresence>
         {spot && (
@@ -759,7 +798,14 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
           />
           {/* shown while the game loads, and again while shrinking back into the card */}
           <div className={`frame-cover${playing && phase === 'open' ? ' gone' : ''}${phase === 'closing' ? ' back' : ''}`}>
-            {game.icon && <img src={game.icon} alt="" className="cover-blur" />}
+            {(game.banner || game.icon) && <CoverBlur game={game} />}
+            {phase === 'opening' && from?.art && fromRect && !calm && !swap && (
+              <img
+                ref={artRef} src={from.art.src} alt="" aria-hidden="true" draggable={false}
+                className={`cover-art${from.art.wide ? ' wide' : ''}`}
+                style={{ left: fromRect.left - box.left, top: fromRect.top - box.top, width: fromRect.width, height: fromRect.height }}
+              />
+            )}
             {game.icon && (
               <div
                 ref={iconRef}
@@ -769,7 +815,7 @@ export default function Player({ game, fromRect, swap, direct, onClosed, onNavig
                 <Squircle radius={THUMB_RADIUS} className="cover-icon-inner" border="#ffffff" borderOpacity={0.1}><IconImg game={game} /></Squircle>
               </div>
             )}
-            {phase === 'open' && <LoadingBar iframe={iframe} src={src} loaded={playing} />}
+            {phase !== 'closing' && <LoadingBar src={src} loaded={playing} />}
           </div>
           {/* with a menu or panel open, a click on the game closes it (and gives the game the keyboard) */}
           {(menu || panel) && <div className="menu-catch" onPointerDown={() => setMenu(false)} />}

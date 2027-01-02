@@ -216,12 +216,16 @@ async function makeTable(q) {
   await q`create index if not exists inbox_at on inbox (at)`;
 }
 
-// ---- Report a problem and Contact us: each one is an email to Julian, by Resend
+// ---- Report a problem and Contact us: each one is an email to Julian (reports to Daniel too), by Resend
 // (RESEND_API_KEY). With no key yet they're still kept, in the inbox table. ----
 const MAIL_TO = () => process.env.MAIL_TO || 'julianmcg08@gmail.com';
+// game reports (not Contact us) also go to Daniel; REPORTS_ALSO_TO can change it
+const REPORTS_ALSO_TO = () => process.env.REPORTS_ALSO_TO || 'danieljiang456@gmail.com';
 // (from julios.games, which is set up in Resend; MAIL_FROM can change it)
 const MAIL_FROM = () => process.env.MAIL_FROM || 'Julio’s <messages@julios.games>';
 const MAILS_A_DAY = 90;           // Resend's free plan sends 100 a day; the rest wait in the inbox
+// (Resend counts each address as its own email, so a report, to two people, counts as 2)
+const mailsFor = (kind) => (kind === 'report' ? 2 : 1);
 const TOPICS = { idea: 'An idea', bug: 'Something’s broken', game: 'About a game', other: 'Something else' };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const EMAILISH = /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i;
@@ -234,7 +238,7 @@ function browserOf(ua = '') {
   return `${name}${b ? ` ${b[2]}` : ''} on ${os}`;
 }
 
-async function sendMail({ subject, lines, text, replyTo }) {
+async function sendMail({ subject, lines, text, replyTo, to = [MAIL_TO()] }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   const html = `<div style="font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111">
@@ -244,7 +248,7 @@ ${text ? `<p style="white-space:pre-wrap;margin:0 0 20px;font-size:16px">${esc(t
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: MAIL_FROM(), to: [MAIL_TO()], subject, html, text: plain, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    body: JSON.stringify({ from: MAIL_FROM(), to, subject, html, text: plain, ...(replyTo ? { reply_to: replyTo } : {}) }),
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) console.error('Resend said', res.status, await res.text().catch(() => ''));
@@ -899,20 +903,25 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       const site = new URL(req.url).host;
       let row, mail;
       if (kind === 'report') {
-        const { slug: s, name, page, emu } = body;
-        if (typeof s !== 'string' || !slug(s) || (name != null && typeof name !== 'string')) return reply({ error: 'Bad request.' }, 400);
+        const { slug: s, name, page, emu, note } = body;
+        if (typeof s !== 'string' || !slug(s) || (name != null && typeof name !== 'string') || (note != null && typeof note !== 'string')) return reply({ error: 'Bad request.' }, 400);
+        // what went wrong, in their words, if they wrote any (it's optional)
+        const said = (note || '').trim().slice(0, 1000) || null;
         if (await tries(q, `report ${ip}`) > 40) return reply(SLOW_DOWN, 429);      // (a whole class can share one address)
         const game = String(name || s).slice(0, 120), system = typeof emu === 'string' ? emu.slice(0, 20) : null;
         // the same game from the same place again within 15 minutes: kept, but only the first is an email
         const again = await tries(q, `report ${s} ${ip}`) > 1;
         const [{ n }] = await q`select count(*)::int as n from inbox where kind = 'report' and game = ${s} and at > now() - interval '1 day'`;
-        row = { kind, game: s, body: { name: game, system, page: typeof page === 'string' ? page.slice(0, 300) : null, from, browser: browserOf(ua), where }, skip: again };
+        row = { kind, game: s, body: { name: game, system, page: typeof page === 'string' ? page.slice(0, 300) : null, note: said, from, browser: browserOf(ua), where }, skip: again };
         mail = {
-          subject: `Report: ${game}`,
+          to: [MAIL_TO(), REPORTS_ALSO_TO()],
+          subject: `Report: ${game}${said ? `: ${said.replace(/\s+/g, ' ').slice(0, 60)}${said.length > 60 ? '…' : ''}` : ''}`,
+          text: said || undefined,
           lines: [
             ['Game', `${game} (${s})`], ...(system ? [['System', system]] : []),
             ['Page', `https://${site}${typeof page === 'string' && page.startsWith('/') ? page.slice(0, 300) : `/play/${s}`}`],
             ['From', from], ['Browser', browserOf(ua)], ...(where ? [['Where', where]] : []),
+            ...(said ? [] : [['What went wrong', 'They didn’t say']]),
             ['Reports today', String(n + 1)],
           ],
         };
@@ -935,8 +944,8 @@ export function makeHandlers({ who = signedIn, getSql = db, swap = askGoogle, cl
       const id = randomUUID();
       await q`insert into inbox (id, kind, game, body) values (${id}, ${row.kind}, ${row.game}, ${JSON.stringify({ ...row.body, ...(row.skip ? { held: kind === 'report' ? 'again' : 'bot' } : {}) })}::jsonb)`;
       if (row.skip) return reply({});
-      const [{ today }] = await q`select count(*)::int as today from inbox where mailed and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`;
-      if (today >= MAILS_A_DAY) return reply({});
+      const [{ today }] = await q`select coalesce(sum(case when kind = 'report' then 2 else 1 end), 0)::int as today from inbox where mailed and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`;
+      if (today + mailsFor(kind) > MAILS_A_DAY) return reply({});
       try {
         if (await sendMail(mail)) await q`update inbox set mailed = true where id = ${id}`;
       } catch (e) { console.error(e); }     // (it's kept either way)
