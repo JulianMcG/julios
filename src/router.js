@@ -39,6 +39,7 @@ window.addEventListener('popstate', () => {
 // (an address with a stray % in it can't be decoded)
 const decode = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
 
+const LIVE = /(^|\.)julios\.games$/.test(window.location.hostname);
 export function parse(loc = window.location) {
   const parts = loc.pathname.split('/').filter(Boolean).map(decode);
   if (!parts.length || loc.pathname === '/index.html') return { page: 'home' };
@@ -46,8 +47,9 @@ export function parse(loc = window.location) {
   if (parts[0] === 'explore') return { page: 'explore', category: parts[1] || null };
   if (parts[0] === 'dev' && !parts[1]) return { page: 'dev' };
   if (parts[0] === 'header') return { page: 'header' };
-  if (parts[0] === 'toasts') return { page: 'toasts' };
-  if (parts[0] === 'like-lab') return { page: 'like-lab' };
+  // test pages: on previews only, never on julios.games itself
+  if (parts[0] === 'toasts' && !LIVE) return { page: 'toasts' };
+  if (parts[0] === 'like-lab' && !LIVE) return { page: 'like-lab' };
   if ((parts[0] === 'terms' || parts[0] === 'privacy' || parts[0] === 'contact') && !parts[1]) return { page: 'legal', doc: parts[0] };
   if (parts[0] === 'search') return { page: 'search', q: new URLSearchParams(loc.search).get('q') || '' };
   return { page: 'missing' };
