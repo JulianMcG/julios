@@ -81,7 +81,6 @@ function wireframe(size, labels) {
             <text x={-21} y={-19 + 16 * u}>{`turn ${deg}°`}</text>
             <text x={-21} y={-19 + 32 * u}>{`size ×${grow.toFixed(2)}`}</text>
             <text x={-21} y={-19 + 48 * u}>{`front half ×${(1 + 0.1 * front.z).toFixed(2)}`}</text>
-            <text x={TIP[0] + 9 * u} y={TIP[1] + 14 * u}>pivot</text>
           </g>
         )}
       </g>
@@ -123,7 +122,6 @@ export default function LikeMath() {
     <main className="ll lm">
       <header className="ll-head">
         <h1>Like button, wireframe</h1>
-        <p>Twin Drops as it is in the game menu. Tap either heart; with the math on it plays at a third of the speed.</p>
         <label className="lm-switch">
           <input type="checkbox" role="switch" checked={math} onChange={(e) => setMath(e.target.checked)} />
           <span className="lm-track" aria-hidden="true"><span /></span>
@@ -135,22 +133,12 @@ export default function LikeMath() {
           <button type="button" className={`ll-btn${on ? ' on' : ''}`} onClick={tap} aria-label={on ? 'Unlike (small)' : 'Like (small)'}>
             <Heart on={on} run={run} size={18} edge={2} math={math} k={k} wire={SMALL} />
           </button>
-          <span>18 px, as in the menu</span>
         </div>
         <div className="lm-big">
           <button type="button" className={`lm-big-btn${on ? ' on' : ''}`} onClick={tap} aria-label={on ? 'Unlike (big)' : 'Like (big)'}>
             <Heart on={on} run={run} size={200} edge={0} math={math} k={k} wire={BIG} />
           </button>
         </div>
-        {math && (
-          <ul className="lm-key">
-            <li><i className="lm-k-drop" />The two drops, the front one solid</li>
-            <li><i className="lm-k-pivot" />The point they're pinned on</li>
-            <li><i className="lm-k-swing" />How the tops swing round</li>
-            <li><i className="lm-k-gap" />The gap that keeps confetti off the heart</li>
-            <li><i className="lm-k-path" />Each piece's path and launch</li>
-          </ul>
-        )}
       </Squircle>
     </main>
   );
