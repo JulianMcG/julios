@@ -127,19 +127,21 @@ const Item = forwardRef(function Item({ icon, glyph, name, big, radius = ROW_RAD
     </Squircle>
   );
 });
-// Inviting a friend: your friends (online first), each with Invite, which sends them the
-// invite to this game that their notifications show, with a Play button
+// Inviting a friend: your friends list, online first, with the same Invite their profile has
+// (for friends who are online and not already in this game): it sends them the invite to this
+// game, which shows in their notifications with a Play button, and then reads Invited (or
+// what went wrong)
 function Friends({ game }) {
   const { friends } = useFriends();
-  const [sent, setSent] = useState({});   // name -> 'Sending' | 'Invited'
+  const [note, setNote] = useState({});   // name -> 'Invited' or what went wrong
   useEffect(() => watch(), []);   // (keeps who's online fresh while it's open)
   const list = [...friends].sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.name.localeCompare(b.name));
   const send = async (name) => {
-    setSent((s) => ({ ...s, [name]: 'Sending' }));
-    const wrong = await invite(name);
-    setSent((s) => ({ ...s, [name]: wrong ? undefined : 'Invited' }));
-    if (wrong) toast(UserAdd01Icon, wrong, { game, look: 'bad' });
+    setNote((n) => ({ ...n, [name]: '…' }));
+    const said = await invite(name) || 'Invited';
+    setNote((n) => ({ ...n, [name]: said }));
   };
+  if (!list.length) return <p className="m-none">No friends yet. Add friends from your profile, then invite them to games here.</p>;
   return (
     <div className="m-friends">
       {list.map((p) => {
@@ -151,9 +153,9 @@ function Friends({ game }) {
               <span className="m-friend-name lbl"><Name name={p.name} /></span>
               <span className="m-friend-state lbl">{here ? 'Playing this now' : p.online ? 'Online' : 'Offline'}</span>
             </span>
-            {!here && (
-              <Squircle as="button" type="button" radius={8} className="m-friend-btn" disabled={!!sent[p.name]} onClick={() => send(p.name)}>
-                {sent[p.name] || 'Invite'}
+            {p.online && !here && (
+              <Squircle as="button" type="button" radius={8} className="m-friend-btn" disabled={!!note[p.name]} onClick={() => send(p.name)}>
+                {note[p.name] || 'Invite'}
               </Squircle>
             )}
           </div>
@@ -203,18 +205,10 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
   const noControls = !onControls && !onShowControls;
-  const { friends } = useFriends();
-  const link = () => `${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`;
-  // with friends on Julio's, pick who to invite; otherwise share the game's link (the share
-  // sheet where there is one, or copied)
-  const inviteFriend = async () => {
-    if (signedIn && friends.length) { setPage('invite'); return; }
-    if (navigator.share) {
-      try { await navigator.share({ title: `${game.name} on Julio's`, text: `Play ${game.name} with me on Julio's`, url: link() }); } catch { /* closed */ }
-      return;
-    }
-    try { await navigator.clipboard.writeText(link()); toast(UserAdd01Icon, 'Link copied. Send it to a friend', { game, look: 'good' }); }
-    catch { toast(UserAdd01Icon, 'Couldn’t copy the link', { game, look: 'bad' }); }
+  // friends are kept with your account: without one, it asks you to sign up, like the heart
+  const inviteFriend = () => {
+    if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
+    setPage('invite');
   };
   const copy = async () => {
     try {
