@@ -31,6 +31,9 @@ import { POP } from '../motion.js';
 // AnimatePresence that skips its first page's entrance, and that tells anything animated that
 // mounts later on that page to skip its start and jump to its end, which is why the like
 // animation never showed. Inside `Fresh` they play from the start.
+// icon strokes drawn as thick as the site's big 20px icons (1.8 at 20px = 1.5px on screen),
+// so these smaller ones don't look thinner
+const weight = (size) => 36 / size;
 const Fresh = ({ children }) => <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
 const DOT_COLORS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'];
 const DOTS = DOT_COLORS.flatMap((color, i) => {
@@ -63,7 +66,7 @@ function Heart({ on, pop }) {
         initial={burst ? (on ? { scale: 0 } : { scale: 0.75 }) : false}
         animate={{ scale: 1 }}
         transition={on ? { type: 'spring', stiffness: 460, damping: 11, delay: 0.16 } : { type: 'spring', stiffness: 600, damping: 22 }}>
-        <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
+        <Icon icon={FavouriteIcon} size={18} stroke={weight(18)} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
     </span>
     </Fresh>
@@ -83,10 +86,10 @@ function RestartIcon({ run }) {
         animate={go ? { rotate: 1080, filter: ['blur(0px)', 'blur(0px)', 'blur(0.35px)', 'blur(0.35px)', 'blur(0px)', 'blur(0px)'] } : {}}
         transition={{ rotate: TURN, filter: { duration: TURN.duration, times: SWAP } }}>
         <motion.span initial={{ opacity: 1 }} animate={go ? { opacity: [1, 1, 0, 0, 1, 1] } : { opacity: 1 }} transition={{ duration: TURN.duration, times: SWAP }}>
-          <Icon icon={Refresh01Icon} size={16} stroke={1.8} />
+          <Icon icon={Refresh01Icon} size={16} stroke={weight(16)} />
         </motion.span>
         <motion.span initial={{ opacity: 0 }} animate={go ? { opacity: [0, 0, 1, 1, 0, 0] } : { opacity: 0 }} transition={{ duration: TURN.duration, times: SWAP }}>
-          <Icon icon={Loading03Icon} size={16} stroke={1.8} />
+          <Icon icon={Loading03Icon} size={16} stroke={weight(16)} />
         </motion.span>
       </motion.span>
     </Fresh>
@@ -103,7 +106,7 @@ function LinkIcon({ run }) {
   const hop = go ? [0, -2.4, 0, -0.7, 0] : 0;   // (in the icon's 24-unit space, so about 1.5px at most)
   return (
     <Fresh>
-      <svg className="m-anim-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <svg className="m-anim-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={weight(16)} strokeLinecap="round" aria-hidden="true">
         <motion.path key={`a${run}`} d={LINK_A} initial={{ y: 0 }} animate={{ y: hop }} transition={HOP} />
         <motion.path key={`b${run}`} d={LINK_B} initial={{ y: 0 }} animate={{ y: hop }} transition={{ ...HOP, delay: 0.06 }} />
       </svg>
@@ -123,7 +126,7 @@ const BOTTOM = { topLeft: ROW_RADIUS, topRight: ROW_RADIUS, bottomRight: EDGE, b
 const Item = forwardRef(function Item({ icon, glyph, name, big, radius = ROW_RADIUS, children, ...rest }, ref) {
   return (
     <Squircle ref={ref} as="button" type="button" radius={radius} className="m-item" {...rest}>
-      {glyph || <Icon icon={icon} size={big ? 18 : 16} stroke={big ? 1.8 * 16 / 18 : 1.8} style={big ? { margin: '0 -1px' } : undefined} />}<span className="lbl">{name}</span>{children}
+      {glyph || <Icon icon={icon} size={big ? 18 : 16} stroke={weight(big ? 18 : 16)} style={big ? { margin: '0 -1px' } : undefined} />}<span className="lbl">{name}</span>{children}
     </Squircle>
   );
 });
@@ -232,10 +235,10 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
         {page ? (
           <>
             {startPage && page === startPage ? (
-              <Squircle radius={TOP} className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={1.8} /><span className="lbl">{game.name}</span></Squircle>
+              <Squircle radius={TOP} className="m-item m-back m-title-only"><Icon icon={InformationCircleIcon} size={16} stroke={weight(16)} /><span className="lbl">{game.name}</span></Squircle>
             ) : (
               <Squircle as="button" type="button" radius={TOP} className="m-item m-back" onClick={() => setPage(null)}>
-                <Icon icon={ArrowLeft01Icon} size={16} stroke={1.8} /><span className="lbl">{page === 'info' ? game.name : page === 'invite' ? 'Invite a Friend' : 'Controls'}</span>
+                <Icon icon={ArrowLeft01Icon} size={16} stroke={weight(16)} /><span className="lbl">{page === 'info' ? game.name : page === 'invite' ? 'Invite a Friend' : 'Controls'}</span>
               </Squircle>
             )}
             <div className="m-page">
