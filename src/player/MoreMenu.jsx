@@ -109,6 +109,9 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
   const dir = useRef(1);
   const [pop, setPop] = useState(0);   // heart presses, for its animation
+  // TEMPORARY preview-only check of the like animation while signed out (removed next commit)
+  const likeDemo = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('like-demo');
+  const [demoOn, setDemoOn] = useState(false);
   const setPage = (p) => { dir.current = p ? 1 : -1; setPageNow(p); };
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
@@ -160,13 +163,14 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
                   <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>
                 </span>
               </Squircle>
-              <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+              <button type="button" className={`m-fav${(signedIn ? favorite : demoOn) ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
+                  if (!signedIn && likeDemo) { setPop((n) => n + 1); setDemoOn((v) => !v); return; }
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
                   setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
-                <Heart on={favorite && signedIn} pop={pop} />
+                <Heart on={signedIn ? favorite : demoOn} pop={pop} />
               </button>
             </div>
             <div className="m-line" />
