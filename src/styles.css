@@ -538,6 +538,10 @@ h1, h2 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .ctl-pill button:hover, .ctl-pill button.on { background: rgb(var(--ink) / 0.1); }
 /* Julio's Emulator: save, load and controls sit before full screen, set off by a thin line */
 .ctl-pill button[aria-disabled] { opacity: 0.35; cursor: default; }
+/* pressing a toolbar button: its highlight grows a touch and its icon gives a touch */
+.ctl-pill button, .ctl-pill button > * { transition: background 0.15s, transform 0.14s ease-out; }
+.ctl-pill button:not([aria-disabled]):active { transform: scale(1.07); background: rgb(var(--ink) / 0.1); }
+.ctl-pill button:not([aria-disabled]):active > * { transform: scale(0.85); }
 /* pause and mute travel as a pair (the walkthrough points at both at once) */
 .ctl-pair { display: flex; flex-direction: inherit; }
 .ctl-pill button[aria-disabled]:hover { background: none; }
