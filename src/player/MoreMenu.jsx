@@ -4,7 +4,7 @@
 // problem. Info and Controls open as a page of their own, with a way back. Pause and
 // mute join the first group for games that can be paused and muted from here.
 // Controls shows the game's controls along the bottom again.
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, PresenceContext, motion, useReducedMotionConfig } from 'motion/react';
 import {
   ArrowLeft01Icon, FavouriteIcon, Loading03Icon, HelpCircleIcon, Flag02Icon, InformationCircleIcon, GamepadDirectionalIcon, Link01Icon, PauseIcon, PlayIcon, Refresh01Icon, Tick02Icon, Tv01Icon, UserAdd01Icon,
@@ -20,6 +20,7 @@ import Controls from './Controls.jsx';
 import { label } from '../data.js';
 import { Thumb } from '../components/GameCard.jsx';
 import { POP } from '../motion.js';
+import { TwinDrops, TWIN_DROPS_LENGTH, iconHues } from '../components/TwinDrops.jsx';
 
 // Liking, the way Threads and X do it: the outline heart gives way to a burst (a filled circle
 // that swells and hollows out into a ring), the filled heart springs up out of it a beat later
@@ -35,39 +36,30 @@ import { POP } from '../motion.js';
 // so these smaller ones don't look thinner
 const weight = (size) => 36 / size;
 const Fresh = ({ children }) => <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
-const DOT_COLORS = ['#ff5c72', '#ff8a5c', '#ffc857', '#5cd6a8', '#5ab0ff', '#a98bff', '#ff7ad1'];
-const DOTS = DOT_COLORS.flatMap((color, i) => {
-  const a = (i / DOT_COLORS.length) * Math.PI * 2 - Math.PI / 2;
-  return [
-    { color, a, size: 4.5, far: 21 },
-    { color, a: a + 0.32, size: 3, far: 16 },
-  ];
-});
-function Heart({ on, pop }) {
+function Heart({ on, pop, game }) {
   const calm = useReducedMotionConfig();
   const burst = calm ? 0 : pop;
-  const popping = on && burst > 0;
+  // liking plays Twin Drops with confetti in the game's own colours; once it's done it hands over
+  // to the usual heart icon, so it always ends on exactly the same heart
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    if (!on || !burst) return undefined;
+    const id = setTimeout(() => setDone(burst), TWIN_DROPS_LENGTH * 1000 + 60);
+    return () => clearTimeout(id);
+  }, [on, burst]);
+  const hues = useMemo(() => iconHues(game), [game]);
+  const playing = on && burst > 0 && done !== burst;
   return (
     <Fresh>
     <span className="m-heart">
-      {popping && (
-        <span key={burst} className="m-pop" aria-hidden="true">
-          <motion.span className="m-ring" initial={{ scale: 0.2, borderWidth: 15, opacity: 1 }} animate={{ scale: 1, borderWidth: 0, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.36, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36, times: [0, 0.75, 1] } }} />
-          {DOTS.map((d, i) => (
-            <motion.span key={i} className="m-burst" style={{ width: d.size, height: d.size, margin: -d.size / 2, background: d.color }}
-              initial={{ x: Math.cos(d.a) * 8, y: Math.sin(d.a) * 8, scale: 0, opacity: 1 }}
-              animate={{ x: Math.cos(d.a) * d.far, y: Math.sin(d.a) * d.far, scale: [0, 1, 0], opacity: [1, 1, 0] }}
-              transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55, delay: 0.14, times: [0, 0.3, 1] } }} />
-          ))}
-        </span>
+      {playing ? <TwinDrops key={burst} size={18} hue={hues} fill="currentColor" edge={weight(18)} /> : (
+        <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
+          initial={burst && !on ? { scale: 0.75 } : false}
+          animate={{ scale: 1 }}
+          transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
+          <Icon icon={FavouriteIcon} size={18} stroke={weight(18)} fill={on ? 'currentColor' : 'none'} />
+        </motion.span>
       )}
-      <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
-        initial={burst ? (on ? { scale: 0 } : { scale: 0.75 }) : false}
-        animate={{ scale: 1 }}
-        transition={on ? { type: 'spring', stiffness: 460, damping: 11, delay: 0.16 } : { type: 'spring', stiffness: 600, damping: 22 }}>
-        <Icon icon={FavouriteIcon} size={18} stroke={weight(18)} fill={on ? 'currentColor' : 'none'} />
-      </motion.span>
     </span>
     </Fresh>
   );
@@ -261,7 +253,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
                   arm('heart'); setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
-                <Heart on={favorite && signedIn} pop={armed.heart ? pop : 0} />
+                <Heart on={favorite && signedIn} pop={armed.heart ? pop : 0} game={game} />
               </button>
             </div>
             <div className="m-line" />

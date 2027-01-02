@@ -232,10 +232,6 @@
 
 /* the heart filling in */
 .m-heart { position: relative; display: grid; place-items: center; }
-.m-burst, .m-ring { position: absolute; left: 50%; top: 50%; pointer-events: none; }
-.m-burst { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ff5c72; }
-.m-ring { width: 30px; height: 30px; margin: -15px; box-sizing: border-box; border-radius: 50%; border: 15px solid #ff5c72; }
-.m-pop { position: absolute; inset: 0; pointer-events: none; }
 /* the heart gives a little under your finger */
 .more-menu .m-fav .m-heart { transition: transform 0.12s ease-out; }
 .more-menu .m-fav:active .m-heart { transform: scale(0.86); }
@@ -249,7 +245,7 @@
 .player .more-menu.menu-wrap { top: calc(100% + 12px); }
 .player-side .more-menu { transform-origin: -36px calc(100% - 22px); }
 .player .player-side .more-menu.menu-wrap { left: calc(100% + 14px); top: auto; }
-.more-menu .m-menu { width: 248px; background: var(--surface); }
+.more-menu .m-menu { --confetti-bg: var(--surface); width: 248px; background: var(--surface); }
 .more-menu .m-game { gap: 2px; }
 .more-menu .m-game-info { height: 48px; gap: 10px; padding: 0 8px; }
 .more-menu .m-game-name { font-size: 14px; }
