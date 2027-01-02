@@ -55,10 +55,18 @@ const Unlike = ({ size, k, run }) => (
   </motion.span>
 );
 // every animation: liked and just tapped plays it; otherwise the still states
-const anim = (Play) => function Heart(props) {
+// `dur` is how long it plays (at real speed): once it's done, it's swapped for the plain still
+// heart, so every one ends on exactly the same heart with nothing else left behind
+const anim = (Play, dur) => function Heart(props) {
   const { on, run, size, k } = props;
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    if (!on || !run) return undefined;
+    const id = setTimeout(() => setDone(run), dur * k * 1000 + 60);
+    return () => clearTimeout(id);
+  }, [on, run, k]);
   if (!on) return <Unlike size={size} k={k} run={run} />;
-  if (!run) return <Still size={size} />;
+  if (!run || done === run) return <Still size={size} />;
   return <Play key={run} {...props} />;
 };
 
@@ -138,7 +146,7 @@ const TwinDrops = anim(function TwinDrops({ size, k }) {
   const t = useClock(k, 1.05);
   const grow = t < 0.65 ? 0.72 + 0.28 * outCubic(t / 0.65) : settle(t, 0.65, 0.4);
   return <Svg size={size}><g transform={sc(grow, 12, 20.5)}><Halves turn={spin(t, 0, 0.65)} /></g></Svg>;
-});
+}, 1.05);
 
 // 2. Flip: the outline turns over like a card and its back is the filled heart, landing with a
 // little overshoot
@@ -154,7 +162,7 @@ const Flip = anim(function Flip({ size, k }) {
       </motion.span>
     </span>
   );
-});
+}, 1.4);
 
 // 3. Burst (what the menu has now): a pink ring opens, the heart springs up out of it, and
 // little coloured dots scatter and fade
@@ -179,7 +187,7 @@ const Burst = anim(function Burst({ size, k }) {
       <BurstHeart k={k} />
     </Svg>
   );
-});
+}, 1.0);
 // (the heart springs up out of the ring, turning round once as it does)
 function BurstHeart({ k }) {
   const t = useClock(k, 0.95);
@@ -200,11 +208,11 @@ const FillUp = anim(function FillUp({ size, k }) {
               d="M-4 4 Q1 1.6 6 4 T16 4 T26 4 T36 4 T46 4 V34 H-4Z" />
           </motion.g>
         </g>
-        <path d={HEART} fill="none" stroke={PINK} strokeWidth="1.2" strokeLinejoin="round" />
+        <motion.path d={HEART} fill="none" stroke={PINK} strokeLinejoin="round" initial={{ strokeWidth: 1.2 }} animate={{ strokeWidth: [1.2, 1.2, 0] }} transition={tw(k, 0.85, { times: [0, 0.6, 1] })} />
       </motion.g>
     </Svg>
   );
-});
+}, 0.9);
 
 // 5. Heartbeat: two quick beats, like a pulse, each sending a thin pink ring out around it
 const Heartbeat = anim(function Heartbeat({ size, k }) {
@@ -221,7 +229,7 @@ const Heartbeat = anim(function Heartbeat({ size, k }) {
       </motion.span>
     </span>
   );
-});
+}, 0.85);
 
 // 6. Sparkle Orbit: the heart springs full while three small gold glints circle it once on a
 // tilted orbit (passing behind it and out in front) and wink out
@@ -247,7 +255,7 @@ const SparkleOrbit = anim(function SparkleOrbit({ size, k }) {
       {[0, 1, 2].map(glint)}
     </Svg>
   );
-});
+}, 1.15);
 
 // a heart that springs in from `from` while turning round once over `turnFor` seconds
 function SpinHeart({ k, from = 0.6, turnFor = 0.6, delay = 0 }) {
@@ -281,7 +289,7 @@ const Arcade = anim(function Arcade({ size, k }) {
       {[0, 1, 2].map(coin)}
     </Svg>
   );
-});
+}, 1.0);
 
 // Adventure: a little pennant is planted in the top of the heart and flutters
 const Adventure = anim(function Adventure({ size, k }) {
@@ -290,7 +298,8 @@ const Adventure = anim(function Adventure({ size, k }) {
     <Svg size={size}>
       <Paints id={id} />
       <SpinHeart k={k} />
-      <motion.g initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={sp(k, 500, 18, 0.5)}>
+      <motion.g initial={{ y: -8, opacity: 0 }} animate={{ y: [-8, 0.6, 0, 0, 5], opacity: [0, 1, 1, 1, 0] }}
+        transition={tw(k, 1.3, { delay: 0.45, times: [0, 0.18, 0.28, 0.78, 1], ease: 'easeInOut' })}>
         <rect x="11.55" y="-3.2" width="0.9" height="10" rx="0.45" fill="#d8d8de" />
         <circle cx="12" cy="-3.4" r="0.8" fill="#ffcf3f" />
         <motion.path fill="#ffcf3f" style={at(12.4, -1)} d="M12.4 -2.6 L18 -0.8 L12.4 1.2Z"
@@ -298,7 +307,7 @@ const Adventure = anim(function Adventure({ size, k }) {
       </motion.g>
     </Svg>
   );
-});
+}, 1.8);
 
 // Puzzle: the heart comes together from four pieces that slide in and lock, with a click-flash
 // along the seams
@@ -320,7 +329,7 @@ const Puzzle = anim(function Puzzle({ size, k }) {
       </motion.g>
     </Svg>
   );
-});
+}, 0.8);
 
 // Strategy: a small gold crown settles onto the heart, catching the light
 const Strategy = anim(function Strategy({ size, k }) {
@@ -329,16 +338,18 @@ const Strategy = anim(function Strategy({ size, k }) {
     <Svg size={size}>
       <Paints id={id} />
       <SpinHeart k={k} />
-      <motion.g style={at(12, 3)} initial={{ y: -9, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ ...sp(k, 420, 14, 0.5), opacity: tw(k, 0.1, { delay: 0.5 }) }}>
+      <motion.g style={at(12, 3)} initial={{ y: -9, rotate: -14, opacity: 0 }}
+        animate={{ y: [-9, 0.8, 0, 0, -3], rotate: [-14, 3, 0, 0, 0], opacity: [0, 1, 1, 1, 0] }}
+        transition={tw(k, 1.05, { delay: 0.5, times: [0, 0.3, 0.45, 0.8, 1], ease: 'easeInOut' })}>
         <path d="M8 3.6 L8.6 -1.4 L10.4 1.2 L12 -2.4 L13.6 1.2 L15.4 -1.4 L16 3.6Z" fill="#ffcf3f" stroke="#c98f00" strokeWidth="0.35" strokeLinejoin="round" />
         <rect x="8" y="2.9" width="8" height="0.9" fill="#e0a400" />
         <circle cx="12" cy="-2.5" r="0.55" fill="#fff6d6" />
         <motion.rect x="7" y="-3" width="1.6" height="8" fill="#fff" opacity="0.7" transform="rotate(20 12 1)"
-          initial={{ x: 0 }} animate={{ x: 10, opacity: [0, 0.8, 0] }} transition={tw(k, 0.4, { delay: 0.8 })} />
+          initial={{ x: 0 }} animate={{ x: 10, opacity: [0, 0.8, 0] }} transition={tw(k, 0.4, { delay: 0.85 })} />
       </motion.g>
     </Svg>
   );
-});
+}, 1.6);
 
 // the halves turning once over `d` seconds, for hearts already moved by something else
 function SpunHalves({ k, d }) {
@@ -354,14 +365,14 @@ const Sports = anim(function Sports({ size, k }) {
     <Svg size={size}>
       <Paints id={id} />
       <motion.ellipse cx="12" cy="22.6" rx="6" ry="1" fill="currentColor" style={MID}
-        animate={{ opacity: [0.05, 0.4, 0.4, 0.15, 0.35, 0.25, 0.33, 0.3], scaleX: [0.4, 1.15, 1.15, 0.7, 1.05, 0.85, 1, 1] }} transition={T} />
+        animate={{ opacity: [0.05, 0.4, 0.4, 0.15, 0.35, 0.25, 0.3, 0], scaleX: [0.4, 1.15, 1.15, 0.7, 1.05, 0.85, 1, 1] }} transition={T} />
       <motion.g style={at(12, 21)} initial={{ y: -14 }}
         animate={{ y: [-14, 0, 0, -6, 0, -2, 0, 0], scaleY: [1.05, 1, 0.78, 1.04, 0.9, 1.02, 0.97, 1], scaleX: [0.95, 1, 1.18, 0.97, 1.08, 0.99, 1.02, 1] }} transition={T}>
         <SpunHalves k={k} d={0.75} />
       </motion.g>
     </Svg>
   );
-});
+}, 0.95);
 
 // Driving: the heart zooms in from the left trailing speed lines, leans back as it brakes, kicks
 // up two little puffs of dust, rocks forward to a stop and turns round once on its point
@@ -382,7 +393,7 @@ const Driving = anim(function Driving({ size, k }) {
       </motion.g>
     </Svg>
   );
-});
+}, 1.3);
 // (it turns round once after it's stopped)
 function DriveHeart({ k }) {
   const t = useClock(k, 1.25);
@@ -404,7 +415,7 @@ const Fighting = anim(function Fighting({ size, k }) {
       </motion.g>
     </Svg>
   );
-});
+}, 0.6);
 
 // Horror: the heart comes in a deep red, flickers once, a drop runs off its tip, and it warms back
 // to the usual pink as it settles
@@ -421,7 +432,7 @@ const Horror = anim(function Horror({ size, k }) {
       </motion.g>
     </Svg>
   );
-});
+}, 1.35);
 
 // .io: little dots are pulled in from around it and the heart grows as it swallows them
 const Io = anim(function Io({ size, k }) {
@@ -439,7 +450,7 @@ const Io = anim(function Io({ size, k }) {
       <IoHeart k={k} />
     </Svg>
   );
-});
+}, 1.2);
 
 // (growing a step with each dot it swallows, then a turn as it's done)
 function IoHeart({ k }) {
@@ -459,9 +470,9 @@ const GENERAL = [
 ];
 const GENRES = [
   ['arcade', 'The heart turns round once as three gold coins spin up out of it and drop away.', Arcade],
-  ['adventure', 'The heart turns round once, then a little pennant is planted in its top and flutters.', Adventure],
+  ['adventure', 'The heart turns round once, a little pennant is planted in its top, flutters, and sinks away.', Adventure],
   ['puzzle', 'Four pieces slide in and lock together, with a flash along the seams.', Puzzle],
-  ['strategy', 'The heart turns round once, then a small gold crown settles on it and catches the light.', Strategy],
+  ['strategy', 'The heart turns round once, a small gold crown settles on it, catches the light, and lifts away.', Strategy],
   ['sports', 'It drops in spinning like a ball, squashes on landing and bounces twice.', Sports],
   ['fighting', 'It punches in with an impact flash behind it and a short shake.', Fighting],
   ['driving', 'It zooms in from the left with speed lines, leans back braking, kicks up dust, rocks to a stop and turns round once.', Driving],
