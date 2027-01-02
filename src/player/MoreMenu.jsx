@@ -32,39 +32,27 @@ const DOTS = DOT_COLORS.flatMap((color, i) => {
     { color, a: a + 0.32, size: 3, far: 16 },
   ];
 });
-// TEMPORARY: ?like-demo=slow plays it 12x slower, to check it frame by frame (removed next commit)
-const SLOW = (typeof window !== 'undefined' && Number(new URLSearchParams(window.location.search).get('like-demo'))) || 1;
 function Heart({ on, pop }) {
   const burst = pop;
   const popping = on && burst > 0;
-  const root = useRef(null);
-  const [dbg, setDbg] = useState('');
-  useLayoutEffect(() => {
-    if (SLOW === 1) return;
-    const read = (t) => { const el = root.current; if (!el) return; const h = el.querySelector(':scope > span[style]'); const r = el.querySelector('.m-ring');
-      setDbg((d) => d + ` | t${t} pop${pop} on${on} heart[${h?.style.transform}] ring[${r ? getComputedStyle(r).transform + ' bw' + getComputedStyle(r).borderTopWidth + ' op' + getComputedStyle(r).opacity : 'none'}] rm${matchMedia('(prefers-reduced-motion: reduce)').matches}`); };
-    read(0); const a = setTimeout(() => read(500), 500); const b = setTimeout(() => read(3000), 3000);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, [pop]);
   return (
-    <span className="m-heart" ref={root}>
-      {SLOW !== 1 && <span style={{ position: 'fixed', left: 0, bottom: 0, fontSize: 10, color: '#0f0', zIndex: 9999 }}>DBG{dbg}</span>}
+    <span className="m-heart">
       {popping && (
         <span key={burst} className="m-pop" aria-hidden="true">
           <motion.span className="m-ring" initial={{ scale: 0.2, borderWidth: 15, opacity: 1 }} animate={{ scale: 1, borderWidth: 0, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.36 * SLOW, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36 * SLOW, times: [0, 0.75, 1] } }} />
+            transition={{ duration: 0.36, ease: [0.2, 0.7, 0.3, 1], opacity: { duration: 0.36, times: [0, 0.75, 1] } }} />
           {DOTS.map((d, i) => (
             <motion.span key={i} className="m-burst" style={{ width: d.size, height: d.size, margin: -d.size / 2, background: d.color }}
               initial={{ x: Math.cos(d.a) * 8, y: Math.sin(d.a) * 8, scale: 0, opacity: 1 }}
               animate={{ x: Math.cos(d.a) * d.far, y: Math.sin(d.a) * d.far, scale: [0, 1, 0], opacity: [1, 1, 0] }}
-              transition={{ duration: 0.55 * SLOW, delay: 0.14 * SLOW, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55 * SLOW, delay: 0.14 * SLOW, times: [0, 0.3, 1] } }} />
+              transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1], scale: { duration: 0.55, delay: 0.14, times: [0, 0.3, 1] } }} />
           ))}
         </span>
       )}
       <motion.span key={`${on}${burst}`} style={{ display: 'flex' }}
         initial={burst ? (on ? { scale: 0 } : { scale: 0.75 }) : false}
         animate={{ scale: 1 }}
-        transition={on ? { type: 'spring', stiffness: 460 / SLOW / SLOW, damping: 11 / SLOW, delay: 0.16 * SLOW } : { type: 'spring', stiffness: 600, damping: 22 }}>
+        transition={on ? { type: 'spring', stiffness: 460, damping: 11, delay: 0.16 } : { type: 'spring', stiffness: 600, damping: 22 }}>
         <Icon icon={FavouriteIcon} size={18} stroke={1.8} fill={on ? 'currentColor' : 'none'} />
       </motion.span>
     </span>
@@ -121,9 +109,6 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const [page, setPageNow] = useState(startPage);  // 'controls' | 'info' | null
   const dir = useRef(1);
   const [pop, setPop] = useState(0);   // heart presses, for its animation
-  // TEMPORARY preview-only check of the like animation while signed out (removed next commit)
-  const likeDemo = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('like-demo');
-  const [demoOn, setDemoOn] = useState(false);
   const setPage = (p) => { dir.current = p ? 1 : -1; setPageNow(p); };
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
@@ -175,14 +160,13 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
                   <span className="m-game-kinds lbl">{game.categories.slice(0, 2).map(label).join(' · ')}</span>
                 </span>
               </Squircle>
-              <button type="button" className={`m-fav${(signedIn ? favorite : demoOn) ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+              <button type="button" className={`m-fav${favorite && signedIn ? ' on' : ''}`} aria-pressed={signedIn ? favorite : undefined} aria-label={!signedIn ? 'Sign up to add to Favorites' : favorite ? 'Remove from Favorites' : 'Add to Favorites'}
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
-                  if (!signedIn && likeDemo) { setPop((n) => n + 1); setDemoOn((v) => !v); return; }
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
                   setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
-                <Heart on={signedIn ? favorite : demoOn} pop={pop} />
+                <Heart on={favorite && signedIn} pop={pop} />
               </button>
             </div>
             <div className="m-line" />
