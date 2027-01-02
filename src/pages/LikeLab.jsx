@@ -105,21 +105,12 @@ const arrive = (t, from, t0 = 0) => (t < t0 ? from : 1 - (1 - from) * Math.exp(-
 // point and grows or shrinks evenly. Both stay the same pink throughout.
 const TIP = [12, 20.5];
 const REACH = Math.hypot(5, 11.81), LEAN = Math.atan2(5, 11.81);   // from the point to a top's centre
-// each half is a whole upside-down teardrop, round on both sides: the heart's own right side
-// (from the point up to the widest part of the right top), over the top as a circle, and that
-// same side mirrored down the drop's middle back to the point. The two drops overlap in the
-// middle of the heart, so together they make its shape.
-const DROP = (() => {
-  const [tx, ty] = TIP, c = [17, 8.69], r = 5;
-  const ux = (c[0] - tx) / REACH, uy = (c[1] - ty) / REACH;
-  const flip = ([x, y]) => { const dx = x - tx, dy = y - ty, d = dx * ux + dy * uy; return [tx + 2 * d * ux - dx, ty + 2 * d * uy - dy]; };
-  const f = (pt) => pt.map((v) => v.toFixed(3)).join(' ');
-  const s1 = [[12.56, 20.5], [13.11, 20.32], [13.59, 19.97]], s2 = [[16.41, 17.86], [22, 13.03], [22, 8.69]];
-  const top = flip(s2[2]);
-  return `M${tx} ${ty}C${f(s1[0])} ${f(s1[1])} ${f(s1[2])}C${f(s2[0])} ${f(s2[1])} ${f(s2[2])}`
-    + `A${r} ${r} 0 0 0 ${f(top)}`
-    + `C${f(flip(s2[1]))} ${f(flip(s2[0]))} ${f(flip(s1[2]))}C${f(flip(s1[1]))} ${f(flip(s1[0]))} ${tx} ${ty}Z`;
-})();
+// each half is a whole upside-down teardrop, round on both sides: exactly the heart's own half
+// from the point up and over its top into the dip in the middle, then, instead of the straight
+// cut back down, a gentle curve that carries on from the dip and bows across to the point. The
+// bowed sides tuck inside the other half, so at rest the two drops make exactly the heart, dip and
+// all, and nothing changes when the still heart takes over.
+const DROP = 'M12 20.5C12.56 20.5 13.11 20.32 13.59 19.97C16.41 17.86 22 13.03 22 8.69C22 5.83 19.89 3.5 17 3.5C15.5 3.5 14 4 12 6C10 8 9.3 13.5 12 20.5Z';
 // the heart as its two drops, turned `turn` round its point; at rest (whole turns) it's exactly
 // the still heart
 function Halves({ turn = 0, fill = PINK }) {
@@ -142,11 +133,15 @@ function Halves({ turn = 0, fill = PINK }) {
     </g>
   );
 }
+// one spring drives the whole thing: it turns round once, its own momentum carries it a little
+// past and it rocks back into place, and it grows with the turn, so the bounce at the end is the
+// same motion as the spin
 const TwinDrops = anim(function TwinDrops({ size, k }) {
-  const t = useClock(k, 1.05);
-  const grow = t < 0.65 ? 0.72 + 0.28 * outCubic(t / 0.65) : settle(t, 0.65, 0.4);
-  return <Svg size={size}><g transform={sc(grow, 12, 20.5)}><Halves turn={spin(t, 0, 0.65)} /></g></Svg>;
-}, 1.05);
+  const t = useClock(k, 1.2);
+  const w = 9, z = 0.55, wd = w * Math.sqrt(1 - z * z);
+  const p = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));   // 0 to 1, a little past and back
+  return <Svg size={size}><g transform={sc(0.6 + 0.4 * p, 12, 20.5)}><Halves turn={p * Math.PI * 2} /></g></Svg>;
+}, 1.2);
 
 // 2. Flip: the outline turns over like a card and its back is the filled heart, landing with a
 // little overshoot
