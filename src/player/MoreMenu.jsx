@@ -194,7 +194,11 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const [pop, setPop] = useState(0);   // heart presses, for its animation
   const [turns, setTurns] = useState(0);   // restarts, for the arrow's spin
   const [copies, setCopies] = useState(0);   // copies, for the links' bounce
-  const setPage = (p) => { dir.current = p ? 1 : -1; setPageNow(p); };
+  // (the little press animations play only for a press on the page you're on: going to another
+  // page and back redraws the rows, and they mustn't play again then)
+  const [armed, setArmed] = useState({});
+  const arm = (what) => setArmed((a) => ({ ...a, [what]: true }));
+  const setPage = (p) => { dir.current = p ? 1 : -1; setArmed({}); setPageNow(p); };
   // Controls shows the game's controls again along the bottom, as when it opened (your
   // own emulated games open their controls menu instead); with none listed, it's greyed out
   const noControls = !onControls && !onShowControls;
@@ -206,7 +210,7 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/play/${encodeURIComponent(game.counts || game.slug)}`);
-      setCopies((n) => n + 1);
+      arm('copy'); setCopies((n) => n + 1);
       toast(Link01Icon, 'Link copied', { game, look: 'good' });
     } catch { toast(Link01Icon, 'Couldn’t copy the link', { game, look: 'bad' }); }
   };
@@ -255,9 +259,9 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
                 onClick={() => {
                   // favorites are kept with your account: without one, the heart asks you to sign up
                   if (!signedIn) { onClose?.(); window.dispatchEvent(new Event(SIGN_UP)); return; }
-                  setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
+                  arm('heart'); setPop((n) => n + 1); onFavorite(); toast(FavouriteIcon, favorite ? 'Removed from favorites' : 'Added to favorites', { game, look: favorite ? '' : 'heart' });
                 }}>
-                <Heart on={favorite && signedIn} pop={pop} />
+                <Heart on={favorite && signedIn} pop={armed.heart ? pop : 0} />
               </button>
             </div>
             <div className="m-line" />
@@ -266,11 +270,11 @@ export default function MoreMenu({ game, side, signedIn, favorite, onFavorite, f
               {controls.onMute && <Item icon={controls.muted ? VolumeOffIcon : VolumeHighIcon} name={controls.muted ? 'Unmute' : 'Mute'} onClick={controls.onMute} />}
             </>}
             {/* the menu stays open while the game restarts behind it */}
-            <Item glyph={<RestartIcon run={turns} />} name="Restart Game" onClick={() => { setTurns((n) => n + 1); onRestart(); }} />
+            <Item glyph={<RestartIcon run={armed.turn ? turns : 0} />} name="Restart Game" onClick={() => { arm('turn'); setTurns((n) => n + 1); onRestart(); }} />
             <Item icon={GamepadDirectionalIcon} big name="Controls" className={`m-item${noControls ? ' m-off' : ''}`}
               aria-disabled={noControls || undefined} title={noControls ? 'No controls listed for this game' : undefined}
               onClick={() => { if (onControls) onControls(); else if (onShowControls) onShowControls(); }} />
-            <Item glyph={<LinkIcon run={copies} />} name="Copy Link" onClick={copy} />
+            <Item glyph={<LinkIcon run={armed.copy ? copies : 0} />} name="Copy Link" onClick={copy} />
             <Item icon={UserAdd01Icon} name="Invite a Friend" onClick={inviteFriend} />
             {onTour && <Item icon={HelpCircleIcon} name="Show Walkthrough" onClick={onTour} />}
             {/* your own games in Julio's Emulator: the console's screen look (CRT, Game Boy screen, LCD) */}
