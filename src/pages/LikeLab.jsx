@@ -234,9 +234,10 @@ const Arcade = anim(function Arcade({ size, k }) {
   const coin = (i) => {
     const dx = [-7, 0, 7][i], up = [-11, -15, -11][i];
     return (
-      <motion.g key={i} initial={{ x: 0, y: 0, opacity: 0 }} animate={{ x: dx, y: [0, up, up + 9], opacity: [0, 1, 1, 0] }}
-        transition={tw(k, 0.75, { delay: 0.05 * i, ease: 'easeOut', times: [0, 0.2, 0.8, 1] })}>
-        <motion.g style={at(12, 6)} animate={{ scaleX: [1, 0.15, 1, 0.15, 1] }} transition={tw(k, 0.75, { delay: 0.05 * i, ease: 'linear' })}>
+      <motion.g key={i} initial={{ x: 0, y: 2, scale: 0.4, opacity: 0 }} animate={{ x: dx, y: [2, up, up + 7], scale: 1, opacity: [0, 1, 1, 0] }} style={at(12, 6)}
+        transition={{ x: tw(k, 0.8, { delay: 0.06 * i, ease: 'easeOut' }), y: tw(k, 0.8, { delay: 0.06 * i, times: [0, 0.45, 1], ease: ['easeOut', 'easeIn'] }),
+          scale: tw(k, 0.3, { delay: 0.06 * i }), opacity: tw(k, 0.8, { delay: 0.06 * i, times: [0, 0.12, 0.8, 1] }) }}>
+        <motion.g style={at(12, 6)} animate={{ scaleX: [1, 0.15, 1, 0.15, 1] }} transition={tw(k, 0.8, { delay: 0.06 * i, ease: 'linear' })}>
           <ellipse cx="12" cy="6.6" rx="2.7" ry="2.7" fill="#b8860b" />
           <circle cx="12" cy="6" r="2.7" fill="#ffcf3f" />
           <circle cx="12" cy="6" r="1.7" fill="none" stroke="#e0a400" strokeWidth="0.5" />
@@ -248,8 +249,8 @@ const Arcade = anim(function Arcade({ size, k }) {
   return (
     <Svg size={size}>
       <Paints id={id} />
-      {[0, 1, 2].map(coin)}
       <motion.g style={MID} initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.14, 0.96, 1] }} transition={tw(k, 0.45)}><Body id={id} /></motion.g>
+      {[0, 1, 2].map(coin)}
     </Svg>
   );
 });
