@@ -348,19 +348,15 @@
 .toast-lead { position: relative; flex: none; display: flex; }
 .toast-lead .thumb-wrap { display: block; }
 .toast-badge { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; }
-.toast-badge.glyph { width: 20px; height: 20px; border-radius: 50%; background: #3a3b45; color: #fff; box-shadow: 0 0 0 2.5px var(--t-ring); }
-.toast-badge.glyph.heart { background: #ff3b5c; }
-.toast-badge.glyph.good { background: #2fbf71; }
-.toast-badge.glyph.bad { background: #e5484d; }
 /* a game icon over a face: cut out of it by a ring in the toast's colour, the icon's own shape grown by the ring */
 .toast-badge.game { right: -4px; bottom: -4px; }
 .toast-ring { position: absolute; background: var(--t-ring); }
 .toast-badge.game .thumb-wrap { position: relative; }
 .toast-badge.dot { right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: #34d27b; box-shadow: 0 0 0 2.5px var(--t-ring); }
-.toast-chip { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--t-chip); color: #d6d7dd; }
-.toast-chip.heart { background: rgb(255 59 92 / 0.16); color: #ff5c78; }
-.toast-chip.good { background: rgb(47 191 113 / 0.16); color: #3ddc84; }
-.toast-chip.bad { background: rgb(229 72 77 / 0.16); color: #ff6369; }
+.toast-chip { flex: none; display: grid; place-items: center; width: 30px; height: 30px; color: var(--t-note); }
+.toast-chip.heart, .toast-glyph.heart { color: #ff5c72; }
+.toast-chip.bad, .toast-glyph.bad { color: #ff6369; }
+.toast-glyph { display: inline-flex; vertical-align: -2px; margin-right: 6px; color: var(--t-note); }
 .toast-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.2; position: relative; top: -1px; }
 .toast-title { font-weight: 500; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; }
 .toast-slot.go { cursor: pointer; }
@@ -371,8 +367,6 @@
 .toast-title, .toast-words small { padding-block: 0.25em; margin-block: -0.25em; }
 [data-theme='light'] .toasts { --t-bg: #fff; --t-ring: #fff; --t-text: #17181c; --t-note: #6b6c75; --t-chip: rgb(20 21 26 / 0.06); }
 [data-theme='light'] .toast-slot { filter: drop-shadow(0 1px 1px rgb(20 21 26 / 0.08)) drop-shadow(0 12px 28px rgb(20 21 26 / 0.16)); }
-[data-theme='light'] .toast-chip { color: #44454d; }
-[data-theme='light'] .toast-badge.glyph:not(.heart, .good, .bad) { background: #17181c; }
 
 /* ---------- Controls (player/Controls.jsx) ---------- */
 .k-bar-wrap { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: flex-start; pointer-events: none; }
